@@ -1,0 +1,33 @@
+{
+  "name": "matinee",
+  "title": "Matinee",
+  "image": "ghcr.io/spacegoose02/matinee:latest",
+  "description": "One home for your media stack: Radarr, Sonarr, SABnzbd, qBittorrent, Plex, Jellyfin and Audiobookshelf.",
+  "webuiPort": 7171,
+  "ports": [
+    {
+      "host": 7171,
+      "container": 7171,
+      "protocol": "tcp",
+      "label": "Web UI",
+      "desc": "Web interface port"
+    }
+  ],
+  "volumes": [
+    {
+      "host": "{{APPDATA}}/matinee",
+      "container": "/config",
+      "label": "Config",
+      "desc": "Your service connections, library cache and artwork cache"
+    },
+    {
+      "host": "/mnt/user",
+      "container": "/media",
+      "label": "Media",
+      "desc": "Optional. Lets Matinee measure the real free space of your media share (Settings > Storage) and save trailers next to your movies. Set to Read Only if you only want free space."
+    }
+  ],
+  "category": "Media",
+  "project": "https://github.com/Spacegoose02/matinee",
+  "icon": "https://raw.githubusercontent.com/Spacegoose02/matinee/main/brand/icon-512.png"
+}

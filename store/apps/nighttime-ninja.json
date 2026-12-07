@@ -1,0 +1,142 @@
+{
+  "name": "nighttime-ninja",
+  "title": "Nighttime Ninja",
+  "image": "ghcr.io/spacegoose02/nighttime-ninja:latest",
+  "icon": "https://raw.githubusercontent.com/Spacegoose02/Nighttime-Ninja/main/web/public/icon.png",
+  "description": "Nighttime Ninja is a self-hosted, tablet-first kitchen manager: recipes, pantry inventory with history, shopping lists, a 7-day meal plan with a Google Calendar feed, store deals, cooking video feeds, Home Assistant support and one-click import from KitchenOwl. Sign in with Google or locally, and share a home with your family.",
+  "webuiPort": 8080,
+  "ports": [
+    {
+      "host": 8080,
+      "container": 8080,
+      "protocol": "tcp",
+      "label": "Web UI port",
+      "desc": "Port for the web app"
+    }
+  ],
+  "volumes": [
+    {
+      "host": "{{APPDATA}}/nighttime-ninja",
+      "container": "/data",
+      "label": "Data",
+      "desc": "Database, photos and the generated session secret"
+    }
+  ],
+  "env": [
+    {
+      "key": "PUID",
+      "value": "99",
+      "label": "PUID",
+      "desc": "User the app runs as. 99 is Unraid's nobody user."
+    },
+    {
+      "key": "PGID",
+      "value": "100",
+      "label": "PGID",
+      "desc": "Group the app runs as. 100 is Unraid's users group."
+    },
+    {
+      "key": "PUBLIC_URL",
+      "value": "http://192.168.1.10:8080",
+      "label": "Public URL",
+      "desc": "The address people use to open the app, e.g. https://kitchen.example.com. Needed for Google sign-in and calendar links."
+    },
+    {
+      "key": "TZ",
+      "value": "{{TZ}}",
+      "label": "Time zone",
+      "desc": "Your time zone, e.g. America/Chicago. Reminders go out at 9 am (food about to expire) and 5 pm (tomorrow's meals) in this zone."
+    },
+    {
+      "key": "GOOGLE_CLIENT_ID",
+      "value": "",
+      "label": "Google client ID",
+      "desc": "Optional. Turns on Google sign-in. Redirect URI: PUBLIC_URL/api/auth/google/callback"
+    },
+    {
+      "key": "GOOGLE_CLIENT_SECRET",
+      "value": "",
+      "label": "Google client secret",
+      "desc": "Optional. Goes with the Google client ID.",
+      "secret": true
+    },
+    {
+      "key": "FORWARD_AUTH_HEADER",
+      "value": "",
+      "label": "Forward-auth header",
+      "desc": "Optional. Single sign-on through your reverse proxy (Tinyauth, Authelia): the username header, e.g. Remote-User."
+    },
+    {
+      "key": "FORWARD_AUTH_TRUSTED",
+      "value": "private",
+      "label": "Forward-auth trusted proxies",
+      "desc": "Addresses allowed to send the forward-auth header: private (LAN and Docker networks), or IPs/CIDRs like 172.18.0.0/16."
+    },
+    {
+      "key": "SIGNUP_MODE",
+      "value": "invite",
+      "label": "Sign-up mode",
+      "desc": "Who can make an account: invite (needs a home join code), open, or closed. The first account is always allowed and becomes the admin."
+    },
+    {
+      "key": "LOCAL_LOGIN",
+      "value": "",
+      "label": "Quick sign-in",
+      "desc": "Name-only sign-in: lan (home network only), off, or anywhere. Leave empty for lan without Google, off with Google."
+    },
+    {
+      "key": "TRUST_PROXY",
+      "value": "",
+      "label": "Trusted proxies",
+      "desc": "Optional. Reverse proxies allowed to set X-Forwarded headers. Defaults to loopback and private networks."
+    },
+    {
+      "key": "SESSION_SECRET",
+      "value": "",
+      "label": "Session secret",
+      "desc": "Optional. Leave empty to generate one automatically in the data folder.",
+      "secret": true
+    },
+    {
+      "key": "KROGER_CLIENT_ID",
+      "value": "",
+      "label": "Kroger client ID",
+      "desc": "Optional. From developer.kroger.com, for live prices and sales."
+    },
+    {
+      "key": "KROGER_CLIENT_SECRET",
+      "value": "",
+      "label": "Kroger client secret",
+      "desc": "Optional. Goes with the Kroger client ID.",
+      "secret": true
+    },
+    {
+      "key": "ANTHROPIC_API_KEY",
+      "value": "",
+      "label": "Claude API key",
+      "desc": "Optional. From console.anthropic.com. Turns on Chef Gordy, the Mixologist and the other AI helpers.",
+      "secret": true
+    },
+    {
+      "key": "FDC_API_KEY",
+      "value": "",
+      "label": "USDA FoodData Central key",
+      "desc": "Optional. Free from fdc.nal.usda.gov. Recipe nutrition uses USDA data without it (shared DEMO_KEY, about 30 lookups an hour).",
+      "secret": true
+    },
+    {
+      "key": "AI_BASE_URL",
+      "value": "",
+      "label": "Your own AI server",
+      "desc": "Optional, instead of Claude. An OpenAI-compatible address such as http://192.168.1.10:11434/v1 for Ollama."
+    },
+    {
+      "key": "AI_MODEL",
+      "value": "",
+      "label": "Your own AI model",
+      "desc": "The model on your own AI server, e.g. qwen3:14b."
+    }
+  ],
+  "category": "Home",
+  "project": "https://github.com/Spacegoose02/Nighttime-Ninja"
+}
