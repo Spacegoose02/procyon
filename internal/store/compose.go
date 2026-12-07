@@ -169,8 +169,10 @@ func simpleService(svc map[string]any) bool {
 	}
 	allowed := map[string]bool{"image": true, "container_name": true, "restart": true, "ports": true,
 		"volumes": true, "environment": true, "devices": true, "privileged": true, "network_mode": true,
-		"deploy": true, "labels": true, "hostname": true, "x-casaos": true, "cpu_shares": true,
-		"healthcheck": true, "stop_grace_period": true}
+		"deploy": true, "x-casaos": true}
+	// Anything else (command, entrypoint, user, cap_add, healthcheck, labels,
+	// hostname, ...) can't be expressed by the form, so keep it as a stack
+	// rather than silently dropping it.
 	for k := range svc {
 		if !allowed[k] {
 			return false

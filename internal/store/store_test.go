@@ -110,3 +110,14 @@ func TestParseComposeStack(t *testing.T) {
 		}
 	}
 }
+
+func TestParseComposeKeepsUnknownKeys(t *testing.T) {
+	src := "services:\n  a:\n    image: busybox\n    command: [sleep, infinity]\n"
+	tp, err := ParseCompose([]byte(src), "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !tp.IsStack() || !strings.Contains(tp.Compose, "sleep") {
+		t.Fatalf("service with command: should become a stack, got %+v", tp.App)
+	}
+}
