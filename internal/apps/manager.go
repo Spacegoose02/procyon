@@ -145,6 +145,10 @@ func (m *Manager) Save(ctx context.Context, a *App, create bool) (string, error)
 	if err := os.MkdirAll(m.appDir(a.Name), 0o755); err != nil {
 		return "", err
 	}
+	// Keep the previous definition so a failed edit (say, an IP already in
+	// use on the network) puts the working app back instead of leaving it down.
+	prevApp, _ := os.ReadFile(m.appFile(a.Name))
+	prevCompose, _ := os.ReadFile(m.composeFile(a.Name))
 	js, _ := json.MarshalIndent(a, "", "  ")
 	if err := writeAtomic(m.appFile(a.Name), js); err != nil {
 		return "", err
@@ -157,6 +161,15 @@ func (m *Manager) Save(ctx context.Context, a *App, create bool) (string, error)
 		// Roll back a failed first install so the user can just fix and retry.
 		_, _ = docker.Compose(ctx, ProjectName(a.Name), m.composeFile(a.Name), "down")
 		_ = os.RemoveAll(m.appDir(a.Name))
+	}
+	if err != nil && !create && prevApp != nil && prevCompose != nil {
+		_ = writeAtomic(m.appFile(a.Name), prevApp)
+		_ = writeAtomic(m.composeFile(a.Name), prevCompose)
+		if _, rerr := docker.Compose(ctx, ProjectName(a.Name), m.composeFile(a.Name), "up", "-d", "--remove-orphans"); rerr == nil {
+			out += "\n\nThe change was not applied; the previous settings were restored and the app restarted."
+		} else {
+			out += "\n\nThe change was not applied and restoring the previous settings also failed: " + rerr.Error()
+		}
 	}
 	return out, err
 }

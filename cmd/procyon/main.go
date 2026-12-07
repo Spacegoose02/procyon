@@ -17,6 +17,7 @@ import (
 
 	"github.com/Spacegoose02/procyon/internal/apps"
 	"github.com/Spacegoose02/procyon/internal/config"
+	"github.com/Spacegoose02/procyon/internal/network"
 	"github.com/Spacegoose02/procyon/internal/server"
 	"github.com/Spacegoose02/procyon/internal/upgrade"
 	"github.com/Spacegoose02/procyon/web"
@@ -65,9 +66,13 @@ func serve() {
 	if err != nil {
 		log.Fatalf("loading config: %v", err)
 	}
+	mgr := &apps.Manager{Dir: filepath.Join(*data, "apps")}
+	netMod := &network.Module{Apps: mgr}
+	go netMod.RestoreAtBoot() // rebuild macvlan host access after a reboot
 	srv := &server.Server{
+		Modules: []server.Module{netMod},
 		Version: version,
-		Apps:    &apps.Manager{Dir: filepath.Join(*data, "apps")},
+		Apps:    mgr,
 		Config:  cfg,
 		Web:     web.Files,
 	}

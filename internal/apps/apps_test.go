@@ -60,3 +60,81 @@ func TestComposeGPU(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateNetworking(t *testing.T) {
+	ok := []App{
+		{Name: "a", Image: "x", Network: "br0", IPv4: "192.168.1.200", MAC: "02:42:C0:A8:01:C8"},
+		{Name: "a", Image: "x", Network: "bridge"},
+		{Name: "a", Image: "x", ExtraNetworks: []string{"proxy"}},
+		{Name: "a", Image: "x", Network: "apps", ExtraNetworks: []string{"proxy", "apps", " proxy "}},
+	}
+	for i, a := range ok {
+		a.Normalize()
+		if err := a.Validate(); err != nil {
+			t.Errorf("ok case %d: %v", i, err)
+		}
+	}
+	bad := []App{
+		{Name: "a", Image: "x", IPv4: "192.168.1.5"},                      // static IP on default bridge
+		{Name: "a", Image: "x", Network: "host", IPv4: "192.168.1.5"},     // static IP on host
+		{Name: "a", Image: "x", Network: "br0", IPv4: "192.168.1"},        // malformed
+		{Name: "a", Image: "x", Network: "br0", IPv4: "fe80::1"},          // IPv6
+		{Name: "a", Image: "x", Network: "br0", IPv4: "1.2.3.4 --rm"},     // injection
+		{Name: "a", Image: "x", Network: "br0", MAC: "zz:42:c0:a8:01:c8"}, // bad MAC
+		{Name: "a", Image: "x", Network: "br0", MAC: "01:00:5e:00:00:01"}, // multicast
+		{Name: "a", Image: "x", Network: "host", MAC: "02:42:c0:a8:01:c8"},
+		{Name: "a", Image: "x", Network: "host", ExtraNetworks: []string{"proxy"}},
+		{Name: "a", Image: "x", ExtraNetworks: []string{"host"}},
+		{Name: "a", Image: "x", ExtraNetworks: []string{"-bad"}},
+		{Name: "a", Image: "x", Network: "-o=evil"},
+	}
+	for i, a := range bad {
+		a.Normalize()
+		if err := a.Validate(); err == nil {
+			t.Errorf("bad case %d: expected error", i)
+		}
+	}
+}
+
+func TestComposeNetworks(t *testing.T) {
+	render := func(a App) string {
+		t.Helper()
+		a.Normalize()
+		if err := a.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		b, err := a.RenderCompose(false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+
+	// Default bridge: no networks section at all (compose's own default).
+	s := render(App{Name: "a", Image: "x", Network: "bridge", Ports: []Port{{Host: 80, Container: 80}}})
+	if strings.Contains(s, "networks:") || !strings.Contains(s, "80:80/tcp") {
+		t.Errorf("bridge app:\n%s", s)
+	}
+
+	// Macvlan-style network with static IP and MAC.
+	s = render(App{Name: "pihole", Image: "pihole/pihole", Network: "br0", IPv4: "192.168.1.53", MAC: "02:42:c0:a8:01:35"})
+	for _, want := range []string{"ipv4_address: 192.168.1.53", "mac_address: 02:42:c0:a8:01:35", "br0:\n        external: true"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("missing %q:\n%s", want, s)
+		}
+	}
+	if strings.Contains(s, "gw_priority") {
+		t.Errorf("single network should not set priority:\n%s", s)
+	}
+
+	// Default bridge plus a shared proxy network.
+	s = render(App{Name: "npm", Image: "jc21/nginx-proxy-manager", ExtraNetworks: []string{"proxy"}})
+	for _, want := range []string{"default:\n                gw_priority: 100", "proxy: {}", "proxy:\n        external: true"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("missing %q:\n%s", want, s)
+		}
+	}
+	if strings.Contains(s, "default:\n        external") {
+		t.Errorf("default network must not be external:\n%s", s)
+	}
+}
