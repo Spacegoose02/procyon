@@ -59,6 +59,19 @@ func mapHostPath(p string) string {
 	return p
 }
 
+// unraidRetired reports whether a template is marked deprecated or
+// blacklisted, which Unraid hides from its store.
+func unraidRetired(data []byte) bool {
+	var x struct {
+		Deprecated string `xml:"Deprecated"`
+		Blacklist  string `xml:"Blacklist"`
+	}
+	if xml.Unmarshal(data, &x) != nil {
+		return false
+	}
+	return strings.EqualFold(strings.TrimSpace(x.Deprecated), "true") || strings.EqualFold(strings.TrimSpace(x.Blacklist), "true")
+}
+
 // ParseUnraid converts an Unraid XML template into a Procyon template.
 func ParseUnraid(data []byte) (*Template, error) {
 	var x unraidXML

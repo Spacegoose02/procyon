@@ -19,9 +19,11 @@ var builtin embed.FS
 type Template struct {
 	apps.App
 	Category string `json:"category,omitempty"`
-	Project  string `json:"project,omitempty"` // upstream project URL
-	Source   string `json:"source,omitempty"`  // set when loaded: catalog name
-	ID       string `json:"id,omitempty"`      // set when loaded: unique across sources
+	Project  string `json:"project,omitempty"`  // upstream project URL
+	Source   string `json:"source,omitempty"`   // set when loaded: catalog name
+	ID       string `json:"id,omitempty"`       // set when loaded: unique across sources
+	License  string `json:"license,omitempty"`  // set when loaded: the source's license
+	Featured bool   `json:"featured,omitempty"` // set when loaded: Procyon catalogs, shown first
 }
 
 // List returns the built-in templates sorted by title.
