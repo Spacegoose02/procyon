@@ -10,11 +10,12 @@ const state = { status: null, system: null, templates: null };
 //   Procyon.nav.push({ page: "terminal", label: "Terminal" })
 //   Procyon.appActions.push((app) => h("button", ...))     // extra buttons on app cards
 //   Procyon.dashboardSections.push(async (sys, apps) => Node) // extra dashboard blocks
+//   Procyon.settingsSections.push(() => Node)             // extra Settings sections (sync; fill async data later)
 // They are loaded after app.js and must not touch other modules' DOM.
 //   Procyon.appFormSections.push((app, sys) => Node)       // extra install/edit form sections (single-container mode);
 //                                                          // mutate `app` directly. When any is registered, the
 //                                                          // built-in Network fields are hidden (network.js owns them).
-window.Procyon = { pages: {}, nav: [], appActions: [], dashboardSections: [], appFormSections: [], state };
+window.Procyon = { pages: {}, nav: [], appActions: [], dashboardSections: [], appFormSections: [], settingsSections: [], state };
 
 function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
@@ -392,6 +393,7 @@ async function settingsPage(view) {
         h("div", { class: "foot" }, h("button", { class: "btn", onclick: async () => {
           try { await api("POST", "/password", { current: cur.value, next: nxt.value }); cur.value = nxt.value = ""; toast("Password changed"); } catch (e) { toast(e.message, true); } } }, "Change password")))),
       sourcesSection(),
+      ...Procyon.settingsSections.map((fn) => { try { return fn(); } catch (e) { console.error(e); return null; } }),
       h("div", { class: "section" }, h("h3", {}, "Updates"), upd)));
 
   try {

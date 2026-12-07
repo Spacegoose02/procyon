@@ -1,6 +1,6 @@
 # Migrate from CasaOS
 
-Install Procyon on the machine that runs CasaOS, then open **Migrate** in the sidebar. The dashboard also shows a
+Install Procyon on the machine that runs CasaOS, then open **Settings → Migrate from CasaOS**. The dashboard also shows a
 "CasaOS detected" banner while there are apps left to move.
 
 ## What it does
@@ -47,4 +47,4 @@ Use **Preview** on a card to see the exact app or compose file before migrating.
 ## Testing on a real CasaOS box
 
 Take a VM snapshot first. Then install Procyon with `PROCYON_LISTEN=:8080` so it doesn't clash with CasaOS on port 80,
-open Migrate, and move one app at a time. Check that the app opens and that its data is still there.
+open Settings → Migrate from CasaOS, and move one app at a time. Check that the app opens and that its data is still there.
