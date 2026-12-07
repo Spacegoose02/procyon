@@ -88,8 +88,8 @@ func entryOf(dir string, fi fs.FileInfo, ids *idCache) Entry {
 	default:
 		e.Type = "other"
 	}
-	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
-		e.UID, e.GID = int(st.Uid), int(st.Gid)
+	if uid, gid, ok := ownerOf(fi); ok {
+		e.UID, e.GID = uid, gid
 		e.Owner, e.Group = ids.user(e.UID), ids.group(e.GID)
 	}
 	return e
@@ -185,11 +185,7 @@ func parentOwner(p string) (int, int, bool) {
 	if err != nil {
 		return 0, 0, false
 	}
-	st, ok := fi.Sys().(*syscall.Stat_t)
-	if !ok {
-		return 0, 0, false
-	}
-	return int(st.Uid), int(st.Gid), true
+	return ownerOf(fi)
 }
 
 func inheritOwner(p string) {
@@ -237,8 +233,8 @@ func WriteFile(p string, r io.Reader, overwrite bool, notAfter time.Time) error 
 			return ErrChanged
 		}
 		exists, mode = true, fi.Mode()
-		if st, ok := fi.Sys().(*syscall.Stat_t); ok {
-			uid, gid = int(st.Uid), int(st.Gid)
+		if u, g, ok := ownerOf(fi); ok {
+			uid, gid = u, g
 		}
 	}
 	if err := mkdirAll(filepath.Dir(target)); err != nil {
@@ -408,13 +404,6 @@ func walk(p string, recursive bool, fn func(string, fs.DirEntry) error) error {
 		}
 		return fn(path, d)
 	})
-}
-
-func devOf(fi fs.FileInfo) uint64 {
-	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
-		return uint64(st.Dev)
-	}
-	return 0
 }
 
 // toOSMode converts unix-style bits (04000 setuid etc.) to an os.FileMode.
