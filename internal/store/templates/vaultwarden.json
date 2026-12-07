@@ -1,0 +1,6 @@
+{"name":"vaultwarden","title":"Vaultwarden","category":"Security","image":"vaultwarden/server:latest",
+ "icon":"https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/vaultwarden.png",
+ "description":"Lightweight Bitwarden-compatible password manager server. Needs HTTPS (put it behind a reverse proxy) for browser extensions to work.",
+ "project":"https://github.com/dani-garcia/vaultwarden","webuiPort":8222,
+ "ports":[{"host":8222,"container":80,"label":"Web UI"}],
+ "volumes":[{"host":"{{APPDATA}}/vaultwarden","container":"/data","label":"Data"}]}

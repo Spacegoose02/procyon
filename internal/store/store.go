@@ -1,0 +1,45 @@
+// Package store serves app templates. Step 1 ships a small built-in set;
+// Step 2 adds the community store repo and CasaOS store import.
+package store
+
+import (
+	"embed"
+	"encoding/json"
+	"sort"
+	"strings"
+
+	"github.com/Spacegoose02/procyon/internal/apps"
+)
+
+//go:embed templates/*.json
+var builtin embed.FS
+
+// Template is an app definition with store metadata. Host paths may contain
+// {{APPDATA}} and env values {{TZ}}, filled in when the form opens.
+type Template struct {
+	apps.App
+	Category string `json:"category,omitempty"`
+	Project  string `json:"project,omitempty"` // upstream project URL
+}
+
+// List returns the built-in templates sorted by title.
+func List() ([]Template, error) {
+	entries, err := builtin.ReadDir("templates")
+	if err != nil {
+		return nil, err
+	}
+	var res []Template
+	for _, e := range entries {
+		b, err := builtin.ReadFile("templates/" + e.Name())
+		if err != nil {
+			return nil, err
+		}
+		var t Template
+		if err := json.Unmarshal(b, &t); err != nil {
+			return nil, err
+		}
+		res = append(res, t)
+	}
+	sort.Slice(res, func(i, j int) bool { return strings.ToLower(res[i].Title) < strings.ToLower(res[j].Title) })
+	return res, nil
+}

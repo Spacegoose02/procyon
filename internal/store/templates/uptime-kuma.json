@@ -1,0 +1,6 @@
+{"name":"uptime-kuma","title":"Uptime Kuma","category":"Monitoring","image":"louislam/uptime-kuma:2",
+ "icon":"https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/uptime-kuma.png",
+ "description":"Self-hosted monitoring with alerts for your sites and services.",
+ "project":"https://github.com/louislam/uptime-kuma","webuiPort":3001,
+ "ports":[{"host":3001,"container":3001,"label":"Web UI"}],
+ "volumes":[{"host":"{{APPDATA}}/uptime-kuma","container":"/app/data","label":"Data"}]}

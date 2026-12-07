@@ -1,0 +1,192 @@
+package apps
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"sync"
+
+	"github.com/Spacegoose02/procyon/internal/docker"
+	"github.com/Spacegoose02/procyon/internal/gpu"
+)
+
+// ErrNotFound is returned for unknown apps.
+var ErrNotFound = errors.New("app not found")
+
+// Manager stores apps on disk under Dir/<name>/ and drives docker compose.
+type Manager struct {
+	Dir string // e.g. /var/lib/procyon/apps
+	mu  sync.Mutex
+}
+
+// Status combines an app definition with its live container state.
+type Status struct {
+	App
+	State  string `json:"state"`  // running, exited, created, missing, ...
+	Status string `json:"status"` // human text from docker ps
+}
+
+func (m *Manager) appDir(name string) string  { return filepath.Join(m.Dir, name) }
+func (m *Manager) appFile(name string) string { return filepath.Join(m.appDir(name), "app.json") }
+func (m *Manager) composeFile(name string) string {
+	return filepath.Join(m.appDir(name), "compose.yaml")
+}
+
+// Get loads one app definition.
+func (m *Manager) Get(name string) (*App, error) {
+	if !nameRe.MatchString(name) {
+		return nil, ErrNotFound
+	}
+	b, err := os.ReadFile(m.appFile(name))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	var a App
+	if err := json.Unmarshal(b, &a); err != nil {
+		return nil, fmt.Errorf("reading %s: %w", m.appFile(name), err)
+	}
+	return &a, nil
+}
+
+// List returns every app with live state.
+func (m *Manager) List(ctx context.Context) ([]Status, error) {
+	entries, err := os.ReadDir(m.Dir)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	live := map[string]docker.Container{}
+	if cs, err := docker.ListByLabel(ctx, LabelApp); err == nil {
+		for _, c := range cs {
+			live[c.App] = c
+		}
+	}
+	res := []Status{}
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		a, err := m.Get(e.Name())
+		if err != nil {
+			continue
+		}
+		s := Status{App: *a, State: "missing", Status: "not created"}
+		if c, ok := live[a.Name]; ok {
+			s.State, s.Status = c.State, c.Status
+		}
+		res = append(res, s)
+	}
+	sort.Slice(res, func(i, j int) bool { return res[i].Name < res[j].Name })
+	return res, nil
+}
+
+// Save validates, writes app.json + compose.yaml and (re)creates the
+// container. If create is true the app must not exist yet.
+func (m *Manager) Save(ctx context.Context, a *App, create bool) (string, error) {
+	a.Normalize()
+	if err := a.Validate(); err != nil {
+		return "", err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if _, err := os.Stat(m.appFile(a.Name)); err == nil && create {
+		return "", fmt.Errorf("an app named %q already exists", a.Name)
+	} else if err != nil && !create {
+		return "", ErrNotFound
+	}
+	if a.GPU == GPUNvidia && !gpu.Detect().NvidiaRuntime {
+		return "", errors.New("NVIDIA GPU selected but nvidia-container-toolkit is not installed; re-run the installer with NVIDIA drivers present")
+	}
+	compose, err := a.Compose(gpu.Detect().AMDCompute)
+	if err != nil {
+		return "", err
+	}
+	// Make sure host folders exist so Docker doesn't create them as root-owned
+	// surprises, and so missing parent paths don't fail the start.
+	for _, v := range a.Volumes {
+		if _, err := os.Stat(v.Host); errors.Is(err, os.ErrNotExist) {
+			if err := os.MkdirAll(v.Host, 0o755); err != nil {
+				return "", fmt.Errorf("creating %s: %w", v.Host, err)
+			}
+		}
+	}
+	if err := os.MkdirAll(m.appDir(a.Name), 0o755); err != nil {
+		return "", err
+	}
+	js, _ := json.MarshalIndent(a, "", "  ")
+	if err := writeAtomic(m.appFile(a.Name), js); err != nil {
+		return "", err
+	}
+	if err := writeAtomic(m.composeFile(a.Name), compose); err != nil {
+		return "", err
+	}
+	out, err := docker.Compose(ctx, ProjectName(a.Name), m.composeFile(a.Name), "up", "-d", "--pull", "missing", "--remove-orphans")
+	if err != nil && create {
+		// Roll back a failed first install so the user can just fix and retry.
+		_, _ = docker.Compose(ctx, ProjectName(a.Name), m.composeFile(a.Name), "down")
+		_ = os.RemoveAll(m.appDir(a.Name))
+	}
+	return out, err
+}
+
+// Action runs start, stop, restart or update on an app.
+func (m *Manager) Action(ctx context.Context, name, action string) (string, error) {
+	if _, err := m.Get(name); err != nil {
+		return "", err
+	}
+	p, f := ProjectName(name), m.composeFile(name)
+	switch action {
+	case "start":
+		return docker.Compose(ctx, p, f, "up", "-d")
+	case "stop":
+		return docker.Compose(ctx, p, f, "stop")
+	case "restart":
+		return docker.Compose(ctx, p, f, "restart")
+	case "update":
+		out, err := docker.Compose(ctx, p, f, "pull")
+		if err != nil {
+			return out, err
+		}
+		out2, err := docker.Compose(ctx, p, f, "up", "-d")
+		return out + "\n" + out2, err
+	}
+	return "", fmt.Errorf("unknown action %q", action)
+}
+
+// Logs returns the last lines of the container log.
+func (m *Manager) Logs(ctx context.Context, name string) (string, error) {
+	if _, err := m.Get(name); err != nil {
+		return "", err
+	}
+	return docker.Compose(ctx, ProjectName(name), m.composeFile(name), "logs", "--no-color", "--tail", "300")
+}
+
+// Remove stops and deletes the container and its definition. App data in
+// host folders is never deleted.
+func (m *Manager) Remove(ctx context.Context, name string) (string, error) {
+	if _, err := m.Get(name); err != nil {
+		return "", err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out, err := docker.Compose(ctx, ProjectName(name), m.composeFile(name), "down")
+	if err != nil {
+		return out, err
+	}
+	return out, os.RemoveAll(m.appDir(name))
+}
+
+func writeAtomic(path string, data []byte) error {
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}

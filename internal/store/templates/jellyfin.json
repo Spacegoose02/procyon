@@ -1,0 +1,9 @@
+{"name":"jellyfin","title":"Jellyfin","category":"Media","image":"jellyfin/jellyfin:latest",
+ "icon":"https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/jellyfin.png",
+ "description":"Free media server for movies, TV and music. Pick a GPU for hardware transcoding.",
+ "project":"https://jellyfin.org","webuiPort":8096,
+ "ports":[{"host":8096,"container":8096,"label":"Web UI"}],
+ "volumes":[{"host":"{{APPDATA}}/jellyfin/config","container":"/config","label":"Config"},
+            {"host":"{{APPDATA}}/jellyfin/cache","container":"/cache","label":"Cache"},
+            {"host":"/srv/media","container":"/media","label":"Media library","readOnly":true}],
+ "env":[{"key":"TZ","value":"{{TZ}}","label":"Timezone"}]}

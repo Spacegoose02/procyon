@@ -1,0 +1,8 @@
+{"name":"filebrowser","title":"File Browser","category":"Files","image":"filebrowser/filebrowser:latest",
+ "icon":"https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/filebrowser.png",
+ "description":"Browse, upload and share files from your server in the browser. Default login admin/admin; the first-run password is printed in the logs on newer versions.",
+ "project":"https://filebrowser.org","webuiPort":8081,
+ "ports":[{"host":8081,"container":80,"label":"Web UI"}],
+ "volumes":[{"host":"/srv","container":"/srv","label":"Files to browse"},
+            {"host":"{{APPDATA}}/filebrowser/database","container":"/database","label":"Database"},
+            {"host":"{{APPDATA}}/filebrowser/config","container":"/config","label":"Config"}]}

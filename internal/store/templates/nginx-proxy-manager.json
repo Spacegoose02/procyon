@@ -1,0 +1,7 @@
+{"name":"nginx-proxy-manager","title":"Nginx Proxy Manager","category":"Network","image":"jc21/nginx-proxy-manager:latest",
+ "icon":"https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/nginx-proxy-manager.png",
+ "description":"Reverse proxy with free SSL certificates and a simple web UI. Note: Procyon itself uses port 80 by default; change one of them.",
+ "project":"https://nginxproxymanager.com","webuiPort":81,
+ "ports":[{"host":8080,"container":80,"label":"HTTP"},{"host":81,"container":81,"label":"Admin UI"},{"host":443,"container":443,"label":"HTTPS"}],
+ "volumes":[{"host":"{{APPDATA}}/npm/data","container":"/data","label":"Data"},
+            {"host":"{{APPDATA}}/npm/letsencrypt","container":"/etc/letsencrypt","label":"Certificates"}]}
