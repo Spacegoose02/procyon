@@ -20,6 +20,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/server"
 	"github.com/Spacegoose02/procyon/internal/terminal"
 	"github.com/Spacegoose02/procyon/internal/upgrade"
+	"github.com/Spacegoose02/procyon/internal/widgets"
 	"github.com/Spacegoose02/procyon/web"
 )
 
@@ -66,9 +67,11 @@ func serve() {
 	if err != nil {
 		log.Fatalf("loading config: %v", err)
 	}
+	mgr := &apps.Manager{Dir: filepath.Join(*data, "apps")}
 	srv := &server.Server{
+		Modules: []server.Module{&widgets.Module{Dir: *data, Apps: mgr}},
 		Version: version,
-		Apps:    &apps.Manager{Dir: filepath.Join(*data, "apps")},
+		Apps:    mgr,
 		Config:  cfg,
 		Web:     web.Files,
 		Modules: []server.Module{terminal.New(*data)},
