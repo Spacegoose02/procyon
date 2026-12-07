@@ -63,7 +63,7 @@ esac
 export DEBIAN_FRONTEND=noninteractive
 say "Installing base packages"
 apt-get update -qq
-apt-get install -y -qq ca-certificates curl gnupg iproute2 pciutils >/dev/null
+apt-get install -y -qq ca-certificates curl gnupg iproute2 pciutils openssh-client >/dev/null
 
 # --- Docker -------------------------------------------------------------
 install_docker_repo() {
