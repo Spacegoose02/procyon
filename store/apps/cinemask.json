@@ -1,0 +1,77 @@
+{
+  "name": "cinemask",
+  "title": "Cinemask",
+  "image": "ghcr.io/spacegoose02/cinemask:latest",
+  "icon": "https://raw.githubusercontent.com/Spacegoose02/cinemask/main/docs/icon.png",
+  "description": "Self-hosted family media manager for Plex and Jellyfin households. Requests and downloads like Overseerr, Sonarr and Radarr, plus collections, lists, a calendar, books and audiobooks (Audiobookshelf, Shelfmark), with real user accounts, single sign-on, API keys, Home Assistant support and automatic backups.",
+  "webuiPort": 7979,
+  "ports": [
+    {
+      "host": 7979,
+      "container": 7979,
+      "protocol": "tcp",
+      "label": "WebUI Port",
+      "desc": "Web interface port"
+    }
+  ],
+  "volumes": [
+    {
+      "host": "{{APPDATA}}/cinemask",
+      "container": "/config",
+      "label": "Config",
+      "desc": "Database, settings, instance key and local backups"
+    },
+    {
+      "host": "/mnt/user/data/downloads",
+      "container": "/downloads",
+      "label": "Downloads",
+      "desc": "Where your download clients save files. Keep it on the same share as Media so imports can hardlink."
+    },
+    {
+      "host": "/mnt/user/data/media",
+      "container": "/media",
+      "label": "Media",
+      "desc": "Your library: movies, tv, youtube, audiobooks and books folders live here."
+    },
+    {
+      "host": "",
+      "container": "/remote-backups",
+      "label": "Remote backups (optional)",
+      "desc": "Optional second share for backup copies. Set Settings, Backups, Remote copy to folder /remote-backups."
+    }
+  ],
+  "env": [
+    {
+      "key": "PUID",
+      "value": "99",
+      "label": "PUID",
+      "desc": "User ID the app runs as"
+    },
+    {
+      "key": "PGID",
+      "value": "100",
+      "label": "PGID",
+      "desc": "Group ID the app runs as"
+    },
+    {
+      "key": "UMASK",
+      "value": "002",
+      "label": "UMASK",
+      "desc": "Permissions for imported media, so Plex, Jellyfin and Audiobookshelf can read it. /config stays private either way."
+    },
+    {
+      "key": "TZ",
+      "value": "{{TZ}}",
+      "label": "TZ",
+      "desc": "Time zone, used for backup schedules and the calendar"
+    },
+    {
+      "key": "TRUST_PROXY",
+      "value": "false",
+      "label": "Trust reverse proxy",
+      "desc": "Set to true only when the app is behind a reverse proxy (SWAG, Nginx Proxy Manager, Traefik)"
+    }
+  ],
+  "category": "Media",
+  "project": "https://github.com/Spacegoose02/cinemask"
+}

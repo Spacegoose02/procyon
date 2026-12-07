@@ -1,0 +1,65 @@
+name: jellyfin
+services:
+  jellyfin:
+    command: []
+    container_name: jellyfin
+    cpu_shares: 90
+    deploy:
+      resources:
+        limits:
+          memory: "16663138304"
+        reservations:
+          devices: []
+    devices:
+      - /dev/dri:/dev/dri
+    environment:
+      PGID: "1000"
+      PUID: "1000"
+      TZ: Europe/London
+      JELLYFIN_PublishedServerUrl: 192.168.1.20
+    hostname: jellyfin
+    image: linuxserver/jellyfin:10.8.13
+    labels:
+      icon: https://cdn.jsdelivr.net/gh/IceWhaleTech/CasaOS-AppStore@main/Apps/Jellyfin/icon.png
+    network_mode: bridge
+    ports:
+      - mode: ingress
+        target: 8096
+        published: "8097"
+        protocol: tcp
+      - mode: ingress
+        target: 7359
+        published: "7359"
+        protocol: udp
+    restart: unless-stopped
+    volumes:
+      - type: bind
+        source: /DATA/AppData/jellyfin/config
+        target: /config
+      - type: bind
+        source: /DATA/Media
+        target: /Media
+    x-casaos:
+      envs:
+        - container: TZ
+          description:
+            en_us: TimeZone
+networks:
+  default:
+    name: jellyfin_default
+x-casaos:
+  author: self
+  category: Media
+  hostname: ""
+  icon: https://cdn.jsdelivr.net/gh/IceWhaleTech/CasaOS-AppStore@main/Apps/Jellyfin/icon.png
+  index: /
+  is_uncontrolled: false
+  main: jellyfin
+  port_map: "8097"
+  scheme: http
+  store_app_id: jellyfin
+  tagline:
+    en_us: The personal Media System
+  title:
+    custom: ""
+    en_us: Jellyfin

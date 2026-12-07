@@ -1,0 +1,43 @@
+{
+  "name": "lootden",
+  "title": "LootDen",
+  "category": "Games",
+  "image": "ghcr.io/spacegoose02/lootden:latest",
+  "icon": "https://raw.githubusercontent.com/Spacegoose02/lootden/main/brand/icon.png",
+  "description": "A self-hosted library for the DRM-free PC games you own: browse, download and launch them from any device. Admin is created on first visit.",
+  "project": "https://github.com/Spacegoose02/lootden",
+  "webuiPort": 8080,
+  "ports": [
+    {
+      "host": 8080,
+      "container": 8080,
+      "protocol": "tcp",
+      "label": "Web UI"
+    }
+  ],
+  "volumes": [
+    {
+      "host": "{{APPDATA}}/lootden",
+      "container": "/data",
+      "label": "Appdata"
+    },
+    {
+      "host": "/srv/games",
+      "container": "/games",
+      "label": "Games",
+      "desc": "One folder (or archive) per game."
+    },
+    {
+      "host": "/srv/downloads",
+      "container": "/downloads",
+      "label": "Downloads"
+    }
+  ],
+  "env": [
+    {
+      "key": "TZ",
+      "value": "{{TZ}}",
+      "label": "Timezone"
+    }
+  ]
+}

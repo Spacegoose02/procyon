@@ -1,0 +1,128 @@
+{
+  "name": "den-duty",
+  "title": "Den Duty",
+  "image": "ghcr.io/spacegoose02/den-duty:latest",
+  "icon": "https://raw.githubusercontent.com/Spacegoose02/Den-Duty/main/brand/unraid/den-duty-unraid.png",
+  "description": "Den Duty is a self-hosted, tablet-first family chore tracker: chores on daily, weekday or one-off schedules, kids tap their raccoon on a family tablet to tick them off, parents approve, and points fill up goals and rewards. Custom points name and icon, an append-only points history, Home Assistant support, and strong sign-in for parents (passwords, two-factor, passkeys, Google).",
+  "webuiPort": 8080,
+  "ports": [
+    {
+      "host": 8080,
+      "container": 8080,
+      "protocol": "tcp",
+      "label": "Web UI port",
+      "desc": "Port for the web app"
+    }
+  ],
+  "volumes": [
+    {
+      "host": "{{APPDATA}}/den-duty",
+      "container": "/data",
+      "label": "Data",
+      "desc": "Database and the generated session secret"
+    }
+  ],
+  "env": [
+    {
+      "key": "PUID",
+      "value": "99",
+      "label": "PUID",
+      "desc": "User the app runs as. 99 is Unraid's nobody user."
+    },
+    {
+      "key": "PGID",
+      "value": "100",
+      "label": "PGID",
+      "desc": "Group the app runs as. 100 is Unraid's users group."
+    },
+    {
+      "key": "PUBLIC_URL",
+      "value": "http://192.168.1.10:8080",
+      "label": "Public URL",
+      "desc": "The address people use to open the app, e.g. https://chores.example.com. Needed for Google sign-in and passkeys."
+    },
+    {
+      "key": "TZ",
+      "value": "{{TZ}}",
+      "label": "Time zone",
+      "desc": "Fallback time zone for new homes (each home can change its own in Settings)."
+    },
+    {
+      "key": "GOOGLE_CLIENT_ID",
+      "value": "",
+      "label": "Google client ID",
+      "desc": "Optional. Turns on Google sign-in. Redirect URI: PUBLIC_URL/api/auth/google/callback"
+    },
+    {
+      "key": "GOOGLE_CLIENT_SECRET",
+      "value": "",
+      "label": "Google client secret",
+      "desc": "Optional. Goes with the Google client ID.",
+      "secret": true
+    },
+    {
+      "key": "OIDC_ISSUER",
+      "value": "",
+      "label": "OIDC issuer",
+      "desc": "Optional. Your OpenID Connect provider (Authentik, Authelia, Keycloak...). Redirect URI: PUBLIC_URL/api/auth/oidc/callback"
+    },
+    {
+      "key": "OIDC_CLIENT_ID",
+      "value": "",
+      "label": "OIDC client ID",
+      "desc": "Optional. Goes with the OIDC issuer."
+    },
+    {
+      "key": "OIDC_CLIENT_SECRET",
+      "value": "",
+      "label": "OIDC client secret",
+      "desc": "Optional. Goes with the OIDC issuer.",
+      "secret": true
+    },
+    {
+      "key": "OIDC_NAME",
+      "value": "",
+      "label": "OIDC button name",
+      "desc": "Optional. The sign-in button says Sign in with this name."
+    },
+    {
+      "key": "FORWARD_AUTH_HEADER",
+      "value": "",
+      "label": "Forward-auth header",
+      "desc": "Optional. Username header from a reverse proxy login like TinyAuth (usually Remote-User)."
+    },
+    {
+      "key": "FORWARD_AUTH_TRUSTED",
+      "value": "private",
+      "label": "Forward-auth trusted proxies",
+      "desc": "Addresses allowed to send the forward-auth header: private, IPs or CIDRs."
+    },
+    {
+      "key": "SIGNUP_MODE",
+      "value": "invite",
+      "label": "Sign-up mode",
+      "desc": "Who can make a parent account: invite (needs a home join code), open, or closed. The first account is always allowed and becomes the admin."
+    },
+    {
+      "key": "LOCAL_LOGIN",
+      "value": "",
+      "label": "Quick sign-in",
+      "desc": "Name-only sign-in for parents: lan (home network only), off, or anywhere. Leave empty for lan without Google, off with Google."
+    },
+    {
+      "key": "TRUST_PROXY",
+      "value": "",
+      "label": "Trusted proxies",
+      "desc": "Optional. Reverse proxies allowed to set X-Forwarded headers. Defaults to loopback and private networks."
+    },
+    {
+      "key": "SESSION_SECRET",
+      "value": "",
+      "label": "Session secret",
+      "desc": "Optional. Leave empty to generate one automatically in the data folder.",
+      "secret": true
+    }
+  ],
+  "category": "Home",
+  "project": "https://github.com/Spacegoose02/Den-Duty"
+}

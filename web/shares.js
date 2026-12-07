@@ -192,7 +192,7 @@
         "No share users yet. Add users so people can sign in to private and secure shares."),
       ov.unmanaged && ov.unmanaged.length ? h("div", { class: "hint" }, "Samba users already on this server: ",
         ...ov.unmanaged.flatMap((n, i) => [i ? ", " : "", h("a", { href: "#/shares", onclick: (e) => { e.preventDefault(); userDialog(reload, n); } }, n)]),
-        ". Click one to manage it in Procyon.") : null);
+        ". Click one to manage it in Procyon.") : "");
   }
 
   P.pages.shares = page;

@@ -1,0 +1,296 @@
+{
+  "name": "sports-tracker",
+  "title": "Stat Scraps (Sports Tracker)",
+  "image": "ghcr.io/spacegoose02/sports-tracker:latest",
+  "icon": "https://raw.githubusercontent.com/Spacegoose02/sports-tracker/main/public/img/statscraps-icon-192.png",
+  "description": "Stat Scraps with Scrappy: a self-hosted college football hub (plus other sports): live scores, schedules, stats, rankings, news, recruiting, accounts with followed teams, game alerts and a Home Assistant integration. Set ADMIN_PASSWORD and SESSION_SECRET before starting.",
+  "webuiPort": 3000,
+  "ports": [
+    {
+      "host": 3000,
+      "container": 3000,
+      "protocol": "tcp",
+      "label": "Web UI port",
+      "desc": "Port the site is served on."
+    }
+  ],
+  "volumes": [
+    {
+      "host": "{{APPDATA}}/cfb-tracker",
+      "container": "/app/data",
+      "label": "App data",
+      "desc": "Database (accounts, follows, notable games) and push keys. Keep this on appdata so updates don't wipe it."
+    }
+  ],
+  "env": [
+    {
+      "key": "ADMIN_PASSWORD",
+      "value": "",
+      "label": "Admin password",
+      "desc": "Password for the /admin notable-games editor. The admin login stays off while this is blank or 'changeme'.",
+      "secret": true
+    },
+    {
+      "key": "SESSION_SECRET",
+      "value": "",
+      "label": "Session secret",
+      "desc": "Long random string that signs login cookies (at least 16 characters). Generate one with: openssl rand -hex 32",
+      "secret": true
+    },
+    {
+      "key": "FAVORITE_TEAM_ID",
+      "value": "259",
+      "label": "Favorite team id",
+      "desc": "ESPN team id pinned at the top (259 = Virginia Tech)."
+    },
+    {
+      "key": "FAVORITE_TEAM_NAME",
+      "value": "Virginia Tech Hokies",
+      "label": "Favorite team name",
+      "desc": "Display name for the pinned team."
+    },
+    {
+      "key": "PUBLIC_URL",
+      "value": "",
+      "label": "Public URL",
+      "desc": "The site's public address, e.g. https://sports.example.com. Needed for single sign-on and calendar links."
+    },
+    {
+      "key": "TRUST_PROXY",
+      "value": "",
+      "label": "Trust proxy",
+      "desc": "Set to 1 when behind a reverse proxy (Nginx Proxy Manager, SWAG, Traefik, Cloudflare tunnel) so login rate limits see real visitor IPs."
+    },
+    {
+      "key": "TZ",
+      "value": "{{TZ}}",
+      "label": "Timezone",
+      "desc": "Timezone for logs."
+    },
+    {
+      "key": "PUID",
+      "value": "99",
+      "label": "PUID",
+      "desc": "User id the app runs as. Unraid default is 99 (nobody)."
+    },
+    {
+      "key": "PGID",
+      "value": "100",
+      "label": "PGID",
+      "desc": "Group id the app runs as. Unraid default is 100 (users)."
+    },
+    {
+      "key": "ALLOW_SIGNUP",
+      "value": "true",
+      "label": "Allow sign-up",
+      "desc": "Set to false to stop new email/password sign-ups."
+    },
+    {
+      "key": "SSO_ISSUER",
+      "value": "",
+      "label": "SSO issuer",
+      "desc": "OpenID Connect issuer URL (Tinyauth, Authentik, Authelia...). Register PUBLIC_URL/auth/sso/callback as a redirect URI there."
+    },
+    {
+      "key": "SSO_CLIENT_ID",
+      "value": "cfb-tracker",
+      "label": "SSO client id",
+      "desc": "OIDC client id."
+    },
+    {
+      "key": "SSO_CLIENT_SECRET",
+      "value": "",
+      "label": "SSO client secret",
+      "desc": "OIDC client secret.",
+      "secret": true
+    },
+    {
+      "key": "SSO_LABEL",
+      "value": "Tinyauth",
+      "label": "SSO button label",
+      "desc": "Text on the single sign-on button."
+    },
+    {
+      "key": "SSO_SCOPES",
+      "value": "openid profile email",
+      "label": "SSO scopes",
+      "desc": "OIDC scopes to request."
+    },
+    {
+      "key": "GAME_ALERTS",
+      "value": "true",
+      "label": "Game alerts",
+      "desc": "Set to false to stop push alerts when followed teams' games start and end."
+    },
+    {
+      "key": "VAPID_SUBJECT",
+      "value": "",
+      "label": "VAPID subject",
+      "desc": "Contact for push alerts, e.g. mailto:you@example.com."
+    },
+    {
+      "key": "VAPID_PUBLIC_KEY",
+      "value": "",
+      "label": "VAPID public key",
+      "desc": "Optional. Leave blank to generate keys once into the app data folder."
+    },
+    {
+      "key": "VAPID_PRIVATE_KEY",
+      "value": "",
+      "label": "VAPID private key",
+      "desc": "Optional. Leave blank to generate keys once into the app data folder.",
+      "secret": true
+    },
+    {
+      "key": "CFBD_API_KEY",
+      "value": "",
+      "label": "CFBD API key",
+      "desc": "Free key from collegefootballdata.com/key. Turns on Transfer Portal, Top Recruits and Class Rankings.",
+      "secret": true
+    },
+    {
+      "key": "ANTHROPIC_API_KEY",
+      "value": "",
+      "label": "Anthropic API key (Scrappy chat)",
+      "desc": "Turns on Scrappy, the AI sports chat bubble. Get a key at console.anthropic.com. Leave blank to hide the bubble.",
+      "secret": true
+    },
+    {
+      "key": "SCRAPPY_MODEL",
+      "value": "claude-opus-5-5",
+      "label": "Scrappy model",
+      "desc": "Claude model Scrappy uses."
+    },
+    {
+      "key": "OLLAMA_URL",
+      "value": "",
+      "label": "Ollama URL (Scrappy chat)",
+      "desc": "Run Scrappy on an Ollama server instead of Claude, e.g. http://192.168.1.10:11434, or https://ollama.com with an API key."
+    },
+    {
+      "key": "OLLAMA_MODEL",
+      "value": "qwen3",
+      "label": "Ollama model",
+      "desc": "Ollama model Scrappy uses. It must support tool calling."
+    },
+    {
+      "key": "OLLAMA_API_KEY",
+      "value": "",
+      "label": "Ollama API key",
+      "desc": "Key from ollama.com/settings/keys. Needed for ollama.com cloud models, and turns on Scrappy's web search.",
+      "secret": true
+    },
+    {
+      "key": "SEARXNG_URL",
+      "value": "",
+      "label": "SearXNG URL (Scrappy web search)",
+      "desc": "Your SearXNG instance, for Scrappy's web search without an Ollama key. Enable the json format in its settings."
+    },
+    {
+      "key": "SCRAPPY_PROVIDER",
+      "value": "",
+      "label": "Scrappy provider",
+      "desc": "anthropic or ollama, if both are configured. Blank picks Claude when its key is set."
+    },
+    {
+      "key": "SCRAPPY_RATE_PER_MINUTE",
+      "value": "8",
+      "label": "Scrappy messages per minute",
+      "desc": "Chat messages each visitor IP may send per minute."
+    },
+    {
+      "key": "SCRAPPY_RATE_PER_DAY",
+      "value": "100",
+      "label": "Scrappy messages per day",
+      "desc": "Chat messages each visitor IP may send per day."
+    },
+    {
+      "key": "OLLAMA_TIMEOUT_SECONDS",
+      "value": "120",
+      "label": "Ollama timeout seconds",
+      "desc": "How long Scrappy waits for an Ollama reply. Raise it for slow hardware."
+    },
+    {
+      "key": "DAILY_RECAP",
+      "value": "true",
+      "label": "Daily recap",
+      "desc": "Set to false to stop Scrappy's morning recap of followed teams."
+    },
+    {
+      "key": "RECAP_NOW_PER_HOUR",
+      "value": "6",
+      "label": "Recap sends per hour",
+      "desc": "How many times an account can use 'Send me one now' per hour. Each can cost an AI call."
+    },
+    {
+      "key": "CACHE_TTL_SECONDS",
+      "value": "20",
+      "label": "Cache seconds",
+      "desc": "How long ESPN responses are cached before refetching."
+    },
+    {
+      "key": "NCAA_API_BASE",
+      "value": "",
+      "label": "NCAA API base",
+      "desc": "Optional self-hosted ncaa-api (github.com/henrygd/ncaa-api), used if ESPN is down."
+    },
+    {
+      "key": "NCAA_API_DIVISION",
+      "value": "fbs",
+      "label": "NCAA API division",
+      "desc": "Division for the ncaa-api fallback: fbs, fcs, ii or iii."
+    },
+    {
+      "key": "RELAY_API_KEY",
+      "value": "",
+      "label": "ESPN relay key",
+      "desc": "Long random string that turns on /espn/... so BingeBandit can share this tracker's ESPN cache.",
+      "secret": true
+    },
+    {
+      "key": "BINGEBANDIT_URL",
+      "value": "",
+      "label": "BingeBandit address",
+      "desc": "BingeBandit's address, e.g. http://192.168.1.10:8484. Adds Watch on BingeBandit links to the game page's Where to watch box. Uses the ESPN relay key unless a BingeBandit key is set below."
+    },
+    {
+      "key": "BINGEBANDIT_LINK_URL",
+      "value": "",
+      "label": "BingeBandit link address",
+      "desc": "Optional: the address browsers should open BingeBandit at, if it differs from the one above (e.g. its public URL)."
+    },
+    {
+      "key": "BINGEBANDIT_API_KEY",
+      "value": "",
+      "label": "BingeBandit key",
+      "desc": "Optional: key sent to BingeBandit. Leave blank to use the ESPN relay key; either way it must match BingeBandit's Sports data key.",
+      "secret": true
+    },
+    {
+      "key": "NEWS_FEEDS_JSON",
+      "value": "",
+      "label": "News feeds",
+      "desc": "Optional JSON array of {\"name\",\"url\"} RSS feeds that replaces the News tab defaults."
+    },
+    {
+      "key": "RECRUITING_FEEDS_JSON",
+      "value": "",
+      "label": "Recruiting feeds",
+      "desc": "Optional JSON array of {\"name\",\"url\"} RSS feeds for the Recruiting page."
+    },
+    {
+      "key": "YOUTUBE_CHANNELS_JSON",
+      "value": "",
+      "label": "YouTube channels",
+      "desc": "Optional JSON array of {\"id\",\"name\"} YouTube channels for the videos section."
+    },
+    {
+      "key": "NEWS_FETCH_OG_IMAGES",
+      "value": "1",
+      "label": "News article images",
+      "desc": "Set to 0 to skip looking up each article's preview image (faster, fewer requests)."
+    }
+  ],
+  "category": "Sports",
+  "project": "https://github.com/Spacegoose02/sports-tracker"
+}

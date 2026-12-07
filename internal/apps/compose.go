@@ -20,12 +20,21 @@ type extNet struct {
 	External bool `yaml:"external"`
 }
 
+// svcNet is a service's attachment to one network.
+type svcNet struct {
+	IPv4Address string `yaml:"ipv4_address,omitempty"`
+	// GwPriority picks the network that owns the default route when an app
+	// joins several networks (Docker Engine 28+, Compose 2.33+).
+	GwPriority int `yaml:"gw_priority,omitempty"`
+}
+
 type service struct {
 	Image         string            `yaml:"image"`
 	ContainerName string            `yaml:"container_name"`
 	Restart       string            `yaml:"restart"`
 	NetworkMode   string            `yaml:"network_mode,omitempty"`
-	Networks      []string          `yaml:"networks,omitempty"`
+	MacAddress    string            `yaml:"mac_address,omitempty"`
+	Networks      map[string]svcNet `yaml:"networks,omitempty"`
 	Ports         []string          `yaml:"ports,omitempty"`
 	Volumes       []string          `yaml:"volumes,omitempty"`
 	Environment   map[string]string `yaml:"environment,omitempty"`
@@ -68,12 +77,35 @@ func (a *App) RenderCompose(hasKFD bool) ([]byte, error) {
 	cf := composeFile{Name: ProjectName(a.Name), Services: map[string]service{}}
 
 	switch a.Network {
-	case "", "bridge":
 	case "host", "none":
 		s.NetworkMode = a.Network
 	default:
-		s.Networks = []string{a.Network}
-		cf.Networks = map[string]extNet{a.Network: {External: true}}
+		// "" / bridge: the app's own compose bridge network ("default").
+		// Anything else is a custom network created on the Networks page.
+		s.MacAddress = a.MAC
+		primary := "default"
+		if IsCustomNetwork(a.Network) {
+			primary = a.Network
+		}
+		if primary != "default" || len(a.ExtraNetworks) > 0 {
+			s.Networks = map[string]svcNet{primary: {IPv4Address: a.IPv4}}
+			cf.Networks = map[string]extNet{}
+			if primary != "default" {
+				cf.Networks[primary] = extNet{External: true}
+			}
+			for _, n := range a.ExtraNetworks {
+				s.Networks[n] = svcNet{}
+				cf.Networks[n] = extNet{External: true}
+			}
+			if len(a.ExtraNetworks) > 0 {
+				p := s.Networks[primary]
+				p.GwPriority = 100
+				s.Networks[primary] = p
+			}
+			if len(cf.Networks) == 0 {
+				cf.Networks = nil
+			}
+		}
 	}
 
 	if s.NetworkMode != "host" {

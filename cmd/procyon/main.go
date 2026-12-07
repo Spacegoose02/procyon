@@ -17,8 +17,12 @@ import (
 
 	"github.com/Spacegoose02/procyon/internal/apps"
 	"github.com/Spacegoose02/procyon/internal/config"
+	"github.com/Spacegoose02/procyon/internal/migrate"
+	"github.com/Spacegoose02/procyon/internal/network"
 	"github.com/Spacegoose02/procyon/internal/server"
 	"github.com/Spacegoose02/procyon/internal/shares"
+	"github.com/Spacegoose02/procyon/internal/store"
+	"github.com/Spacegoose02/procyon/internal/terminal"
 	"github.com/Spacegoose02/procyon/internal/upgrade"
 	"github.com/Spacegoose02/procyon/internal/widgets"
 	"github.com/Spacegoose02/procyon/web"
@@ -68,14 +72,27 @@ func serve() {
 		log.Fatalf("loading config: %v", err)
 	}
 	mgr := &apps.Manager{Dir: filepath.Join(*data, "apps")}
+	netMod := &network.Module{Apps: mgr}
+	go netMod.RestoreAtBoot() // rebuild macvlan host access after a reboot
 	srv := &server.Server{
-		Modules: []server.Module{&widgets.Module{Dir: *data, Apps: mgr}, &shares.Module{Dir: *data, Samba: &shares.Samba{SmbConf: env("PROCYON_SMB_CONF", "/etc/samba/smb.conf"), Conf: env("PROCYON_SMB_INCLUDE", "/etc/samba/procyon.conf")}}},
+		Modules: []server.Module{&widgets.Module{Dir: *data, Apps: mgr}, terminal.New(*data), netMod, sharesModule(*data)},
 		Version: version,
 		Apps:    mgr,
 		Config:  cfg,
+		Catalog: &store.Catalog{CacheDir: filepath.Join(*data, "store-cache")},
 		Web:     web.Files,
 	}
+	srv.Modules = append(srv.Modules, &migrate.Module{Apps: srv.Apps, StateDir: filepath.Join(*data, "migrate")})
 	log.Printf("SGIU Procyon %s listening on %s (data %s)", version, *listen, *data)
 	hs := &http.Server{Addr: *listen, Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	log.Fatal(hs.ListenAndServe())
+}
+
+// sharesModule wires SMB shares. PROCYON_SMB_CONF and PROCYON_SMB_INCLUDE
+// override the Samba file locations (for development).
+func sharesModule(data string) *shares.Module {
+	return &shares.Module{Dir: data, Samba: &shares.Samba{
+		SmbConf: env("PROCYON_SMB_CONF", "/etc/samba/smb.conf"),
+		Conf:    env("PROCYON_SMB_INCLUDE", "/etc/samba/procyon.conf"),
+	}}
 }

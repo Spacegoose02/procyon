@@ -24,6 +24,8 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
   no access, read-only or read/write per share, with Unraid's private, secure and public modes.
   See [docs/SHARES.md](docs/SHARES.md).
 - **Your data stays put.** Removing an app never deletes its data folders.
+- **A big app store on day one.** The Procyon Community store, the CasaOS app store, and one-click import of any
+  Unraid template or compose file. Multi-container apps are supported.
 
 ## Install
 
@@ -71,6 +73,8 @@ To roll back, use the previous binary saved at `/usr/local/bin/procyon.old`.
 | ![Setup](docs/screenshots/01-first-run-setup.png) | ![Store](docs/screenshots/03-app-store.png) |
 | **Install form** | **Settings and updates** |
 | ![Install](docs/screenshots/04-install-form.png) | ![Settings](docs/screenshots/06-settings.png) |
+| **CasaOS App Store** | **Multi-container apps** |
+| ![CasaOS](docs/screenshots/07-casaos-store.png) | ![Stack](docs/screenshots/09-multi-container.png) |
 
 ## Where things live
 
@@ -111,6 +115,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/H
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [App template format](docs/TEMPLATES.md)
+- [App Store and sources](docs/STORE.md)
 - [Handoff and status](docs/HANDOFF.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Guide for AI agents and contributors](AGENTS.md)

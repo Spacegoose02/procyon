@@ -1,0 +1,12 @@
+[
+ {"Name":"procyon-jellyfin_default","Id":"aaaa1111","Driver":"bridge","Scope":"local","Internal":false,
+  "IPAM":{"Config":[{"Subnet":"172.18.0.0/16","Gateway":"172.18.0.1"}]},
+  "Containers":{"c1":{"Name":"jellyfin","IPv4Address":"172.18.0.2/16","MacAddress":"aa:bb:cc:dd:ee:01"}},
+  "Options":{},"Labels":{"com.docker.compose.network":"default","com.docker.compose.project":"procyon-jellyfin"}},
+ {"Name":"br0","Id":"bbbb2222cccc","Driver":"macvlan","Scope":"local","Internal":false,
+  "IPAM":{"Config":[{"Subnet":"192.168.1.0/24","Gateway":"192.168.1.1","IPRange":"192.168.1.192/27","AuxiliaryAddresses":{"procyon-host":"192.168.1.222"}},{"Subnet":"fd00::/64"}]},
+  "Containers":{"c2":{"Name":"pihole","IPv4Address":"192.168.1.200/24","MacAddress":"02:42:c0:a8:01:c8"}},
+  "Options":{"parent":"eth0","macvlan_mode":"bridge"},"Labels":{"io.procyon.network":"1","io.procyon.host-access":"192.168.1.222"}},
+ {"Name":"host","Id":"dddd","Driver":"host","Scope":"local","IPAM":{"Config":[]},"Containers":{},"Options":{},"Labels":{}},
+ {"Name":"bridge","Id":"eeee","Driver":"bridge","Scope":"local","IPAM":{"Config":[{"Subnet":"172.17.0.0/16","Gateway":"172.17.0.1"}]},"Containers":{},"Options":{},"Labels":{}}
+]

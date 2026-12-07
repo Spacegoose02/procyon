@@ -8,10 +8,13 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
+
+	"github.com/Spacegoose02/procyon/internal/store"
 )
 
 // Settings are saved to <data>/config.json.
@@ -19,6 +22,8 @@ type Settings struct {
 	PasswordHash string `json:"passwordHash,omitempty"`
 	AppDataRoot  string `json:"appDataRoot"` // default host folder for app data
 	Timezone     string `json:"timezone,omitempty"`
+	// StoreSources are the app store catalogs. nil means the defaults.
+	StoreSources []store.Source `json:"storeSources,omitempty"`
 }
 
 // Store loads and saves settings and tracks login sessions.
@@ -69,7 +74,31 @@ func hostTZ() string {
 func (st *Store) Get() Settings {
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	return st.s
+	s := st.s
+	if s.StoreSources == nil {
+		s.StoreSources = append([]store.Source(nil), store.DefaultSources...)
+	} else {
+		s.StoreSources = append([]store.Source(nil), s.StoreSources...)
+	}
+	return s
+}
+
+// SetSources replaces the store sources.
+func (st *Store) SetSources(src []store.Source) error {
+	for _, s := range src {
+		if s.Name == "" || !(strings.HasPrefix(s.URL, "https://") || strings.HasPrefix(s.URL, "http://")) {
+			return errors.New("each source needs a name and an http(s) URL")
+		}
+		switch s.Kind {
+		case store.KindProcyon, store.KindCasaOS, store.KindUnraid:
+		default:
+			return errors.New("source kind must be procyon, casaos or unraid")
+		}
+	}
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	st.s.StoreSources = append([]store.Source{}, src...)
+	return st.saveLocked()
 }
 
 // Update applies non-secret settings.
