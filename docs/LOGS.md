@@ -42,7 +42,7 @@ and errors, `err`), `q` (case-insensitive text).
 
 ## AI assistant tools
 
-`(*logs.Module).AITools()` exposes three read-only tools (no confirmation needed). Output is capped at
+`(*logs.Module).AITools()` (an `ai.ToolProvider`) exposes three read-only tools (no confirmation needed). Output is capped at
 about 12 KB, keeping the newest lines.
 
 - `logs_sources`: containers with state, failed and other systemd services.

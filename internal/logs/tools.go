@@ -6,17 +6,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/Spacegoose02/procyon/internal/ai"
 )
 
-// Tool matches ai.Tool from the AI assistant's registry (internal/ai).
-// Once that package is on main this becomes `type Tool = ai.Tool`.
-type Tool struct {
-	Name        string
-	Description string
-	Schema      map[string]any
-	Confirm     bool
-	Run         func(ctx context.Context, input json.RawMessage) (any, error)
-}
+// Tool is the AI assistant's tool type; Module implements ai.ToolProvider.
+type Tool = ai.Tool
+
+var _ ai.ToolProvider = (*Module)(nil)
 
 // maxToolOutput keeps tool results small enough for the model.
 const maxToolOutput = 12 * 1024
