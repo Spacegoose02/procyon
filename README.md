@@ -20,6 +20,9 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
 - **GPU passthrough in one click.** Supports NVIDIA (via nvidia-container-toolkit), Intel QuickSync and AMD.
 - **One command to install, one click to upgrade.** Releases are checksummed, and the
   previous binary is kept for rollback.
+- **SMB shares with per-user access.** Share folders on your network, add users and set
+  no access, read-only or read/write per share, with Unraid's private, secure and public modes.
+  See [docs/SHARES.md](docs/SHARES.md).
 - **Your data stays put.** Removing an app never deletes its data folders.
 - **Built-in AI assistant.** Ask "install Jellyfin with my GPU" or "why is Sonarr crashing?". It reads logs,
   fills in install forms and asks before changing anything. Use a private local model (Ollama, one click
@@ -40,8 +43,9 @@ Then open the URL the installer prints and choose an admin password.
 The installer:
 1. Installs Docker Engine and the compose plugin from docker.com, if they're missing.
 2. Installs `nvidia-container-toolkit` if an NVIDIA driver is present.
-3. Downloads the Procyon binary for your CPU (amd64 or arm64) and verifies its SHA-256.
-4. Sets up the `procyon` systemd service on port 80. It falls back to 8080 if port 80 is taken,
+3. Installs Samba for SMB shares and adds one include line to `smb.conf`.
+4. Downloads the Procyon binary for your CPU (amd64 or arm64) and verifies its SHA-256.
+5. Sets up the `procyon` systemd service on port 80. It falls back to 8080 if port 80 is taken,
    for example by CasaOS.
 
 | Option | Example | Purpose |
@@ -49,6 +53,7 @@ The installer:
 | `PROCYON_PORT` | `PROCYON_PORT=8088` | Use a different web UI port |
 | `PROCYON_VERSION` | `PROCYON_VERSION=v0.1.0` | Install a specific release |
 | `PROCYON_APPDATA` | `PROCYON_APPDATA=/mnt/pool/appdata` | Default folder for app data |
+| `PROCYON_SAMBA` | `PROCYON_SAMBA=0` | Don't install Samba (SMB shares) |
 | `PROCYON_GITHUB_TOKEN` | a fine-grained read-only token | Needed only while the repo is private |
 | `--binary PATH` | `--binary ./bin/procyon` | Install a binary you built yourself |
 | `--uninstall` | | Remove the service and binary. Apps and data are kept |

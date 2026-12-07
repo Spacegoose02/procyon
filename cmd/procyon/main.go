@@ -22,6 +22,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/migrate"
 	"github.com/Spacegoose02/procyon/internal/network"
 	"github.com/Spacegoose02/procyon/internal/server"
+	"github.com/Spacegoose02/procyon/internal/shares"
 	"github.com/Spacegoose02/procyon/internal/store"
 	"github.com/Spacegoose02/procyon/internal/terminal"
 	"github.com/Spacegoose02/procyon/internal/upgrade"
@@ -76,7 +77,7 @@ func serve() {
 	netMod := &network.Module{Apps: mgr}
 	go netMod.RestoreAtBoot() // rebuild macvlan host access after a reboot
 	srv := &server.Server{
-		Modules: []server.Module{&widgets.Module{Dir: *data, Apps: mgr}, terminal.New(*data), netMod, logs.New()},
+		Modules: []server.Module{&widgets.Module{Dir: *data, Apps: mgr}, terminal.New(*data), netMod, logs.New(), sharesModule(*data)},
 		Version: version,
 		Apps:    mgr,
 		Config:  cfg,
@@ -104,4 +105,13 @@ func toAny(ms []server.Module) []any {
 		res[i] = m
 	}
 	return res
+}
+
+// sharesModule wires SMB shares. PROCYON_SMB_CONF and PROCYON_SMB_INCLUDE
+// override the Samba file locations (for development).
+func sharesModule(data string) *shares.Module {
+	return &shares.Module{Dir: data, Samba: &shares.Samba{
+		SmbConf: env("PROCYON_SMB_CONF", "/etc/samba/smb.conf"),
+		Conf:    env("PROCYON_SMB_INCLUDE", "/etc/samba/procyon.conf"),
+	}}
 }
