@@ -1,0 +1,317 @@
+package migrate
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/Spacegoose02/procyon/internal/apps"
+)
+
+func TestConvertSingleServiceBecomesFormApp(t *testing.T) {
+	c, err := Convert("testdata/apps/jellyfin/docker-compose.yml", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := c.App
+	if c.Mode != ModeApp || a.IsStack() {
+		t.Fatalf("mode = %s, want app (compose: %s)", c.Mode, a.Compose)
+	}
+	if a.Name != "jellyfin" || a.Title != "Jellyfin" || a.Image != "linuxserver/jellyfin:10.8.13" {
+		t.Errorf("basics wrong: %+v", a)
+	}
+	if a.WebUIPort != 8097 || a.WebUIPath != "" {
+		t.Errorf("web UI = %d %q", a.WebUIPort, a.WebUIPath)
+	}
+	wantVols := map[string]string{"/config": "/DATA/AppData/jellyfin/config", "/Media": "/DATA/Media"}
+	if len(a.Volumes) != len(wantVols) {
+		t.Fatalf("volumes = %+v", a.Volumes)
+	}
+	for _, v := range a.Volumes {
+		if wantVols[v.Container] != v.Host {
+			t.Errorf("volume %s -> %s, want %s (data paths must not move)", v.Container, v.Host, wantVols[v.Container])
+		}
+	}
+	env := map[string]string{}
+	for _, e := range a.Env {
+		env[e.Key] = e.Value
+	}
+	if env["TZ"] != "Europe/London" || env["PUID"] != "1000" || env["JELLYFIN_PublishedServerUrl"] != "192.168.1.20" {
+		t.Errorf("env = %v", env)
+	}
+	ports := map[string]int{}
+	for _, p := range a.Ports {
+		ports[p.Protocol+"/"+itoa(p.Container)] = p.Host
+	}
+	if ports["tcp/8096"] != 8097 || ports["udp/7359"] != 7359 {
+		t.Errorf("ports = %v", ports)
+	}
+	if a.GPU != apps.GPUIntel {
+		t.Errorf("gpu = %q, want intel for /dev/dri", a.GPU)
+	}
+	a.Normalize()
+	if err := a.Validate(); err != nil {
+		t.Errorf("converted app doesn't validate: %v", err)
+	}
+}
+
+func TestConvertMultiServiceBecomesStackOnSameVolumes(t *testing.T) {
+	exists := func(name string) bool { return name == "immich_pgdata" }
+	c, err := Convert("testdata/apps/immich/docker-compose.yml", exists)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Mode != ModeStack || c.App.Name != "immich" || c.App.Title != "Immich" || c.App.WebUIPort != 2283 {
+		t.Fatalf("got %+v", c)
+	}
+	if c.App.Image != "ghcr.io/immich-app/immich-server:v1.120.0" {
+		t.Errorf("main image = %q", c.App.Image)
+	}
+	var doc map[string]any
+	if err := yaml.Unmarshal([]byte(c.App.Compose), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := doc["x-casaos"]; ok {
+		t.Error("x-casaos metadata should be stripped")
+	}
+	if _, ok := doc["name"]; ok {
+		t.Error("project name should be left to Procyon")
+	}
+	vols := doc["volumes"].(map[string]any)
+	pg := vols["pgdata"].(map[string]any)
+	if pg["name"] != "immich_pgdata" || pg["external"] != true {
+		t.Errorf("existing volume not reused: %v", pg)
+	}
+	if cache := vols["cache"].(map[string]any); cache["name"] != "immich_cache" || cache["external"] == true {
+		t.Errorf("missing volume should be pinned by name only: %v", cache)
+	}
+	if def := doc["networks"].(map[string]any)["default"]; def != nil {
+		t.Errorf("default network should be left to the new project: %v", def)
+	}
+	if len(c.Warnings) == 0 || !strings.Contains(c.Warnings[0], "immich_pgdata") {
+		t.Errorf("warnings = %v", c.Warnings)
+	}
+	a := c.App
+	a.Normalize()
+	if err := a.Validate(); err != nil {
+		t.Errorf("stack doesn't validate: %v", err)
+	}
+	if _, err := a.RenderCompose(false); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestConvertKeepsUnsupportedKeysAndFixesRelativePaths(t *testing.T) {
+	c, err := Convert("testdata/apps/custom-app/docker-compose.yml", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Mode != ModeStack {
+		t.Fatalf("a service with command: must stay a stack, got %s", c.Mode)
+	}
+	if c.App.Name != "custom-app" || !strings.Contains(c.App.Compose, "--port") {
+		t.Errorf("got %+v", c.App)
+	}
+	abs, _ := filepath.Abs("testdata/apps/custom-app/data")
+	if !strings.Contains(c.App.Compose, filepath.Clean(filepath.Join("testdata/apps/custom-app", "data"))+":/data") && !strings.Contains(c.App.Compose, abs) {
+		t.Errorf("relative bind not anchored to the CasaOS folder:\n%s", c.App.Compose)
+	}
+}
+
+func TestConvertBroken(t *testing.T) {
+	if _, err := Convert("testdata/apps/broken/docker-compose.yml", nil); err == nil {
+		t.Error("want error for invalid YAML")
+	}
+}
+
+func TestAppName(t *testing.T) {
+	for in, want := range map[string]string{"Jellyfin": "jellyfin", "big bear.app": "big-bear-app", "--x--": "x", "": "app"} {
+		if got := appName(in); got != want {
+			t.Errorf("appName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// fakeDocker records docker CLI calls and answers ps/volume queries.
+type fakeDocker struct {
+	calls   []string
+	running map[string]string // project -> "name\tstate" lines
+	fail    map[string]bool   // command prefix -> fail
+}
+
+func (f *fakeDocker) run(_ context.Context, args ...string) (string, error) {
+	cmd := strings.Join(args, " ")
+	f.calls = append(f.calls, cmd)
+	for p := range f.fail {
+		if strings.HasPrefix(cmd, p) {
+			return "boom", errors.New("boom")
+		}
+	}
+	switch args[0] {
+	case "ps":
+		for proj, out := range f.running {
+			if strings.Contains(cmd, "project="+proj+" ") {
+				return out, nil
+			}
+		}
+		return "", nil
+	case "volume":
+		return "", errors.New("no such volume")
+	}
+	return "ok", nil
+}
+
+func newTestModule(t *testing.T, fd *fakeDocker) (*Module, *[]string) {
+	t.Helper()
+	tmp := t.TempDir()
+	var saved []string
+	m := &Module{
+		Apps:      &apps.Manager{Dir: filepath.Join(tmp, "apps")},
+		CasaOSDir: "testdata/apps",
+		StateDir:  filepath.Join(tmp, "migrate"),
+		run:       fd.run,
+		action: func(_ context.Context, name, action string) (string, error) {
+			saved = append(saved, action+" "+name)
+			return "", nil
+		},
+	}
+	m.save = func(_ context.Context, a *apps.App) (string, error) {
+		if err := os.MkdirAll(filepath.Join(m.Apps.Dir, a.Name), 0o755); err != nil {
+			return "", err
+		}
+		saved = append(saved, "save "+a.Name)
+		return "started", os.WriteFile(filepath.Join(m.Apps.Dir, a.Name, "app.json"), []byte(`{"name":"`+a.Name+`","image":"x"}`), 0o644)
+	}
+	return m, &saved
+}
+
+func TestScan(t *testing.T) {
+	fd := &fakeDocker{running: map[string]string{"jellyfin": "jellyfin\trunning"}}
+	m, _ := newTestModule(t, fd)
+	found, list, err := m.Scan(context.Background())
+	if err != nil || !found {
+		t.Fatal(found, err)
+	}
+	got := map[string]Candidate{}
+	for _, c := range list {
+		got[c.Name] = c
+	}
+	if len(list) != 4 {
+		t.Fatalf("want 4 candidates, got %d: %+v", len(list), list)
+	}
+	if j := got["jellyfin"]; j.Status != "ready" || j.State != "running" || j.Mode != ModeApp {
+		t.Errorf("jellyfin = %+v", j)
+	}
+	if got["immich"].State != "none" || got["immich"].Mode != ModeStack {
+		t.Errorf("immich = %+v", got["immich"])
+	}
+	if got["broken"].Status != "error" {
+		t.Errorf("broken = %+v", got["broken"])
+	}
+
+	m.CasaOSDir = filepath.Join(t.TempDir(), "nope")
+	if found, list, err := m.Scan(context.Background()); found || err != nil || len(list) != 0 {
+		t.Errorf("missing CasaOS: %v %v %v", found, list, err)
+	}
+}
+
+func TestMigrateSuccess(t *testing.T) {
+	fd := &fakeDocker{running: map[string]string{"jellyfin": "jellyfin\trunning"}}
+	m, saved := newTestModule(t, fd)
+	out, err := m.Migrate(context.Background(), "jellyfin")
+	if err != nil {
+		t.Fatal(err, out)
+	}
+	src := filepath.Join("testdata/apps", "jellyfin", "docker-compose.yml")
+	if !contains(fd.calls, "compose -p jellyfin -f "+src+" down") {
+		t.Errorf("CasaOS copy not stopped: %v", fd.calls)
+	}
+	if strings.Join(*saved, ",") != "save jellyfin" {
+		t.Errorf("saved = %v", *saved)
+	}
+	// Now it shows as migrated and can't be migrated twice.
+	_, list, _ := m.Scan(context.Background())
+	for _, c := range list {
+		if c.Name == "jellyfin" && c.Status != "migrated" {
+			t.Errorf("status after migrate = %s", c.Status)
+		}
+	}
+	if _, err := m.Migrate(context.Background(), "jellyfin"); err == nil {
+		t.Error("second migrate should fail")
+	}
+}
+
+func TestMigrateStoppedAppStaysStopped(t *testing.T) {
+	fd := &fakeDocker{running: map[string]string{"jellyfin": "jellyfin\texited"}}
+	m, saved := newTestModule(t, fd)
+	if _, err := m.Migrate(context.Background(), "jellyfin"); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(*saved, ",") != "save jellyfin,stop jellyfin" {
+		t.Errorf("calls = %v", *saved)
+	}
+}
+
+func TestMigrateRollsBack(t *testing.T) {
+	fd := &fakeDocker{running: map[string]string{"jellyfin": "jellyfin\trunning"}}
+	m, _ := newTestModule(t, fd)
+	m.save = func(context.Context, *apps.App) (string, error) { return "port in use", errors.New("start failed") }
+	out, err := m.Migrate(context.Background(), "jellyfin")
+	if err == nil || !strings.Contains(err.Error(), "restored") {
+		t.Fatalf("err = %v", err)
+	}
+	src := filepath.Join("testdata/apps", "jellyfin", "docker-compose.yml")
+	if !contains(fd.calls, "compose -p jellyfin -f "+src+" up -d") {
+		t.Errorf("CasaOS copy not restored: %v", fd.calls)
+	}
+	if !strings.Contains(out, "port in use") {
+		t.Errorf("output should include the failure: %s", out)
+	}
+	if _, ok := m.record("jellyfin"); ok {
+		t.Error("no record should be written on failure")
+	}
+}
+
+func TestMigrateFallsBackToRemovingContainers(t *testing.T) {
+	fd := &fakeDocker{running: map[string]string{"jellyfin": "jellyfin\trunning"}, fail: map[string]bool{"compose -p jellyfin": true}}
+	m, _ := newTestModule(t, fd)
+	if _, err := m.Migrate(context.Background(), "jellyfin"); err != nil {
+		t.Fatal(err)
+	}
+	if !contains(fd.calls, "rm -f jellyfin") {
+		t.Errorf("calls = %v", fd.calls)
+	}
+}
+
+func TestMigrateRefusesConflictsAndErrors(t *testing.T) {
+	m, _ := newTestModule(t, &fakeDocker{})
+	dir := filepath.Join(m.Apps.Dir, "immich")
+	_ = os.MkdirAll(dir, 0o755)
+	_ = os.WriteFile(filepath.Join(dir, "app.json"), []byte(`{"name":"immich","image":"x"}`), 0o644)
+	if _, err := m.Migrate(context.Background(), "immich"); err == nil || !strings.Contains(err.Error(), "already has") {
+		t.Errorf("conflict: %v", err)
+	}
+	if _, err := m.Migrate(context.Background(), "broken"); err == nil {
+		t.Error("broken should fail")
+	}
+	if _, err := m.Migrate(context.Background(), "nope"); !errors.Is(err, apps.ErrNotFound) {
+		t.Errorf("unknown: %v", err)
+	}
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+func itoa(n int) string { return strconv.Itoa(n) }
