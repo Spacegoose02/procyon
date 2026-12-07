@@ -3,5 +3,5 @@ package web
 
 import "embed"
 
-//go:embed *.html *.css *.js *.png
+//go:embed *.html *.css *.js *.png vendor
 var Files embed.FS

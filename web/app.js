@@ -5,6 +5,14 @@
 const $ = (s) => document.querySelector(s);
 const state = { status: null, system: null, templates: null };
 
+// Feature modules (terminal.js, files.js, widgets.js, ...) register here:
+//   Procyon.pages.terminal = async (view, arg) => { ... }
+//   Procyon.nav.push({ page: "terminal", label: "Terminal" })
+//   Procyon.appActions.push((app) => h("button", ...))     // extra buttons on app cards
+//   Procyon.dashboardSections.push(async (sys, apps) => Node) // extra dashboard blocks
+// They are loaded after app.js and must not touch other modules' DOM.
+window.Procyon = { pages: {}, nav: [], appActions: [], dashboardSections: [], state };
+
 function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -64,7 +72,17 @@ function showAuth(setup) {
 }
 $("#logout").onclick = async () => { await api("POST", "/logout"); showAuth(false); };
 
+function mountNav() {
+  const settings = document.querySelector('[data-nav="settings"]');
+  for (const n of Procyon.nav) {
+    if (document.querySelector(`[data-nav="${n.page}"]`)) continue;
+    settings.before(h("a", { href: "#/" + n.page, "data-nav": n.page }, n.label));
+  }
+}
+
 async function boot() {
+  Object.assign(Procyon, { h, api, toast, modal, icon, fmtBytes, route });
+  mountNav();
   const st = await (await fetch("/api/status")).json();
   state.status = st;
   if (st.needsSetup) return showAuth(true);
@@ -88,6 +106,7 @@ async function route() {
     else if (page === "new") await editPage(view, null, arg ? decodeURIComponent(arg) : null);
     else if (page === "edit") await editPage(view, decodeURIComponent(arg));
     else if (page === "settings") await settingsPage(view);
+    else if (Procyon.pages[page]) await Procyon.pages[page](view, arg ? decodeURIComponent(arg) : null);
     else view.replaceChildren(h("p", {}, "Not found"));
   } catch (err) { view.replaceChildren(h("p", { class: "err" }, err.message)); }
 }
@@ -109,7 +128,9 @@ async function dashboard(view) {
 
   const grid = list.length ? h("div", { class: "grid" }, list.map(appCard))
     : h("div", { class: "empty" }, "No apps yet. ", h("a", { href: "#/store" }, "Browse the App Store"), " or ", h("a", { href: "#/new" }, "add a container"), ".");
-  view.replaceChildren(h("div", { class: "head" }, h("h2", {}, "Dashboard"), h("button", { class: "btn", onclick: () => route() }, "Refresh")), stats,
+  const extra = [];
+  for (const fn of Procyon.dashboardSections) { try { const n = await fn(sys, list); if (n) extra.push(n); } catch (e) { console.error(e); } }
+  view.replaceChildren(h("div", { class: "head" }, h("h2", {}, "Dashboard"), h("button", { class: "btn", onclick: () => route() }, "Refresh")), stats, ...extra,
     h("div", { class: "head" }, h("h2", {}, "Apps"), h("a", { class: "btn primary", href: "#/store" }, "Install app")), grid);
 }
 
@@ -125,6 +146,7 @@ function appCard(a) {
       running ? act("stop", "Stop") : act("start", "Start"), act("restart", "Restart"), act("update", "Update"),
       h("a", { class: "btn sm", href: "#/edit/" + encodeURIComponent(a.name) }, "Edit"),
       h("button", { class: "btn sm", onclick: () => showLogs(a.name) }, "Logs"),
+      ...Procyon.appActions.map((fn) => { try { return fn(a); } catch (e) { console.error(e); return null; } }),
       h("button", { class: "btn sm danger", onclick: (e) => removeApp(e.target, a.name) }, "Remove")));
 }
 function icon(src) { return src ? h("img", { class: "icon", src, alt: "", loading: "lazy", onerror: (e) => e.target.replaceWith(h("div", { class: "icon" })) }) : h("div", { class: "icon" }); }
@@ -275,4 +297,4 @@ async function settingsPage(view) {
   } catch (e) { upd.replaceChildren(`Couldn't check for updates: ${e.message}`); }
 }
 
-boot();
+window.addEventListener("DOMContentLoaded", boot);

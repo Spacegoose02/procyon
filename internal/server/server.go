@@ -23,8 +23,18 @@ import (
 
 const cookieName = "procyon_session"
 
+// Module is an optional feature (terminal, files, widgets, migration...)
+// that adds its own routes. Keep each module in its own package so features
+// can be developed independently.
+type Module interface {
+	// Routes registers the module's handlers. Wrap every handler with authed
+	// unless it must be public. Use paths under /api/<module>/.
+	Routes(mux *http.ServeMux, authed func(http.HandlerFunc) http.Handler)
+}
+
 // Server wires everything together.
 type Server struct {
+	Modules []Module
 	Version string
 	Apps    *apps.Manager
 	Config  *config.Store
@@ -59,6 +69,9 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/password", a(s.changePassword))
 	mux.Handle("GET /api/upgrade", a(s.upgradeCheck))
 	mux.Handle("POST /api/upgrade", a(s.upgradeApply))
+	for _, m := range s.Modules {
+		m.Routes(mux, s.authed)
+	}
 	// UI
 	mux.Handle("/", http.FileServerFS(s.Web))
 	return securityHeaders(mux)
@@ -75,6 +88,13 @@ func securityHeaders(h http.Handler) http.Handler {
 
 // authed requires a valid session and, for writes, the X-Procyon header
 // (a simple CSRF guard: browsers can't add custom headers cross-site).
+// Authed is exported for modules and tests.
+func (s *Server) Authed(fn http.HandlerFunc) http.Handler { return s.authed(fn) }
+
+// SessionValid reports whether the request carries a live session. Modules
+// that upgrade to websockets use it (they can't use the X-Procyon header).
+func (s *Server) SessionValid(r *http.Request) bool { return s.loggedIn(r) }
+
 func (s *Server) authed(fn http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c, err := r.Cookie(cookieName)
@@ -204,7 +224,7 @@ func (s *Server) appCompose(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, err)
 		return
 	}
-	b, err := a.Compose(gpu.Detect().AMDCompute)
+	b, err := a.RenderCompose(gpu.Detect().AMDCompute)
 	if err != nil {
 		writeErr(w, 500, err)
 		return

@@ -25,6 +25,7 @@ type Port struct {
 	Container int    `json:"container"`
 	Protocol  string `json:"protocol,omitempty"` // tcp (default) or udp
 	Label     string `json:"label,omitempty"`
+	Desc      string `json:"desc,omitempty"`
 }
 
 // Volume maps a host path to a container path.
@@ -33,6 +34,7 @@ type Volume struct {
 	Container string `json:"container"`
 	ReadOnly  bool   `json:"readOnly,omitempty"`
 	Label     string `json:"label,omitempty"`
+	Desc      string `json:"desc,omitempty"`
 }
 
 // Env is one environment variable.
@@ -40,6 +42,9 @@ type Env struct {
 	Key   string `json:"key"`
 	Value string `json:"value"`
 	Label string `json:"label,omitempty"`
+	Desc  string `json:"desc,omitempty"`
+	// Secret hides the value in the form (passwords, API keys).
+	Secret bool `json:"secret,omitempty"`
 }
 
 // App is everything needed to run one container, Unraid-template style.
@@ -59,7 +64,18 @@ type App struct {
 	GPU         string   `json:"gpu,omitempty"`
 	Privileged  bool     `json:"privileged,omitempty"`
 	Restart     string   `json:"restart,omitempty"` // default unless-stopped
+
+	// Compose, when set, makes this a "stack": a multi-container app defined
+	// by raw compose YAML. The single-container fields above (image, ports,
+	// volumes, env, devices, gpu, network, privileged) are then ignored.
+	Compose string `json:"compose,omitempty"`
+
+	// Widget, when set, shows a live tile for this app on the dashboard.
+	Widget *Widget `json:"widget,omitempty"`
 }
+
+// IsStack reports whether the app is defined by raw compose YAML.
+func (a *App) IsStack() bool { return strings.TrimSpace(a.Compose) != "" }
 
 var (
 	nameRe  = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,62}$`)
@@ -101,6 +117,18 @@ func (a *App) Validate() error {
 
 	if !nameRe.MatchString(a.Name) {
 		add("name must be lowercase letters, numbers, - or _ (max 63 chars)")
+	}
+	if a.IsStack() {
+		if err := validateStack(a.Compose); err != nil {
+			add("%v", err)
+		}
+		if !validRestart[a.Restart] {
+			add("restart policy %q is not valid", a.Restart)
+		}
+		if len(errs) > 0 {
+			return errors.New(strings.Join(errs, "; "))
+		}
+		return nil
 	}
 	if !imageRe.MatchString(a.Image) {
 		add("image %q is not a valid image reference", a.Image)
