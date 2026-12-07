@@ -1,2 +1,165 @@
 "use strict";
-// ai module: placeholder, see app.js for the Procyon registry.
+// AI assistant module. The server runs the model and tools (internal/ai);
+// this file is the chat page, approvals, settings, and the hooks that put
+// the assistant on app cards and the dashboard.
+(() => {
+  const P = window.Procyon;
+  if (P.pages.assistant) return; // already loaded
+  const KEY = "procyon.ai.chat";
+  const load = () => { try { return JSON.parse(sessionStorage.getItem(KEY)) || []; } catch { return []; } };
+  const save = (msgs) => sessionStorage.setItem(KEY, JSON.stringify(msgs));
+
+  const css = `
+.ai{display:grid;grid-template-columns:1fr 300px;gap:16px;align-items:start}
+.ai-chat{background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;min-height:60vh;max-height:calc(100vh - 140px)}
+.ai-log{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.ai-msg{padding:10px 14px;border-radius:12px;max-width:85%;white-space:pre-wrap;line-height:1.45}
+.ai-msg.user{align-self:flex-end;background:#1c1f3d;border:1px solid #2d3270}
+.ai-msg.assistant{align-self:flex-start;background:var(--panel2);border:1px solid var(--line)}
+.ai-tool{align-self:flex-start;font-size:12px;color:var(--muted)}.ai-tool summary{cursor:pointer}
+.ai-tool pre{white-space:pre-wrap;max-height:200px;overflow:auto;background:var(--bg);padding:8px;border-radius:6px}
+.ai-tool.bad summary{color:var(--red)}
+.ai-approve{align-self:stretch;border:1px solid var(--amber);border-radius:12px;padding:12px;display:grid;gap:8px;background:#221d0e}
+.ai-approve pre{margin:0;font-size:12px;white-space:pre-wrap}
+.ai-input{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}.ai-input textarea{resize:none;height:44px}
+.ai-side{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px}
+.ai-side label{font-size:12px;color:var(--muted);display:grid;gap:4px}.ai-side .radio{display:flex;gap:6px;align-items:center;color:var(--text);font-size:14px}.ai-side .radio input{width:auto}
+.ai-ask{display:flex;gap:8px;margin-bottom:24px}
+.ai-sugg{display:flex;flex-wrap:wrap;gap:6px}
+@media(max-width:900px){.ai{grid-template-columns:1fr}}`;
+  document.head.append(Object.assign(document.createElement("style"), { textContent: css }));
+
+  let busy = false;
+
+  async function send(view, msgs, decisions) {
+    busy = true; draw(view, msgs, null, true);
+    try {
+      const r = await P.api("POST", "/ai/chat", { messages: msgs, decisions });
+      save(r.messages);
+      busy = false;
+      draw(view, r.messages, r.pending);
+      for (const a of r.actions || []) await act(a);
+    } catch (e) {
+      busy = false;
+      draw(view, msgs, null, false, e.message);
+    }
+  }
+
+  async function act(a) {
+    if (a.kind === "navigate" && typeof a.data === "string" && a.data.startsWith("#/")) location.hash = a.data;
+    if (a.kind === "install_form" && a.data) {
+      // app.js opens #/new/<id> from state.imported (the store's import hook).
+      const draft = { ...a.data, id: "ai-draft-" + Date.now() };
+      draft.name ||= (draft.image || "app").split("/").pop().split(":")[0].toLowerCase().replace(/[^a-z0-9_-]/g, "-");
+      P.state.imported = draft;
+      P.toast("The assistant filled in the install form. Review it and click Install.");
+      location.hash = "#/new/" + encodeURIComponent(draft.id);
+    }
+  }
+
+  function bubble(m) {
+    const { h } = P;
+    if (m.role === "user") return [h("div", { class: "ai-msg user" }, m.text)];
+    if (m.role === "assistant") return [m.text ? h("div", { class: "ai-msg assistant" }, m.text) : null];
+    if (m.role === "tool") return (m.results || []).map((r) =>
+      h("details", { class: "ai-tool" + (r.isError ? " bad" : "") }, h("summary", {}, (r.isError ? "⚠ " : "✓ ") + "Used " + r.name), h("pre", {}, r.output)));
+    return [];
+  }
+
+  function approval(view, msgs, pending) {
+    const { h } = P;
+    const decisions = {};
+    const box = h("div", { class: "ai-approve" }, h("b", {}, "The assistant wants to:"));
+    for (const p of pending) {
+      let input = ""; try { input = JSON.stringify(p.input, null, 1); } catch {}
+      box.append(h("div", {}, h("div", {}, p.name + " · ", h("span", { class: "muted" }, p.description)), h("pre", {}, input)));
+    }
+    const decide = (ok) => { for (const p of pending) decisions[p.id] = ok; send(view, msgs, decisions); };
+    box.append(h("div", { class: "actions" },
+      h("button", { class: "btn sm primary", onclick: () => decide(true) }, pending.length > 1 ? "Approve all" : "Approve"),
+      h("button", { class: "btn sm", onclick: () => decide(false) }, "Decline")));
+    return box;
+  }
+
+  function draw(view, msgs, pending, thinking, error) {
+    const { h } = P;
+    const log = view.querySelector(".ai-log"); if (!log) return;
+    log.replaceChildren(...msgs.flatMap(bubble).filter(Boolean));
+    if (!msgs.length) log.append(h("div", { class: "muted" }, "Ask me to install apps, explain errors, or check on your server. I ask before changing anything."),
+      h("div", { class: "ai-sugg" }, ["What's running right now?", "Install Jellyfin with my GPU", "Set up a local AI chat with Ollama and Open WebUI", "Why is my app crashing?"].map((s) =>
+        h("button", { class: "btn sm", onclick: () => ask(view, s) }, s))));
+    if (pending && pending.length) log.append(approval(view, msgs, pending));
+    if (thinking) log.append(h("div", { class: "muted" }, "Thinking…"));
+    if (error) log.append(h("div", { class: "err" }, error));
+    log.scrollTop = log.scrollHeight;
+    const btn = view.querySelector(".ai-input button"); if (btn) btn.disabled = busy || !!(pending && pending.length);
+  }
+
+  function ask(view, text) {
+    text = (text || "").trim(); if (!text || busy) return;
+    const msgs = load(); msgs.push({ role: "user", text }); save(msgs);
+    send(view, msgs);
+  }
+
+  async function settingsPanel(view) {
+    const { h, api, toast } = P;
+    const s = await api("GET", "/ai/settings");
+    const side = h("div", { class: "ai-side" });
+    const models = h("select", {}, s.ollamaModel ? h("option", { value: s.ollamaModel }, s.ollamaModel) : h("option", { value: "" }, "(load models)"));
+    const url = h("input", { value: s.ollamaUrl || "", placeholder: "http://127.0.0.1:11434" });
+    const cModel = h("input", { value: s.anthropicModel || "", placeholder: "claude-opus-5-5" });
+    const key = h("input", { type: "password", autocomplete: "off", placeholder: s.hasKey ? "Saved (leave blank to keep)" : "sk-ant-…" });
+    const radio = (val, label) => h("label", { class: "radio" }, h("input", { type: "radio", name: "ai-prov", value: val, checked: (s.provider || "") === val, onchange: () => { s.provider = val; show(); } }), label);
+    const ollamaBox = h("div", { style: "display:grid;gap:10px" }, h("label", {}, "Ollama URL", url),
+      h("label", {}, "Model", models), h("button", { class: "btn sm", onclick: async () => {
+        try {
+          const list = await api("GET", "/ai/ollama/models?url=" + encodeURIComponent(url.value));
+          models.replaceChildren(...list.map((m) => h("option", { value: m, selected: m === s.ollamaModel }, m)));
+          if (!list.length) toast("Ollama has no models yet. Pull one, e.g. qwen3 or llama3.1 (tool-capable models work best).", true);
+        } catch (e) { toast(e.message, true); }
+      } }, "Load models"),
+      h("div", { class: "hint" }, "Runs privately on your server. Install Ollama from the App Store, then pull a model that supports tools."));
+    const claudeBox = h("div", { style: "display:grid;gap:10px" }, h("label", {}, "Claude API key", key), h("label", {}, "Model", cModel),
+      h("div", { class: "hint" }, "Uses your own key from console.anthropic.com. Conversations are sent to Anthropic."),
+      s.hasKey ? h("button", { class: "btn sm danger", onclick: async () => { await api("PUT", "/ai/settings", { ...s, clearKey: true }); toast("Key removed"); P.route(); } }, "Remove key") : null);
+    const show = () => { ollamaBox.classList.toggle("hidden", s.provider !== "ollama"); claudeBox.classList.toggle("hidden", s.provider !== "anthropic"); };
+    show();
+    side.append(h("h3", {}, "Assistant settings"), radio("", "Off"), radio("ollama", "Local model (Ollama)"), radio("anthropic", "Claude (your API key)"), ollamaBox, claudeBox,
+      h("button", { class: "btn primary", onclick: async () => {
+        try {
+          await api("PUT", "/ai/settings", { provider: s.provider, ollamaUrl: url.value.trim(), ollamaModel: models.value, anthropicModel: cModel.value.trim(), anthropicKey: key.value.trim() });
+          key.value = ""; toast("Assistant settings saved");
+        } catch (e) { toast(e.message, true); }
+      } }, "Save"));
+    return side;
+  }
+
+  P.pages.assistant = async (view, arg) => {
+    const { h } = P;
+    const input = h("textarea", { placeholder: "Ask anything about your server…", onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(view, input.value); input.value = ""; } } });
+    view.replaceChildren(
+      h("div", { class: "head" }, h("h2", {}, "Assistant"), h("button", { class: "btn", onclick: () => { save([]); draw(view, []); } }, "New chat")),
+      h("div", { class: "ai" },
+        h("div", { class: "ai-chat" }, h("div", { class: "ai-log" }),
+          h("div", { class: "ai-input" }, input, h("button", { class: "btn primary", onclick: () => { ask(view, input.value); input.value = ""; } }, "Send"))),
+        await settingsPanel(view)));
+    draw(view, load());
+    if (arg) { history.replaceState(null, "", "#/assistant"); ask(view, arg); }
+  };
+  P.nav.push({ page: "assistant", label: "Assistant" });
+
+  // "Ask AI" on each app card: diagnose with logs.
+  P.appActions.push((a) => P.h("button", { class: "btn sm", title: "Ask the assistant about this app", onclick: () => {
+    const q = a.state === "running" ? `Check on ${a.name}: read its logs and tell me if anything looks wrong.` : `${a.name} is ${a.state}. Read its logs and explain why, then suggest a fix.`;
+    location.hash = "#/assistant/" + encodeURIComponent(q);
+  } }, "Ask AI"));
+
+  // A quick-ask bar on the dashboard.
+  P.dashboardSections.push(async () => {
+    const { h } = P;
+    const input = h("input", { placeholder: "Ask the assistant… e.g. \"install Jellyfin with my GPU\"" });
+    const go = () => { if (input.value.trim()) location.hash = "#/assistant/" + encodeURIComponent(input.value.trim()); };
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+    return h("div", { class: "ai-ask" }, input, h("button", { class: "btn primary", onclick: go }, "Ask"));
+  });
+})();

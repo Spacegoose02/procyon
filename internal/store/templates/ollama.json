@@ -1,0 +1,8 @@
+{"name":"ollama","title":"Ollama","category":"AI","image":"ollama/ollama:latest",
+ "icon":"https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/ollama.png",
+ "description":"Run AI models (Llama, Qwen, Gemma, Mistral...) privately on your own server. Pick your NVIDIA GPU for speed. Powers the Procyon assistant and Open WebUI.",
+ "project":"https://ollama.com","gpu":"nvidia",
+ "ports":[{"host":11434,"container":11434,"label":"API"}],
+ "volumes":[{"host":"{{APPDATA}}/ollama","container":"/root/.ollama","label":"Models"}],
+ "env":[{"key":"OLLAMA_KEEP_ALIVE","value":"10m","label":"Keep model loaded for","desc":"How long a model stays in GPU memory after use"},
+        {"key":"TZ","value":"{{TZ}}","label":"Timezone"}]}
