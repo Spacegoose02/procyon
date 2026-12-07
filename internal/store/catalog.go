@@ -26,7 +26,15 @@ const (
 	KindProcyon = "procyon" // index.json in Procyon format
 	KindCasaOS  = "casaos"  // zip of a CasaOS app store (Apps/<name>/docker-compose.yml)
 	KindUnraid  = "unraid"  // a single Unraid XML template
+	// KindUnraidRepo is a zip of a template repository full of Unraid XML
+	// templates, such as GitHub's archive of linuxserver/templates. Procyon
+	// reads open-source template repos directly; it does not use the Unraid
+	// Community Applications feed, which has no license for reuse.
+	KindUnraidRepo = "unraid-repo"
 )
+
+// Kinds lists the valid source kinds.
+var Kinds = []string{KindProcyon, KindCasaOS, KindUnraid, KindUnraidRepo}
 
 // Source is a remote catalog of templates.
 type Source struct {
@@ -34,14 +42,19 @@ type Source struct {
 	URL     string `json:"url"`
 	Kind    string `json:"kind"`
 	Enabled bool   `json:"enabled"`
+	License string `json:"license,omitempty"` // shown on each app, e.g. "GPL-3.0"
 }
 
 // DefaultSources ship enabled on new installs.
 var DefaultSources = []Source{
 	{Name: "Procyon Community", Kind: KindProcyon, Enabled: true,
 		URL: "https://raw.githubusercontent.com/Spacegoose02/procyon/main/store/index.json"},
-	{Name: "CasaOS App Store", Kind: KindCasaOS, Enabled: true,
+	{Name: "CasaOS App Store", Kind: KindCasaOS, Enabled: true, License: "Apache-2.0",
 		URL: "https://github.com/IceWhaleTech/_appstore/archive/refs/heads/main.zip"},
+	{Name: "linuxserver.io", Kind: KindUnraidRepo, Enabled: true, License: "GPL-3.0",
+		URL: "https://github.com/linuxserver/templates/archive/refs/heads/main.zip"},
+	{Name: "binhex", Kind: KindUnraidRepo, Enabled: true, License: "GPL-3.0",
+		URL: "https://github.com/binhex/docker-templates/archive/refs/heads/master.zip"},
 }
 
 // Index is the Procyon community store format (store/index.json).
@@ -106,12 +119,20 @@ func (c *Catalog) Load(ctx context.Context, sources []Source, refresh bool) ([]T
 			for _, t := range list {
 				t.Source = s.Name
 				t.ID = slug + "/" + t.Name
+				t.Featured = s.Kind == KindProcyon || s.Kind == ""
+				if t.License == "" {
+					t.License = s.License
+				}
 				all = append(all, t)
 			}
 		}(i, s)
 	}
 	wg.Wait()
+	// Procyon catalogs (the Spacegoose02 apps) come first, then A to Z.
 	sort.SliceStable(all, func(i, j int) bool {
+		if all[i].Featured != all[j].Featured {
+			return all[i].Featured
+		}
 		return strings.ToLower(all[i].Title) < strings.ToLower(all[j].Title)
 	})
 	return all, statuses
@@ -217,6 +238,8 @@ func parseSource(kind string, data []byte) ([]Template, error) {
 		return []Template{*t}, nil
 	case KindCasaOS:
 		return parseCasaOSZip(data)
+	case KindUnraidRepo:
+		return parseUnraidRepoZip(data)
 	}
 	return nil, fmt.Errorf("unknown source kind %q", kind)
 }
@@ -251,6 +274,45 @@ func parseCasaOSZip(data []byte) ([]Template, error) {
 	}
 	if len(res) == 0 {
 		return nil, errors.New("no apps found in CasaOS store zip")
+	}
+	return res, nil
+}
+
+// parseUnraidRepoZip reads every usable Unraid XML template in a repo
+// archive. Deprecated, blacklisted and placeholder templates are skipped, as
+// are templates that would not pass validation.
+func parseUnraidRepoZip(data []byte) ([]Template, error) {
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return nil, fmt.Errorf("template repo zip: %v", err)
+	}
+	var res []Template
+	seen := map[string]bool{}
+	for _, f := range zr.File {
+		name := "/" + strings.ToLower(f.Name)
+		base := path.Base(name)
+		if !strings.HasSuffix(name, ".xml") || strings.HasPrefix(base, "_") || base == "ca_profile.xml" ||
+			strings.Contains(name, "/deprecated/") || f.UncompressedSize64 > 1<<20 {
+			continue
+		}
+		rc, err := f.Open()
+		if err != nil {
+			continue
+		}
+		b, _ := io.ReadAll(io.LimitReader(rc, 1<<20))
+		rc.Close()
+		if unraidRetired(b) {
+			continue
+		}
+		t, err := ParseUnraid(b)
+		if err != nil || t.Name == "" || seen[t.Name] || CheckTemplate(*t) != nil {
+			continue
+		}
+		seen[t.Name] = true
+		res = append(res, *t)
+	}
+	if len(res) == 0 {
+		return nil, errors.New("no Unraid templates found in the repo zip")
 	}
 	return res, nil
 }

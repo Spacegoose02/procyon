@@ -1,12 +1,26 @@
 # App Store
 
-The store merges three kinds of catalogs, which you manage in **Settings → App Store sources**:
+The store merges four kinds of catalogs, which you manage in **Settings → App Store sources**:
 
 | Kind | What it reads | Default source |
 |---|---|---|
 | `procyon` | A Procyon `index.json` (`{"version":1,"apps":[template, ...]}`) | **Procyon Community**: `store/index.json` in this repo |
 | `casaos` | A CasaOS app store zip (`Apps/<name>/docker-compose.yml`) | **CasaOS App Store**: IceWhaleTech/_appstore (about 160 apps) |
-| `unraid` | A single Unraid Community Applications XML template | none |
+| `unraid-repo` | A zip of a repo of Unraid XML templates (GitHub's `archive/refs/heads/<branch>.zip`) | **linuxserver.io**: linuxserver/templates (about 200 apps, GPL-3.0) and **binhex**: binhex/docker-templates (about 65 apps, GPL-3.0) |
+| `unraid` | A single Unraid XML template | none |
+
+Procyon catalogs (the Spacegoose02 apps) are featured: they sort first in every view and the store opens on them.
+Each app card shows its source and the source's license.
+
+`unraid-repo` sources skip templates in `deprecated/` folders, files starting with `_`, templates marked
+`<Deprecated>` or `<Blacklist>`, and templates that fail validation.
+
+### Why not the Unraid Community Applications feed?
+
+The single feed every Unraid server downloads (Squidly271/AppFeed) has no license, and Unraid's website terms forbid
+scraping or aggregating its content into a database. So Procyon doesn't use it. Instead, each Procyon server downloads
+templates straight from open-source template repos, the same repos that feed is built from. Nothing is re-hosted.
+Add any other licensed template repo as an `unraid-repo` source in Settings.
 
 Downloads are cached in `/var/lib/procyon/store-cache` for 6 hours. If a download fails, the last good copy is used.
 The **Refresh** button forces a new download.

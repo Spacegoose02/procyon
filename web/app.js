@@ -227,9 +227,10 @@ async function storePage(view) {
 
 function templateCard(t) {
   return h("div", { class: "card" },
-    h("div", { class: "card-top" }, icon(t.icon), h("div", {}, h("h3", {}, t.title || t.name), h("div", { class: "sub" }, [t.category, t.source].filter(Boolean).join(" · ")))),
+    h("div", { class: "card-top" }, icon(t.icon), h("div", {}, h("h3", {}, t.title || t.name), h("div", { class: "sub" }, [t.category, t.source, t.license].filter(Boolean).join(" · ")))),
     h("p", { class: "clamp" }, t.description || t.image || ""),
     h("div", { class: "actions" }, h("a", { class: "btn sm primary", href: "#/new/" + encodeURIComponent(t.id) }, "Install"),
+      t.featured ? h("span", { class: "pill" }, "Featured") : null,
       t.compose ? h("span", { class: "pill" }, "multi-container") : null,
       t.project ? h("a", { class: "btn sm", href: t.project, target: "_blank", rel: "noopener" }, "Project site") : null));
 }
@@ -361,7 +362,7 @@ function sourcesSection() {
       h("input", { type: "checkbox", style: "width:auto", checked: src.enabled, title: "Enabled", onchange: (e) => (src.enabled = e.target.checked) }),
       h("input", { value: src.name, placeholder: "Name", oninput: (e) => (src.name = e.target.value) }),
       h("input", { value: src.url, placeholder: "https://…", oninput: (e) => (src.url = e.target.value) }),
-      h("select", { onchange: (e) => (src.kind = e.target.value) }, [["procyon", "Procyon index"], ["casaos", "CasaOS store zip"], ["unraid", "Unraid XML"]]
+      h("select", { onchange: (e) => (src.kind = e.target.value) }, [["procyon", "Procyon index"], ["casaos", "CasaOS store zip"], ["unraid-repo", "Unraid template repo zip"], ["unraid", "Unraid XML"]]
         .map(([v, l]) => h("option", { value: v, selected: src.kind === v }, l))),
       h("button", { class: "x", type: "button", title: "Remove", onclick: () => { list.splice(i, 1); draw(); } }, "×"))),
     h("div", { class: "foot" },
@@ -370,7 +371,7 @@ function sourcesSection() {
         try { list = await api("PUT", "/store/sources", list); state.templates = null; toast("Store sources saved"); draw(); } catch (e) { toast(e.message, true); } } }, "Save sources")));
   api("GET", "/store/sources").then((l) => { list = l; draw(); }).catch((e) => box.replaceChildren(e.message));
   return h("div", { class: "section" }, h("h3", {}, "App Store sources"),
-    h("p", { class: "hint" }, "Catalogs the App Store loads. Procyon index = a store/index.json like Procyon Community's; CasaOS store zip = a CasaOS app store archive; Unraid XML = one Unraid template."), box);
+    h("p", { class: "hint" }, "Catalogs the App Store loads. Procyon index = a store/index.json like Procyon Community's; CasaOS store zip = a CasaOS app store archive; Unraid template repo zip = a GitHub archive of a repo of Unraid XML templates (e.g. https://github.com/linuxserver/templates/archive/refs/heads/main.zip); Unraid XML = one Unraid template."), box);
 }
 
 async function settingsPage(view) {

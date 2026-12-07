@@ -1,6 +1,8 @@
 package store
 
 import (
+	"archive/zip"
+	"bytes"
 	"os"
 	"strings"
 	"testing"
@@ -119,5 +121,37 @@ func TestParseComposeKeepsUnknownKeys(t *testing.T) {
 	}
 	if !tp.IsStack() || !strings.Contains(tp.Compose, "sleep") {
 		t.Fatalf("service with command: should become a stack, got %+v", tp.App)
+	}
+}
+
+func TestParseUnraidRepoZip(t *testing.T) {
+	good, err := os.ReadFile("testdata/unraid-bingebandit.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	add := func(name string, b []byte) {
+		w, _ := zw.Create(name)
+		w.Write(b)
+	}
+	add("templates-main/unraid/bingebandit.xml", good)
+	add("templates-main/unraid/copy.xml", good) // duplicate name: skipped
+	add("templates-main/unraid/deprecated/old.xml", bytes.Replace(good, []byte("BingeBandit"), []byte("OldApp"), 1))
+	add("templates-main/unraid/_template.xml", bytes.Replace(good, []byte("BingeBandit"), []byte("Placeholder"), 1))
+	add("templates-main/unraid/retired.xml", bytes.Replace(bytes.Replace(good, []byte("BingeBandit"), []byte("Retired"), 1),
+		[]byte("</Container>"), []byte("<Deprecated>true</Deprecated></Container>"), 1))
+	add("templates-main/README.md", []byte("hi"))
+	zw.Close()
+
+	list, err := parseSource(KindUnraidRepo, buf.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 1 || list[0].Name != "bingebandit" {
+		t.Fatalf("got %+v", list)
+	}
+	if _, err := parseSource(KindUnraidRepo, []byte("not a zip")); err == nil {
+		t.Fatal("bad zip accepted")
 	}
 }

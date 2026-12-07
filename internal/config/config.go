@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -89,10 +90,8 @@ func (st *Store) SetSources(src []store.Source) error {
 		if s.Name == "" || !(strings.HasPrefix(s.URL, "https://") || strings.HasPrefix(s.URL, "http://")) {
 			return errors.New("each source needs a name and an http(s) URL")
 		}
-		switch s.Kind {
-		case store.KindProcyon, store.KindCasaOS, store.KindUnraid:
-		default:
-			return errors.New("source kind must be procyon, casaos or unraid")
+		if !slices.Contains(store.Kinds, s.Kind) {
+			return errors.New("source kind must be one of " + strings.Join(store.Kinds, ", "))
 		}
 	}
 	st.mu.Lock()
