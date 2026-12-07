@@ -17,8 +17,10 @@ import (
 
 	"github.com/Spacegoose02/procyon/internal/apps"
 	"github.com/Spacegoose02/procyon/internal/config"
+	"github.com/Spacegoose02/procyon/internal/migrate"
 	"github.com/Spacegoose02/procyon/internal/server"
 	"github.com/Spacegoose02/procyon/internal/store"
+	"github.com/Spacegoose02/procyon/internal/terminal"
 	"github.com/Spacegoose02/procyon/internal/upgrade"
 	"github.com/Spacegoose02/procyon/internal/widgets"
 	"github.com/Spacegoose02/procyon/web"
@@ -69,13 +71,14 @@ func serve() {
 	}
 	mgr := &apps.Manager{Dir: filepath.Join(*data, "apps")}
 	srv := &server.Server{
-		Modules: []server.Module{&widgets.Module{Dir: *data, Apps: mgr}},
+		Modules: []server.Module{&widgets.Module{Dir: *data, Apps: mgr}, terminal.New(*data)},
 		Version: version,
 		Apps:    mgr,
 		Config:  cfg,
 		Catalog: &store.Catalog{CacheDir: filepath.Join(*data, "store-cache")},
 		Web:     web.Files,
 	}
+	srv.Modules = append(srv.Modules, &migrate.Module{Apps: srv.Apps, StateDir: filepath.Join(*data, "migrate")})
 	log.Printf("SGIU Procyon %s listening on %s (data %s)", version, *listen, *data)
 	hs := &http.Server{Addr: *listen, Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	log.Fatal(hs.ListenAndServe())

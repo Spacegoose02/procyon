@@ -1,0 +1,8 @@
+services:
+  whoami:
+    image: traefik/whoami
+    command: ["--port", "2001"]
+    ports:
+      - "2001:2001"
+    volumes:
+      - ./data:/data
