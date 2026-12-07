@@ -53,8 +53,11 @@ type deviceReq struct {
 // ProjectName is the compose project name for an app.
 func ProjectName(name string) string { return "procyon-" + name }
 
-// Compose renders the app as a docker compose file.
-func (a *App) Compose(hasKFD bool) ([]byte, error) {
+// RenderCompose renders the app as a docker compose file.
+func (a *App) RenderCompose(hasKFD bool) ([]byte, error) {
+	if a.IsStack() {
+		return a.stackCompose()
+	}
 	s := service{
 		Image:         a.Image,
 		ContainerName: a.Name,

@@ -26,8 +26,35 @@ type Manager struct {
 // Status combines an app definition with its live container state.
 type Status struct {
 	App
-	State  string `json:"state"`  // running, exited, created, missing, ...
-	Status string `json:"status"` // human text from docker ps
+	State      string   `json:"state"`  // running, exited, partial, missing, ...
+	Status     string   `json:"status"` // human text from docker ps
+	Containers []string `json:"containers,omitempty"`
+}
+
+// summarize folds the containers of one app into a single state.
+func summarize(cs []docker.Container, state, status string) (string, string, []string) {
+	if len(cs) == 0 {
+		return state, status, nil
+	}
+	sort.Slice(cs, func(i, j int) bool { return cs[i].Name < cs[j].Name })
+	names := make([]string, len(cs))
+	running := 0
+	for i, c := range cs {
+		names[i] = c.Name
+		if c.State == "running" {
+			running++
+		}
+	}
+	if len(cs) == 1 {
+		return cs[0].State, cs[0].Status, names
+	}
+	switch running {
+	case len(cs):
+		return "running", fmt.Sprintf("%d containers running", running), names
+	case 0:
+		return cs[0].State, fmt.Sprintf("%d containers stopped", len(cs)), names
+	}
+	return "partial", fmt.Sprintf("%d of %d containers running", running, len(cs)), names
 }
 
 func (m *Manager) appDir(name string) string  { return filepath.Join(m.Dir, name) }
@@ -61,10 +88,10 @@ func (m *Manager) List(ctx context.Context) ([]Status, error) {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
-	live := map[string]docker.Container{}
+	live := map[string][]docker.Container{}
 	if cs, err := docker.ListByLabel(ctx, LabelApp); err == nil {
 		for _, c := range cs {
-			live[c.App] = c
+			live[c.App] = append(live[c.App], c)
 		}
 	}
 	res := []Status{}
@@ -77,9 +104,7 @@ func (m *Manager) List(ctx context.Context) ([]Status, error) {
 			continue
 		}
 		s := Status{App: *a, State: "missing", Status: "not created"}
-		if c, ok := live[a.Name]; ok {
-			s.State, s.Status = c.State, c.Status
-		}
+		s.State, s.Status, s.Containers = summarize(live[a.Name], s.State, s.Status)
 		res = append(res, s)
 	}
 	sort.Slice(res, func(i, j int) bool { return res[i].Name < res[j].Name })
@@ -101,16 +126,16 @@ func (m *Manager) Save(ctx context.Context, a *App, create bool) (string, error)
 	} else if err != nil && !create {
 		return "", ErrNotFound
 	}
-	if a.GPU == GPUNvidia && !gpu.Detect().NvidiaRuntime {
+	if !a.IsStack() && a.GPU == GPUNvidia && !gpu.Detect().NvidiaRuntime {
 		return "", errors.New("NVIDIA GPU selected but nvidia-container-toolkit is not installed; re-run the installer with NVIDIA drivers present")
 	}
-	compose, err := a.Compose(gpu.Detect().AMDCompute)
+	compose, err := a.RenderCompose(gpu.Detect().AMDCompute)
 	if err != nil {
 		return "", err
 	}
 	// Make sure host folders exist so Docker doesn't create them as root-owned
 	// surprises, and so missing parent paths don't fail the start.
-	for _, v := range a.Volumes {
+	for _, v := range a.volumesToCreate() {
 		if _, err := os.Stat(v.Host); errors.Is(err, os.ErrNotExist) {
 			if err := os.MkdirAll(v.Host, 0o755); err != nil {
 				return "", fmt.Errorf("creating %s: %w", v.Host, err)
@@ -181,6 +206,15 @@ func (m *Manager) Remove(ctx context.Context, name string) (string, error) {
 		return out, err
 	}
 	return out, os.RemoveAll(m.appDir(name))
+}
+
+// volumesToCreate lists host folders to create before starting. Stacks
+// manage their own paths.
+func (a *App) volumesToCreate() []Volume {
+	if a.IsStack() {
+		return nil
+	}
+	return a.Volumes
 }
 
 func writeAtomic(path string, data []byte) error {

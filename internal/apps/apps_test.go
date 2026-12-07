@@ -36,7 +36,7 @@ func TestComposeGPU(t *testing.T) {
 	a := App{Name: "plex", Image: "plexinc/pms-docker", GPU: GPUNvidia, Network: "host",
 		Ports: []Port{{Host: 32400, Container: 32400}}}
 	a.Normalize()
-	b, err := a.Compose(false)
+	b, err := a.RenderCompose(false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestComposeGPU(t *testing.T) {
 
 	a = App{Name: "jf", Image: "jellyfin/jellyfin", GPU: GPUAMD, Ports: []Port{{Host: 8096, Container: 8096}}}
 	a.Normalize()
-	b, _ = a.Compose(true)
+	b, _ = a.RenderCompose(true)
 	s = string(b)
 	for _, want := range []string{"/dev/dri:/dev/dri", "/dev/kfd:/dev/kfd", "8096:8096/tcp", "restart: unless-stopped"} {
 		if !strings.Contains(s, want) {
