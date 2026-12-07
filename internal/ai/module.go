@@ -1,0 +1,281 @@
+package ai
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/Spacegoose02/procyon/internal/apps"
+	"github.com/Spacegoose02/procyon/internal/config"
+)
+
+// maxSteps bounds model round trips per request.
+const maxSteps = 12
+
+// Module serves /api/ai/ and runs the assistant.
+type Module struct {
+	reg      *Registry
+	settings *settingsStore
+	// newProvider is swapped in tests.
+	newProvider func(Settings) Provider
+}
+
+// New creates the assistant with Procyon's core tools.
+func New(dataDir string, m *apps.Manager, cfg *config.Store) (*Module, error) {
+	st, err := loadSettings(dataDir)
+	if err != nil {
+		return nil, fmt.Errorf("loading ai settings: %w", err)
+	}
+	mod := &Module{reg: NewRegistry(), settings: st, newProvider: Settings.provider}
+	mod.reg.Register(coreTools(m, cfg)...)
+	return mod, nil
+}
+
+// Collect registers the tools of every module that implements ToolProvider.
+func (mod *Module) Collect(modules ...any) {
+	for _, m := range modules {
+		if tp, ok := m.(ToolProvider); ok {
+			mod.reg.Register(tp.AITools()...)
+		}
+	}
+}
+
+// Tools returns every tool the assistant can use.
+func (mod *Module) Tools() []Tool {
+	return append(mod.reg.List(), global.List()...)
+}
+
+func (mod *Module) tool(name string) (Tool, bool) {
+	if t, ok := mod.reg.Get(name); ok {
+		return t, true
+	}
+	return global.Get(name)
+}
+
+// Routes implements server.Module.
+func (mod *Module) Routes(mux *http.ServeMux, authed func(http.HandlerFunc) http.Handler) {
+	mux.Handle("GET /api/ai/settings", authed(mod.getSettings))
+	mux.Handle("PUT /api/ai/settings", authed(mod.putSettings))
+	mux.Handle("GET /api/ai/tools", authed(mod.listTools))
+	mux.Handle("GET /api/ai/ollama/models", authed(mod.ollamaModels))
+	mux.Handle("POST /api/ai/chat", authed(mod.chat))
+}
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeErr(w http.ResponseWriter, code int, err error) {
+	writeJSON(w, code, map[string]string{"error": err.Error()})
+}
+
+func readJSON(r *http.Request, v any) error {
+	return json.NewDecoder(http.MaxBytesReader(nil, r.Body, 8<<20)).Decode(v)
+}
+
+func (mod *Module) getSettings(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, mod.settings.public())
+}
+
+func (mod *Module) putSettings(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Settings
+		ClearKey bool `json:"clearKey"`
+	}
+	if err := readJSON(r, &body); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	if err := mod.settings.update(body.Settings, body.ClearKey); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	mod.getSettings(w, r)
+}
+
+func (mod *Module) listTools(w http.ResponseWriter, r *http.Request) {
+	type row struct {
+		Name        string `json:"name"`
+		Description string `json:"description"`
+		Confirm     bool   `json:"confirm"`
+	}
+	res := []row{}
+	for _, t := range mod.Tools() {
+		res = append(res, row{t.Name, t.Description, t.Confirm})
+	}
+	writeJSON(w, 200, res)
+}
+
+func (mod *Module) ollamaModels(w http.ResponseWriter, r *http.Request) {
+	s := mod.settings.get()
+	url := r.URL.Query().Get("url")
+	if url == "" {
+		url = s.OllamaURL
+	}
+	if url != "" {
+		if err := (&settingsStore{}).validateURL(url); err != nil {
+			writeErr(w, 400, err)
+			return
+		}
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	names, err := (&Ollama{URL: url}).Models(ctx)
+	if err != nil {
+		writeErr(w, 502, err)
+		return
+	}
+	writeJSON(w, 200, names)
+}
+
+// ChatResponse is what POST /api/ai/chat returns.
+type ChatResponse struct {
+	// Messages is the whole conversation so far; the browser sends it back
+	// with the next request.
+	Messages []Message `json:"messages"`
+	// Pending lists tool calls waiting for the user's approval.
+	Pending []PendingCall `json:"pending,omitempty"`
+	// Actions are UI actions for the browser to perform (open a form, ...).
+	Actions []UIAction `json:"actions,omitempty"`
+}
+
+// PendingCall is a tool call that needs approval.
+type PendingCall struct {
+	Call
+	Description string `json:"description"`
+}
+
+func (mod *Module) chat(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Messages []Message `json:"messages"`
+		// Decisions answers pending calls by call id: true runs it.
+		Decisions map[string]bool `json:"decisions"`
+	}
+	if err := readJSON(r, &body); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	p := mod.newProvider(mod.settings.get())
+	if p == nil {
+		writeErr(w, 400, errors.New("the assistant is off; choose Ollama or Claude in the assistant settings"))
+		return
+	}
+	// Tool runs (image pulls) can be slow; don't tie them to the browser.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 20*time.Minute)
+	defer cancel()
+	res, err := mod.Run(ctx, p, body.Messages, body.Decisions)
+	if err != nil {
+		writeJSON(w, 502, map[string]any{"error": err.Error(), "messages": res.Messages})
+		return
+	}
+	writeJSON(w, 200, res)
+}
+
+// Run continues a conversation: it resolves tool calls left open by the
+// last assistant message (using decisions for calls that need approval),
+// then asks the model until it answers without tools or needs approval.
+func (mod *Module) Run(ctx context.Context, p Provider, msgs []Message, decisions map[string]bool) (ChatResponse, error) {
+	res := ChatResponse{Messages: msgs}
+	if len(msgs) == 0 {
+		return res, errors.New("no message")
+	}
+	tools := mod.Tools()
+	for step := 0; step < maxSteps; step++ {
+		last := res.Messages[len(res.Messages)-1]
+		if last.Role == "assistant" {
+			if len(last.Calls) == 0 {
+				return res, nil
+			}
+			if pend := mod.needsApproval(last.Calls, decisions); len(pend) > 0 {
+				res.Pending = pend
+				return res, nil
+			}
+			tm := Message{Role: "tool"}
+			for _, c := range last.Calls {
+				r, act := mod.runCall(ctx, c, decisions)
+				tm.Results = append(tm.Results, r)
+				if act != nil {
+					res.Actions = append(res.Actions, *act)
+				}
+			}
+			res.Messages = append(res.Messages, tm)
+			decisions = nil // a decision applies to one call only
+		}
+		reply, err := p.Chat(ctx, systemPrompt(), tools, res.Messages)
+		if err != nil {
+			return res, err
+		}
+		res.Messages = append(res.Messages, reply)
+	}
+	res.Messages = append(res.Messages, Message{Role: "assistant", Text: "I stopped after too many steps. Ask me to continue if needed."})
+	return res, nil
+}
+
+func (mod *Module) needsApproval(calls []Call, decisions map[string]bool) []PendingCall {
+	var pend []PendingCall
+	for _, c := range calls {
+		t, ok := mod.tool(c.Name)
+		if !ok || !t.Confirm {
+			continue
+		}
+		if _, answered := decisions[c.ID]; !answered {
+			pend = append(pend, PendingCall{Call: c, Description: t.Description})
+		}
+	}
+	return pend
+}
+
+func (mod *Module) runCall(ctx context.Context, c Call, decisions map[string]bool) (Result, *UIAction) {
+	r := Result{ID: c.ID, Name: c.Name}
+	t, ok := mod.tool(c.Name)
+	if !ok {
+		r.Output, r.IsError = fmt.Sprintf("unknown tool %q", c.Name), true
+		return r, nil
+	}
+	if t.Confirm && !decisions[c.ID] {
+		r.Output, r.IsError = "The user declined this action.", true
+		return r, nil
+	}
+	out, err := t.Run(ctx, c.Input)
+	if err != nil {
+		r.Output, r.IsError = err.Error(), true
+		return r, nil
+	}
+	switch v := out.(type) {
+	case string:
+		r.Output = v
+	case UIAction:
+		r.Output = v.Note
+		return r, &v
+	default:
+		b, err := json.Marshal(v)
+		if err != nil {
+			r.Output, r.IsError = err.Error(), true
+			return r, nil
+		}
+		r.Output = string(b)
+	}
+	if len(r.Output) > maxOutput {
+		r.Output = r.Output[:maxOutput] + "…(cut)"
+	}
+	return r, nil
+}
+
+func systemPrompt() string {
+	return strings.TrimSpace(`
+You are the assistant built into SGIU Procyon, a home server OS that runs apps as Docker containers on Debian or Ubuntu (similar to Unraid or CasaOS). You help the owner install, configure and troubleshoot apps and the server.
+
+How to work:
+- Use your tools to look things up instead of guessing. Check system_info before choosing a GPU or folders.
+- To install an app, find it with list_store_templates and call open_install_form (with a template when one fits, plus any overrides). For an image that is not in the store, fill the form yourself: image, ports, folders under the app data folder, and environment variables. The user reviews the form and clicks Install themselves.
+- To diagnose a problem, read app_logs and get_app, then explain the cause in plain English and suggest a concrete fix.
+- Tools that change things (start, stop, update, remove, ...) ask the user to approve each call. If they decline, don't retry; ask what they'd prefer.
+- App data folders on the host are never deleted by Procyon. Don't promise anything else.
+- Be brief and friendly. Use short paragraphs or lists. Don't paste whole logs back; quote the important lines.`)
+}

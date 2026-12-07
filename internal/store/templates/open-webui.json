@@ -1,0 +1,8 @@
+{"name":"open-webui","title":"Open WebUI","category":"AI","image":"ghcr.io/open-webui/open-webui:main",
+ "icon":"https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/open-webui.png",
+ "description":"A ChatGPT-style chat app for your local models. Install Ollama first; this connects to it on the same server.",
+ "project":"https://openwebui.com","webuiPort":3000,"network":"host",
+ "volumes":[{"host":"{{APPDATA}}/open-webui","container":"/app/backend/data","label":"Data"}],
+ "env":[{"key":"PORT","value":"3000","label":"Web UI port","desc":"Uses host networking so it can reach Ollama on 127.0.0.1"},
+        {"key":"OLLAMA_BASE_URL","value":"http://127.0.0.1:11434","label":"Ollama URL"},
+        {"key":"TZ","value":"{{TZ}}","label":"Timezone"}]}
