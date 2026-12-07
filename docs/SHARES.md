@@ -71,8 +71,10 @@ A share looks like:
  "hidden": false, "access": {"alice": "write", "bob": "read"}, "forceUser": "nobody"}
 ```
 
-## Actions for other features
+## AI assistant tools
 
-`shares.Module` exposes the same operations as Go methods: `List`, `SaveShare`, `DeleteShare`,
-`SetAccess`, `AddUser`, `SetUserPassword` and `DeleteUser`. The assistant's tool registry should call
-these rather than the HTTP API.
+`shares.Module` implements `ai.ToolProvider`. Read-only: `shares_list`. Need the user's approval for each
+call: `shares_create`, `shares_update`, `shares_delete`, `shares_set_access`, `shares_add_user`,
+`shares_set_password` and `shares_delete_user`. They call the same Go methods as the HTTP API
+(`List`, `SaveShare`, `DeleteShare`, `SetAccess`, `AddUser`, `SetUserPassword`, `DeleteUser`), so they get the
+same validation.

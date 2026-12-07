@@ -12,7 +12,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"syscall"
 )
 
 // Runner runs a system command. stdin may be empty. Tests replace it.
@@ -246,15 +245,7 @@ func PrepareFolder(path string) (owner string, err error) {
 	if !fi.IsDir() {
 		return "", fmt.Errorf("%s is not a folder", path)
 	}
-	st, ok := fi.Sys().(*syscall.Stat_t)
-	if !ok || st.Uid == 0 {
-		return "", nil
-	}
-	u, err := user.LookupId(strconv.Itoa(int(st.Uid)))
-	if err != nil {
-		return "", nil
-	}
-	return u.Username, nil
+	return ownerName(fi), nil
 }
 
 func writeAtomic(path string, b []byte, mode os.FileMode) error {

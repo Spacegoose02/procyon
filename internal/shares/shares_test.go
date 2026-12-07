@@ -2,6 +2,7 @@ package shares
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -312,5 +313,36 @@ func TestRoutes(t *testing.T) {
 	w := do("GET", "/api/shares", "")
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"bob":"read"`) {
 		t.Fatalf("list: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestAITools(t *testing.T) {
+	_, m := newModule(t)
+	tools := map[string]func(context.Context, json.RawMessage) (any, error){}
+	for _, tl := range m.AITools() {
+		if tl.Name != "shares_list" && !tl.Confirm {
+			t.Errorf("%s changes state but doesn't need confirmation", tl.Name)
+		}
+		tools[tl.Name] = tl.Run
+	}
+	ctx := context.Background()
+	steps := []struct{ tool, in string }{
+		{"shares_add_user", `{"name":"alice","password":"longpassword"}`},
+		{"shares_create", `{"name":"Media","path":"/srv/media","access":{"alice":"read"}}`},
+		{"shares_set_access", `{"share":"Media","user":"alice","access":"write"}`},
+		{"shares_update", `{"current_name":"Media","share":{"name":"Movies","path":"/srv/media","security":"secure","access":{"alice":"write"}}}`},
+	}
+	for _, s := range steps {
+		if _, err := tools[s.tool](ctx, json.RawMessage(s.in)); err != nil {
+			t.Fatalf("%s: %v", s.tool, err)
+		}
+	}
+	out, err := tools["shares_list"](ctx, nil)
+	ov := out.(Overview)
+	if err != nil || len(ov.Shares) != 1 || ov.Shares[0].Name != "Movies" || ov.Shares[0].Access["alice"] != Write {
+		t.Fatalf("list: %+v %v", ov, err)
+	}
+	if _, err := tools["shares_create"](ctx, json.RawMessage(`{"name":"x","path":"/etc"}`)); err == nil {
+		t.Error("tool input not validated")
 	}
 }

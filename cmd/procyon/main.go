@@ -15,8 +15,10 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/Spacegoose02/procyon/internal/ai"
 	"github.com/Spacegoose02/procyon/internal/apps"
 	"github.com/Spacegoose02/procyon/internal/config"
+	"github.com/Spacegoose02/procyon/internal/logs"
 	"github.com/Spacegoose02/procyon/internal/migrate"
 	"github.com/Spacegoose02/procyon/internal/network"
 	"github.com/Spacegoose02/procyon/internal/server"
@@ -75,7 +77,7 @@ func serve() {
 	netMod := &network.Module{Apps: mgr}
 	go netMod.RestoreAtBoot() // rebuild macvlan host access after a reboot
 	srv := &server.Server{
-		Modules: []server.Module{&widgets.Module{Dir: *data, Apps: mgr}, terminal.New(*data), netMod, sharesModule(*data)},
+		Modules: []server.Module{&widgets.Module{Dir: *data, Apps: mgr}, terminal.New(*data), netMod, logs.New(), sharesModule(*data)},
 		Version: version,
 		Apps:    mgr,
 		Config:  cfg,
@@ -83,9 +85,26 @@ func serve() {
 		Web:     web.Files,
 	}
 	srv.Modules = append(srv.Modules, &migrate.Module{Apps: srv.Apps, StateDir: filepath.Join(*data, "migrate")})
+	// The AI assistant goes last: it collects AI tools from every module
+	// above (modules implement ai.ToolProvider), see AGENTS.md.
+	assistant, err := ai.New(*data, srv.Apps, cfg)
+	if err != nil {
+		log.Fatal(err)
+	}
+	assistant.Collect(toAny(srv.Modules)...)
+	srv.Modules = append(srv.Modules, assistant)
+
 	log.Printf("SGIU Procyon %s listening on %s (data %s)", version, *listen, *data)
 	hs := &http.Server{Addr: *listen, Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	log.Fatal(hs.ListenAndServe())
+}
+
+func toAny(ms []server.Module) []any {
+	res := make([]any, len(ms))
+	for i, m := range ms {
+		res[i] = m
+	}
+	return res
 }
 
 // sharesModule wires SMB shares. PROCYON_SMB_CONF and PROCYON_SMB_INCLUDE

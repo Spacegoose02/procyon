@@ -24,6 +24,9 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
   no access, read-only or read/write per share, with Unraid's private, secure and public modes.
   See [docs/SHARES.md](docs/SHARES.md).
 - **Your data stays put.** Removing an app never deletes its data folders.
+- **Built-in AI assistant.** Ask "install Jellyfin with my GPU" or "why is Sonarr crashing?". It reads logs,
+  fills in install forms and asks before changing anything. Use a private local model (Ollama, one click
+  from the store) or Claude with your own API key. See [docs/AI.md](docs/AI.md).
 - **A big app store on day one.** The Procyon Community store, the CasaOS app store, and one-click import of any
   Unraid template or compose file. Multi-container apps are supported.
 
