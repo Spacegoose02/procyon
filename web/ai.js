@@ -48,14 +48,12 @@
   async function act(a) {
     if (a.kind === "navigate" && typeof a.data === "string" && a.data.startsWith("#/")) location.hash = a.data;
     if (a.kind === "install_form" && a.data) {
-      // app.js opens #/new/<name> from state.templates; put the draft first.
-      const draft = a.data;
+      // app.js opens #/new/<id> from state.imported (the store's import hook).
+      const draft = { ...a.data, id: "ai-draft-" + Date.now() };
       draft.name ||= (draft.image || "app").split("/").pop().split(":")[0].toLowerCase().replace(/[^a-z0-9_-]/g, "-");
-      P.state.templates = P.state.templates || (await P.api("GET", "/templates"));
-      P.state.templates.unshift(draft);
+      P.state.imported = draft;
       P.toast("The assistant filled in the install form. Review it and click Install.");
-      location.hash = "#/new/" + encodeURIComponent(draft.name);
-      setTimeout(() => { const i = P.state.templates.indexOf(draft); if (i >= 0) P.state.templates.splice(i, 1); }, 3000);
+      location.hash = "#/new/" + encodeURIComponent(draft.id);
     }
   }
 

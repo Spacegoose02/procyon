@@ -2,20 +2,20 @@
 
 Each step ships something usable on its own.
 
-## v0.1: Docker app manager (done in this PR)
+## v0.1: Docker app manager (released)
 - Web UI with first-run password, dashboard, start, stop, restart, update, edit, logs and remove
 - Unraid-style add/edit form with ports, paths, variables, network, restart, privileged, devices and a GPU picker
 - Six built-in starter templates
 - Installer and upgrader (`install.sh`), self-upgrade from Settings, and a Release workflow
 
-## v0.2: Community store and CasaOS migration
-- **Community store repo** (e.g. `procyon-apps`): one folder per app with `template.json` and an icon,
-  plus a CI-generated `index.json`. Procyon fetches and caches the index, and anyone can add apps by pull request.
-- **CasaOS store import:** convert CasaOS app-store compose files (with `x-casaos` metadata) into templates.
-- **Migrate from CasaOS:** read `/var/lib/casaos/apps/*/docker-compose.yml`, show a checklist, create
-  Procyon apps that point at the same data folders, then stop the CasaOS copies. Test this on the existing CasaOS VM (take a snapshot first).
-- Unraid template import (XML) is a possible extra for apps that only exist there.
-- Streamed pull progress in the UI instead of a spinner.
+## v0.2: Store, migration and tools (in progress, built in parallel)
+- **Done:** a community store (`store/`) with all Spacegoose02 apps, the CasaOS app store as a source, and import from
+  Unraid templates, compose files or URLs. Also multi-container (compose) apps, store sources in Settings, and Windows dev builds.
+- **Done:** dashboard widgets (docs/WIDGETS.md) and the web terminal with SSH to other machines.
+- **In progress, each in its own PR:** the Files page, Migrate from CasaOS, Docker networking (custom networks, macvlan,
+  static IPs), and an AI assistant.
+- **Next:** widget endpoints inside the Spacegoose02 apps (sports-tracker, weather-scout, Cinemask, matinee, lootden), and
+  streamed pull progress.
 
 ## v0.3: Storage like Unraid
 - Disks page: SMART health, temperatures, usage, and mount or format (ext4/xfs/btrfs) for new drives.

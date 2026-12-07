@@ -16,11 +16,13 @@ internal/apps/        App model, validation, compose rendering, Manager (disk + 
 internal/docker/      thin wrapper around the docker CLI (no SDK on purpose)
 internal/gpu/         GPU detection (nvidia-smi, /dev/dri, /dev/kfd)
 internal/config/      settings.json, bcrypt password, in-memory sessions
-internal/store/       built-in app templates (templates/*.json, embedded)
-internal/ai/          AI assistant: tool registry, Ollama and Claude providers, approval loop
+internal/store/       templates: built-in set, Catalog (remote sources + cache), Unraid/compose/CasaOS parsers
+internal/<module>/    feature modules (terminal, files, widgets, migrate, network, ai, ...) implementing server.Module
+cmd/storegen/         builds and validates store/index.json from store/apps/*.json
+store/                the Procyon Community store: apps/<name>.json + generated index.json
 internal/upgrade/     GitHub Releases check, download, checksum verification, binary swap
 internal/server/      HTTP routes, auth middleware, /proc readers
-web/                  static UI (index.html, app.js, style.css), embedded with go:embed
+web/                  static UI: app.js core plus one <module>.js per feature (auto-loaded), embedded with go:embed
 scripts/install.sh    installer and upgrader (Debian/Ubuntu, systemd)
 docs/                 architecture, templates, roadmap, handoff, screenshots
 ```
@@ -46,7 +48,8 @@ The dev server needs a running Docker daemon. Without one, the UI loads and show
    only. Host volume folders are left alone.
 4. **UI text goes through `textContent`.** Use the `h()` helper in `app.js`. Don't use `innerHTML` with data.
 5. **Write requests need the `X-Procyon: 1` header.** This is the CSRF guard. `api()` in app.js adds it.
-6. **Keep dependencies minimal.** The only Go dependencies are `yaml.v3` and `x/crypto/bcrypt`. The UI has no build step.
+6. **Keep dependencies minimal.** The allowed Go dependencies are `yaml.v3`, `x/crypto/bcrypt`, `creack/pty` and `x/net/websocket`.
+   Ask before adding anything else. The UI has no build step, and browser libraries are vendored under `web/vendor/`.
 7. **Keep the installer idempotent.** Re-running it is the upgrade path, and it must keep `/etc/procyon/procyon.env`.
 8. Add or adjust tests in `internal/*/..._test.go` for logic changes, and update the docs when behavior changes.
 9. Retake the screenshots in `docs/screenshots/` when the UI changes visibly (see docs/HANDOFF.md).
@@ -55,8 +58,18 @@ The dev server needs a running Docker daemon. Without one, the UI loads and show
     automatically). Expose read-only lookups freely; set `Confirm: true` on anything that changes state so the user
     approves each call. Validate tool input like any other API input, and keep outputs small (tail long logs).
 
+## Modules
+
+New features are modules, so they don't collide with each other:
+- **Go:** a package under `internal/<module>/` implementing `server.Module` (`Routes(mux, authed)`), with API paths under `/api/<module>/`,
+  wired into `Modules:` in `cmd/procyon/main.go`.
+- **Web:** `web/<module>.js` registers on `window.Procyon` (`pages`, `nav`, `appActions`, `dashboardSections`, `appFormSections`).
+  The server lists every `web/*.js` except `app.js` in `/api/status`, and `app.js` loads them, so you never need to edit `index.html`.
+
 ## Conventions
 
 - Go: standard library first, `gofmt`, small packages, errors returned not logged.
 - Containers are labeled `io.procyon.app=<name>`. The compose project is `procyon-<name>`, and the container name is `<name>`.
-- Template placeholders: `{{APPDATA}}` and `{{TZ}}` are filled in by `GET /api/templates`.
+- Template placeholders: `{{APPDATA}}` and `{{TZ}}` are filled in by `store.Fill` (in `GET /api/templates` and imports).
+- Stack apps (`App.Compose` set) are raw compose. Procyon pins `name: procyon-<app>` and labels every service.
+- Store templates: add `store/apps/<name>.json`, then run `go run ./cmd/storegen` (CI runs `-check`).

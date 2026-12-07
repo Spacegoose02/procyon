@@ -20,6 +20,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/config"
 	"github.com/Spacegoose02/procyon/internal/migrate"
 	"github.com/Spacegoose02/procyon/internal/server"
+	"github.com/Spacegoose02/procyon/internal/store"
 	"github.com/Spacegoose02/procyon/internal/terminal"
 	"github.com/Spacegoose02/procyon/internal/upgrade"
 	"github.com/Spacegoose02/procyon/internal/widgets"
@@ -75,6 +76,7 @@ func serve() {
 		Version: version,
 		Apps:    mgr,
 		Config:  cfg,
+		Catalog: &store.Catalog{CacheDir: filepath.Join(*data, "store-cache")},
 		Web:     web.Files,
 	}
 	srv.Modules = append(srv.Modules, &migrate.Module{Apps: srv.Apps, StateDir: filepath.Join(*data, "migrate")})

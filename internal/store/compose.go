@@ -22,6 +22,13 @@ import (
 // becomes a stack app holding the compose YAML.
 func ParseCompose(data []byte, name string) (*Template, error) {
 	var doc map[string]any
+	data = []byte(defaultVarRe.ReplaceAllStringFunc(string(data), func(m string) string {
+		sub := defaultVarRe.FindStringSubmatch(m)
+		if casaosVarRe.MatchString(m) {
+			return m // handled later
+		}
+		return sub[3]
+	}))
 	if err := yaml.Unmarshal(data, &doc); err != nil {
 		return nil, fmt.Errorf("compose YAML: %v", err)
 	}
@@ -47,7 +54,7 @@ func ParseCompose(data []byte, name string) (*Template, error) {
 			}
 		}
 	}
-	if name == "" {
+	if name == "" || strings.HasPrefix(name, "docker-compose") || name == "compose" {
 		name = main
 	}
 	name = SafeName(name)
@@ -68,6 +75,12 @@ func ParseCompose(data []byte, name string) (*Template, error) {
 	}
 	portMap := casaosVars(str(meta["port_map"]), name)
 
+	// Prefer prebuilt images: a store install has no source to build from.
+	for _, sv := range svcs {
+		if m, _ := sv.(map[string]any); m != nil && str(m["image"]) != "" {
+			delete(m, "build")
+		}
+	}
 	svc, _ := svcs[main].(map[string]any)
 	if len(svcs) > 1 || !simpleService(svc) {
 		// Stack: keep the compose, with CasaOS variables substituted and
@@ -184,6 +197,9 @@ func simpleService(svc map[string]any) bool {
 	return true
 }
 
+// defaultVarRe matches ${VAR}, ${VAR:-default} and ${VAR-default}.
+var defaultVarRe = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)(:?-([^}]*))?\}`)
+
 var casaosVarRe = regexp.MustCompile(`\$\{?(AppID|TZ|PUID|PGID)\}?`)
 
 // casaosVars substitutes the variables CasaOS injects into store apps.
@@ -255,7 +271,7 @@ func parseVolume(v any, appID string) (apps.Volume, bool) {
 			mode = parts[2]
 		}
 	}
-	host = casaosVars(host, appID)
+	host = mapHostPath(casaosVars(host, appID))
 	if strings.HasPrefix(host, "./") {
 		host = "{{APPDATA}}/" + appID + "/" + strings.TrimPrefix(host, "./")
 	}

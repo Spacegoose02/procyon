@@ -24,6 +24,8 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
 - **Built-in AI assistant.** Ask "install Jellyfin with my GPU" or "why is Sonarr crashing?". It reads logs,
   fills in install forms and asks before changing anything. Use a private local model (Ollama, one click
   from the store) or Claude with your own API key. See [docs/AI.md](docs/AI.md).
+- **A big app store on day one.** The Procyon Community store, the CasaOS app store, and one-click import of any
+  Unraid template or compose file. Multi-container apps are supported.
 
 ## Install
 
@@ -69,6 +71,8 @@ To roll back, use the previous binary saved at `/usr/local/bin/procyon.old`.
 | ![Setup](docs/screenshots/01-first-run-setup.png) | ![Store](docs/screenshots/03-app-store.png) |
 | **Install form** | **Settings and updates** |
 | ![Install](docs/screenshots/04-install-form.png) | ![Settings](docs/screenshots/06-settings.png) |
+| **CasaOS App Store** | **Multi-container apps** |
+| ![CasaOS](docs/screenshots/07-casaos-store.png) | ![Stack](docs/screenshots/09-multi-container.png) |
 
 ## Where things live
 
@@ -109,6 +113,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/H
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [App template format](docs/TEMPLATES.md)
+- [App Store and sources](docs/STORE.md)
 - [Handoff and status](docs/HANDOFF.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Guide for AI agents and contributors](AGENTS.md)
