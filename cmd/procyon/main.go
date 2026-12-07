@@ -69,12 +69,11 @@ func serve() {
 	}
 	mgr := &apps.Manager{Dir: filepath.Join(*data, "apps")}
 	srv := &server.Server{
-		Modules: []server.Module{&widgets.Module{Dir: *data, Apps: mgr}},
+		Modules: []server.Module{&widgets.Module{Dir: *data, Apps: mgr}, terminal.New(*data)},
 		Version: version,
 		Apps:    mgr,
 		Config:  cfg,
 		Web:     web.Files,
-		Modules: []server.Module{terminal.New(*data)},
 	}
 	log.Printf("SGIU Procyon %s listening on %s (data %s)", version, *listen, *data)
 	hs := &http.Server{Addr: *listen, Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
