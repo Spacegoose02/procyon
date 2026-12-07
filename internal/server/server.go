@@ -1,0 +1,429 @@
+// Package server is Procyon's HTTP API and static web UI.
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"log"
+	"net/http"
+	"os"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/Spacegoose02/procyon/internal/apps"
+	"github.com/Spacegoose02/procyon/internal/config"
+	"github.com/Spacegoose02/procyon/internal/docker"
+	"github.com/Spacegoose02/procyon/internal/gpu"
+	"github.com/Spacegoose02/procyon/internal/store"
+	"github.com/Spacegoose02/procyon/internal/upgrade"
+)
+
+const cookieName = "procyon_session"
+
+// Server wires everything together.
+type Server struct {
+	Version string
+	Apps    *apps.Manager
+	Config  *config.Store
+	Web     fs.FS
+	// Restart is called after a successful self-upgrade. Defaults to exiting
+	// so systemd (Restart=always) starts the new binary.
+	Restart func()
+}
+
+// Handler returns the root HTTP handler.
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	// Public
+	mux.HandleFunc("GET /api/status", s.status)
+	mux.HandleFunc("POST /api/setup", s.setup)
+	mux.HandleFunc("POST /api/login", s.login)
+	mux.HandleFunc("POST /api/logout", s.logout)
+	// Authenticated
+	a := s.authed
+	mux.Handle("GET /api/apps", a(s.listApps))
+	mux.Handle("POST /api/apps", a(s.createApp))
+	mux.Handle("GET /api/apps/{name}", a(s.getApp))
+	mux.Handle("PUT /api/apps/{name}", a(s.updateApp))
+	mux.Handle("DELETE /api/apps/{name}", a(s.removeApp))
+	mux.Handle("GET /api/apps/{name}/logs", a(s.appLogs))
+	mux.Handle("GET /api/apps/{name}/compose", a(s.appCompose))
+	mux.Handle("POST /api/apps/{name}/{action}", a(s.appAction))
+	mux.Handle("GET /api/templates", a(s.templates))
+	mux.Handle("GET /api/system", a(s.system))
+	mux.Handle("GET /api/settings", a(s.getSettings))
+	mux.Handle("PUT /api/settings", a(s.putSettings))
+	mux.Handle("POST /api/password", a(s.changePassword))
+	mux.Handle("GET /api/upgrade", a(s.upgradeCheck))
+	mux.Handle("POST /api/upgrade", a(s.upgradeApply))
+	// UI
+	mux.Handle("/", http.FileServerFS(s.Web))
+	return securityHeaders(mux)
+}
+
+func securityHeaders(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "same-origin")
+		h.ServeHTTP(w, r)
+	})
+}
+
+// authed requires a valid session and, for writes, the X-Procyon header
+// (a simple CSRF guard: browsers can't add custom headers cross-site).
+func (s *Server) authed(fn http.HandlerFunc) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, err := r.Cookie(cookieName)
+		if err != nil || !s.Config.Valid(c.Value) {
+			writeErr(w, http.StatusUnauthorized, errors.New("not logged in"))
+			return
+		}
+		if r.Method != http.MethodGet && r.Header.Get("X-Procyon") != "1" {
+			writeErr(w, http.StatusForbidden, errors.New("missing X-Procyon header"))
+			return
+		}
+		fn(w, r)
+	})
+}
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeErr(w http.ResponseWriter, code int, err error) {
+	writeJSON(w, code, map[string]string{"error": err.Error()})
+}
+
+func readJSON(r *http.Request, v any) error {
+	dec := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 1<<20))
+	return dec.Decode(v)
+}
+
+func (s *Server) setCookie(w http.ResponseWriter, r *http.Request, tok string, maxAge int) {
+	http.SetCookie(w, &http.Cookie{
+		Name: cookieName, Value: tok, Path: "/", MaxAge: maxAge,
+		HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil,
+	})
+}
+
+func (s *Server) loggedIn(r *http.Request) bool {
+	c, err := r.Cookie(cookieName)
+	return err == nil && s.Config.Valid(c.Value)
+}
+
+func (s *Server) status(w http.ResponseWriter, r *http.Request) {
+	host, _ := os.Hostname()
+	resp := map[string]any{
+		"version":    s.Version,
+		"hostname":   host,
+		"needsSetup": s.Config.NeedsSetup(),
+		"loggedIn":   s.loggedIn(r),
+		"docker":     true,
+	}
+	if err := docker.Available(); err != nil {
+		resp["docker"] = false
+		resp["dockerError"] = err.Error()
+	}
+	writeJSON(w, 200, resp)
+}
+
+func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
+	if !s.Config.NeedsSetup() {
+		writeErr(w, http.StatusConflict, errors.New("already set up"))
+		return
+	}
+	var body struct{ Password string }
+	if err := readJSON(r, &body); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	if err := s.Config.SetPassword("", body.Password); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	s.setCookie(w, r, s.Config.NewSession(), int(config.SessionTTL.Seconds()))
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) login(w http.ResponseWriter, r *http.Request) {
+	var body struct{ Password string }
+	if err := readJSON(r, &body); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	tok, err := s.Config.Login(body.Password)
+	if err != nil {
+		time.Sleep(time.Second) // slow down guessing
+		writeErr(w, http.StatusUnauthorized, err)
+		return
+	}
+	s.setCookie(w, r, tok, int(config.SessionTTL.Seconds()))
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie(cookieName); err == nil {
+		s.Config.Logout(c.Value)
+	}
+	s.setCookie(w, r, "", -1)
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func opCtx(r *http.Request) (context.Context, context.CancelFunc) {
+	// Image pulls can be slow; don't tie them to a flaky browser connection.
+	return context.WithTimeout(context.WithoutCancel(r.Context()), 20*time.Minute)
+}
+
+func (s *Server) listApps(w http.ResponseWriter, r *http.Request) {
+	list, err := s.Apps.List(r.Context())
+	if err != nil {
+		writeErr(w, 500, err)
+		return
+	}
+	writeJSON(w, 200, list)
+}
+
+func (s *Server) getApp(w http.ResponseWriter, r *http.Request) {
+	a, err := s.Apps.Get(r.PathValue("name"))
+	if err != nil {
+		writeErr(w, 404, err)
+		return
+	}
+	writeJSON(w, 200, a)
+}
+
+func (s *Server) appCompose(w http.ResponseWriter, r *http.Request) {
+	a, err := s.Apps.Get(r.PathValue("name"))
+	if err != nil {
+		writeErr(w, 404, err)
+		return
+	}
+	b, err := a.Compose(gpu.Detect().AMDCompute)
+	if err != nil {
+		writeErr(w, 500, err)
+		return
+	}
+	w.Header().Set("Content-Type", "text/yaml; charset=utf-8")
+	_, _ = w.Write(b)
+}
+
+func (s *Server) saveApp(w http.ResponseWriter, r *http.Request, create bool) {
+	var a apps.App
+	if err := readJSON(r, &a); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	if !create {
+		a.Name = r.PathValue("name")
+	}
+	ctx, cancel := opCtx(r)
+	defer cancel()
+	out, err := s.Apps.Save(ctx, &a, create)
+	if errors.Is(err, apps.ErrNotFound) {
+		writeErr(w, 404, err)
+		return
+	}
+	if err != nil {
+		writeJSON(w, 400, map[string]string{"error": err.Error(), "output": out})
+		return
+	}
+	writeJSON(w, 200, map[string]string{"output": out})
+}
+
+func (s *Server) createApp(w http.ResponseWriter, r *http.Request) { s.saveApp(w, r, true) }
+func (s *Server) updateApp(w http.ResponseWriter, r *http.Request) { s.saveApp(w, r, false) }
+
+func (s *Server) appAction(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := opCtx(r)
+	defer cancel()
+	out, err := s.Apps.Action(ctx, r.PathValue("name"), r.PathValue("action"))
+	s.opResult(w, out, err)
+}
+
+func (s *Server) removeApp(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := opCtx(r)
+	defer cancel()
+	out, err := s.Apps.Remove(ctx, r.PathValue("name"))
+	s.opResult(w, out, err)
+}
+
+func (s *Server) appLogs(w http.ResponseWriter, r *http.Request) {
+	out, err := s.Apps.Logs(r.Context(), r.PathValue("name"))
+	s.opResult(w, out, err)
+}
+
+func (s *Server) opResult(w http.ResponseWriter, out string, err error) {
+	switch {
+	case errors.Is(err, apps.ErrNotFound):
+		writeErr(w, 404, err)
+	case err != nil:
+		writeJSON(w, 500, map[string]string{"error": err.Error(), "output": out})
+	default:
+		writeJSON(w, 200, map[string]string{"output": out})
+	}
+}
+
+func (s *Server) templates(w http.ResponseWriter, r *http.Request) {
+	list, err := store.List()
+	if err != nil {
+		writeErr(w, 500, err)
+		return
+	}
+	set := s.Config.Get()
+	repl := strings.NewReplacer("{{APPDATA}}", set.AppDataRoot, "{{TZ}}", set.Timezone)
+	for i := range list {
+		for j := range list[i].Volumes {
+			list[i].Volumes[j].Host = repl.Replace(list[i].Volumes[j].Host)
+		}
+		for j := range list[i].Env {
+			list[i].Env[j].Value = repl.Replace(list[i].Env[j].Value)
+		}
+	}
+	writeJSON(w, 200, list)
+}
+
+func (s *Server) system(w http.ResponseWriter, r *http.Request) {
+	host, _ := os.Hostname()
+	set := s.Config.Get()
+	writeJSON(w, 200, map[string]any{
+		"hostname": host,
+		"version":  s.Version,
+		"gpu":      gpu.Detect(),
+		"memory":   memInfo(),
+		"load":     loadAvg(),
+		"uptime":   uptime(),
+		"disks":    []any{diskUsage("/"), diskUsage(set.AppDataRoot)},
+	})
+}
+
+func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
+	set := s.Config.Get()
+	set.PasswordHash = ""
+	writeJSON(w, 200, set)
+}
+
+func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
+	var body config.Settings
+	if err := readJSON(r, &body); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	if err := s.Config.Update(body.AppDataRoot, body.Timezone); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	s.getSettings(w, r)
+}
+
+func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
+	var body struct{ Current, Next string }
+	if err := readJSON(r, &body); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	if err := s.Config.SetPassword(body.Current, body.Next); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	s.setCookie(w, r, s.Config.NewSession(), int(config.SessionTTL.Seconds()))
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) upgradeCheck(w http.ResponseWriter, r *http.Request) {
+	c, err := upgrade.CheckFor(r.Context(), s.Version)
+	if err != nil {
+		writeErr(w, 502, err)
+		return
+	}
+	writeJSON(w, 200, c)
+}
+
+func (s *Server) upgradeApply(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := opCtx(r)
+	defer cancel()
+	tag, err := upgrade.Apply(ctx, s.Version)
+	if err != nil {
+		writeErr(w, 500, err)
+		return
+	}
+	writeJSON(w, 200, map[string]string{"version": tag})
+	go func() {
+		time.Sleep(time.Second)
+		log.Printf("upgraded to %s, restarting", tag)
+		if s.Restart != nil {
+			s.Restart()
+			return
+		}
+		os.Exit(0)
+	}()
+}
+
+// --- tiny /proc readers (Linux only) ---
+
+func memInfo() map[string]uint64 {
+	b, err := os.ReadFile("/proc/meminfo")
+	res := map[string]uint64{}
+	if err != nil {
+		return res
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		f := strings.Fields(line)
+		if len(f) < 2 {
+			continue
+		}
+		var v uint64
+		for _, c := range f[1] {
+			v = v*10 + uint64(c-'0')
+		}
+		switch f[0] {
+		case "MemTotal:":
+			res["total"] = v * 1024
+		case "MemAvailable:":
+			res["available"] = v * 1024
+		}
+	}
+	return res
+}
+
+func loadAvg() string {
+	b, _ := os.ReadFile("/proc/loadavg")
+	f := strings.Fields(string(b))
+	if len(f) < 3 {
+		return ""
+	}
+	return strings.Join(f[:3], " ")
+}
+
+func uptime() string {
+	b, _ := os.ReadFile("/proc/uptime")
+	f := strings.Fields(string(b))
+	if len(f) == 0 {
+		return ""
+	}
+	d, err := time.ParseDuration(strings.SplitN(f[0], ".", 2)[0] + "s")
+	if err != nil {
+		return ""
+	}
+	return (d.Truncate(time.Minute)).String()
+}
+
+func diskUsage(path string) map[string]any {
+	var st syscall.Statfs_t
+	p := path
+	// Walk up to an existing parent so a not-yet-created appdata folder still reports.
+	for {
+		if err := syscall.Statfs(p, &st); err == nil || p == "/" {
+			break
+		}
+		p = p[:max(strings.LastIndex(p, "/"), 1)]
+	}
+	total := st.Blocks * uint64(st.Bsize)
+	free := st.Bavail * uint64(st.Bsize)
+	return map[string]any{"path": path, "total": total, "free": free}
+}

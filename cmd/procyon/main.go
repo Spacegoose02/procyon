@@ -1,0 +1,77 @@
+// Command procyon is the SGIU Procyon server.
+//
+//	procyon serve      run the web UI and API (default)
+//	procyon upgrade    update to the latest release and exit
+//	procyon version    print the version
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/Spacegoose02/procyon/internal/apps"
+	"github.com/Spacegoose02/procyon/internal/config"
+	"github.com/Spacegoose02/procyon/internal/server"
+	"github.com/Spacegoose02/procyon/internal/upgrade"
+	"github.com/Spacegoose02/procyon/web"
+)
+
+var version = "dev" // set by -ldflags at release time
+
+func env(k, def string) string {
+	if v := os.Getenv(k); v != "" {
+		return v
+	}
+	return def
+}
+
+func main() {
+	cmd := "serve"
+	if len(os.Args) > 1 && os.Args[1][0] != '-' {
+		cmd, os.Args = os.Args[1], append(os.Args[:1], os.Args[2:]...)
+	}
+	switch cmd {
+	case "version":
+		fmt.Println(version)
+	case "upgrade":
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		defer cancel()
+		tag, err := upgrade.Apply(ctx, version)
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Printf("Upgraded to %s. Restart with: systemctl restart procyon\n", tag)
+	case "serve":
+		serve()
+	default:
+		fmt.Fprintf(os.Stderr, "unknown command %q (try serve, upgrade, version)\n", cmd)
+		os.Exit(2)
+	}
+}
+
+func serve() {
+	listen := flag.String("listen", env("PROCYON_LISTEN", ":80"), "address to listen on")
+	data := flag.String("data", env("PROCYON_DATA", "/var/lib/procyon"), "Procyon state folder")
+	appdata := flag.String("appdata", env("PROCYON_APPDATA", "/srv/appdata"), "default folder for app data")
+	flag.Parse()
+
+	cfg, err := config.Load(*data, *appdata)
+	if err != nil {
+		log.Fatalf("loading config: %v", err)
+	}
+	srv := &server.Server{
+		Version: version,
+		Apps:    &apps.Manager{Dir: filepath.Join(*data, "apps")},
+		Config:  cfg,
+		Web:     web.Files,
+	}
+	log.Printf("SGIU Procyon %s listening on %s (data %s)", version, *listen, *data)
+	hs := &http.Server{Addr: *listen, Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	log.Fatal(hs.ListenAndServe())
+}

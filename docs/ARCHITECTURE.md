@@ -1,0 +1,45 @@
+# Architecture
+
+```
+Browser ──HTTP──▶ procyon (Go, systemd, root)
+                    ├─ web/ (embedded static UI)
+                    ├─ /api/* JSON
+                    │    ├─ apps.Manager ──▶ /var/lib/procyon/apps/<name>/{app.json,compose.yaml}
+                    │    │                  └─▶ docker compose -p procyon-<name> -f compose.yaml …
+                    │    ├─ config.Store ──▶ /var/lib/procyon/config.json (bcrypt hash, settings)
+                    │    ├─ store ─────────▶ embedded templates (v0.2: community repo)
+                    │    └─ upgrade ───────▶ GitHub Releases (checksummed)
+                    └─ gpu.Detect()  (nvidia-smi, nvidia-ctk, /dev/dri, /dev/kfd)
+```
+
+## Why these choices
+
+- **The docker CLI instead of the SDK.** Compose v2 is a CLI plugin, and its behavior is what users
+  already know. Shelling out keeps the binary small and keeps Procyon's behavior identical to the command line.
+- **One compose project per app.** Apps are isolated, so a failed update can't take down others. Users
+  can run `docker compose -p procyon-jellyfin -f /var/lib/procyon/apps/jellyfin/compose.yaml logs`.
+- **Running as root.** Procyon needs the Docker socket, host folders and later mergerfs, SnapRAID and libvirt.
+  Access is limited to the admin password, and the service should stay on the LAN or behind a VPN or reverse proxy.
+- **In-memory sessions.** Restarting the service logs everyone out. That's acceptable for a single-admin box and needs no session store.
+
+## API
+
+All endpoints except `/api/status`, `/api/setup`, `/api/login` and `/api/logout` require the session
+cookie. Non-GET requests also require the `X-Procyon: 1` header.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | /api/status | version, hostname, needsSetup, loggedIn, docker health |
+| POST | /api/setup | `{password}`. Only works before a password exists |
+| POST | /api/login, /api/logout | |
+| GET | /api/apps | apps plus live state |
+| POST | /api/apps | create, then pull and start. Rolled back on failure |
+| GET/PUT/DELETE | /api/apps/{name} | read, edit and recreate, remove (data kept) |
+| POST | /api/apps/{name}/{start,stop,restart,update} | update = pull + up -d |
+| GET | /api/apps/{name}/logs | last 300 lines |
+| GET | /api/apps/{name}/compose | generated YAML |
+| GET | /api/templates | store templates with placeholders filled |
+| GET | /api/system | memory, disks, load, uptime, GPU |
+| GET/PUT | /api/settings | app data root, timezone |
+| POST | /api/password | `{current,next}` |
+| GET/POST | /api/upgrade | check, then apply. The service exits and systemd restarts it |

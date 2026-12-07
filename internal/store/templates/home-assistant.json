@@ -1,0 +1,7 @@
+{"name":"homeassistant","title":"Home Assistant","category":"Home","image":"ghcr.io/home-assistant/home-assistant:stable",
+ "icon":"https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/home-assistant.png",
+ "description":"Open source home automation. Uses host networking so device discovery works.",
+ "project":"https://www.home-assistant.io","webuiPort":8123,"network":"host","privileged":true,
+ "volumes":[{"host":"{{APPDATA}}/homeassistant","container":"/config","label":"Config"},
+            {"host":"/run/dbus","container":"/run/dbus","readOnly":true,"label":"D-Bus (Bluetooth)"}],
+ "env":[{"key":"TZ","value":"{{TZ}}","label":"Timezone"}]}
