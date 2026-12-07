@@ -1,0 +1,144 @@
+{
+  "name": "bookbandit",
+  "title": "Bookbandit",
+  "image": "ghcr.io/spacegoose02/bookbandit:latest",
+  "icon": "https://raw.githubusercontent.com/Spacegoose02/bookbandit/main/docker/unraid/bookbandit.png",
+  "description": "Bookbandit is a self-hosted family book library and reader. It reads your ebooks and comics from a plain folder, gives every family member their own shelves, progress and bookmarks that sync between devices, and keeps kids to age-appropriate books. Calibre's ebook-convert and kepubify are built in for format conversion.  Put it behind a reverse proxy with Tinyauth (or another forward-auth provider) and set Trusted proxies to that proxy's IP or Docker network.",
+  "webuiPort": 8080,
+  "ports": [
+    {
+      "host": 8080,
+      "container": 8080,
+      "protocol": "tcp",
+      "label": "WebUI port",
+      "desc": "Port for the web app and API."
+    }
+  ],
+  "volumes": [
+    {
+      "host": "{{APPDATA}}/bookbandit",
+      "container": "/config",
+      "label": "Config",
+      "desc": "Database, covers and caches. Keep this on the cache pool."
+    },
+    {
+      "host": "/mnt/user/media/books",
+      "container": "/books",
+      "label": "Books",
+      "desc": "Your book library (plain files). Bookbandit never changes file ownership here."
+    },
+    {
+      "host": "/mnt/user/media/audiobooks",
+      "container": "/audiobooks",
+      "label": "Audiobooks",
+      "desc": "Optional: audiobook folders, one per book (the folder Audiobookshelf uses works as is)."
+    }
+  ],
+  "env": [
+    {
+      "key": "TRUSTED_PROXIES",
+      "value": "",
+      "label": "Trusted proxies",
+      "desc": "Comma-separated IPs or CIDRs of your reverse proxy (for example 172.18.0.0/16). Sign-in headers from anywhere else are ignored. Empty means nobody can sign in through the proxy."
+    },
+    {
+      "key": "AUTH_HEADER_EMAIL",
+      "value": "remote-email",
+      "label": "Auth email header",
+      "desc": "Header your proxy sets with the signed-in email. Tinyauth uses remote-email."
+    },
+    {
+      "key": "GOOGLE_SIGN_IN_URL",
+      "value": "",
+      "label": "Google sign-in URL",
+      "desc": "Optional. Your Tinyauth login page; shows a Sign in with Google button. Username and password sign-in works without it."
+    },
+    {
+      "key": "PUBLIC_URL",
+      "value": "",
+      "label": "Public URL",
+      "desc": "Bookbandit's address as people reach it, for example https://books.example.com. Used for the single sign-on callback; empty uses the address in the browser."
+    },
+    {
+      "key": "SSO_ISSUER",
+      "value": "",
+      "label": "SSO issuer",
+      "desc": "Optional: single sign-on is easier to set up in the web app (Admin, Connections, Single sign-on). Or your Tinyauth address here, for example https://auth.example.com; values saved in the web app win."
+    },
+    {
+      "key": "SSO_CLIENT_ID",
+      "value": "",
+      "label": "SSO client ID",
+      "desc": "The client ID you gave Bookbandit in Tinyauth (TINYAUTH_OIDC_CLIENTS_bookbandit_CLIENTID)."
+    },
+    {
+      "key": "SSO_CLIENT_SECRET",
+      "value": "",
+      "label": "SSO client secret",
+      "desc": "The same secret as TINYAUTH_OIDC_CLIENTS_bookbandit_CLIENTSECRET in Tinyauth.",
+      "secret": true
+    },
+    {
+      "key": "SSO_LABEL",
+      "value": "Tinyauth",
+      "label": "SSO button text",
+      "desc": "Shown as Sign in with ... on the sign-in page."
+    },
+    {
+      "key": "SSO_AUTO_CREATE",
+      "value": "true",
+      "label": "SSO creates accounts",
+      "desc": "true: an email nobody uses yet gets its own grown-up (adult) account; Tinyauth's approved emails decide who gets in. false: only emails linked under Admin, People can sign in."
+    },
+    {
+      "key": "PUID",
+      "value": "99",
+      "label": "PUID",
+      "desc": "User id that owns files Bookbandit writes (99 = nobody on Unraid)."
+    },
+    {
+      "key": "PGID",
+      "value": "100",
+      "label": "PGID",
+      "desc": "Group id that owns files Bookbandit writes (100 = users on Unraid)."
+    },
+    {
+      "key": "UMASK",
+      "value": "022",
+      "label": "UMASK",
+      "desc": "File permission mask for new files. Use 002 to let the users group write."
+    },
+    {
+      "key": "TZ",
+      "value": "{{TZ}}",
+      "label": "Time zone",
+      "desc": "Your time zone (for example America/Chicago), so the nightly backup runs at night where you are. Empty means UTC."
+    },
+    {
+      "key": "BACKUP_TIME",
+      "value": "03:00",
+      "label": "Backup time",
+      "desc": "When the nightly database backup runs (HH:MM), or off. Backups go to /config/backups."
+    },
+    {
+      "key": "BACKUP_KEEP",
+      "value": "7",
+      "label": "Backups to keep",
+      "desc": "How many nightly backups to keep. 0 keeps them all."
+    },
+    {
+      "key": "COMIC_CACHE_MB",
+      "value": "2048",
+      "label": "Comic cache (MB)",
+      "desc": "Disk space in /config/cache/comics for unpacked CBR/CB7/CBT comics. The least recently read are removed first."
+    },
+    {
+      "key": "LOG_LEVEL",
+      "value": "info",
+      "label": "Log level",
+      "desc": "fatal, error, warn, info, debug or trace."
+    }
+  ],
+  "category": "Media",
+  "project": "https://github.com/spacegoose02/bookbandit"
+}

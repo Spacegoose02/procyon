@@ -1,0 +1,109 @@
+{
+  "name": "rackboard",
+  "title": "Raccboard",
+  "image": "ghcr.io/spacegoose02/rackboard:latest",
+  "icon": "https://raw.githubusercontent.com/Spacegoose02/rackboard/main/client/public/icons/icon-512.png",
+  "description": "Raccboard: a self-hosted Kanban board with lists, checklists (sublists), sharing with family, calendar and list views, Google Calendar sync, email, themes and an Android app. Open the WebUI and create the first (admin) account.",
+  "webuiPort": 3000,
+  "ports": [
+    {
+      "host": 3000,
+      "container": 3000,
+      "protocol": "tcp",
+      "label": "WebUI port",
+      "desc": "Port for the web interface and API."
+    }
+  ],
+  "volumes": [
+    {
+      "host": "{{APPDATA}}/rackboard",
+      "container": "/data",
+      "label": "Data",
+      "desc": "Database and uploaded files. Back this folder up."
+    }
+  ],
+  "env": [
+    {
+      "key": "PUID",
+      "value": "99",
+      "label": "PUID",
+      "desc": "User ID that owns the data folder (Unraid: 99 = nobody)."
+    },
+    {
+      "key": "PGID",
+      "value": "100",
+      "label": "PGID",
+      "desc": "Group ID that owns the data folder (Unraid: 100 = users)."
+    },
+    {
+      "key": "TZ",
+      "value": "{{TZ}}",
+      "label": "TZ",
+      "desc": "Time zone, used for calendar events."
+    },
+    {
+      "key": "PUBLIC_URL",
+      "value": "",
+      "label": "PUBLIC_URL",
+      "desc": "Public address, e.g. https://kanban.example.com. Used for links in emails, the calendar feed, OIDC and Google sign-in."
+    },
+    {
+      "key": "TRUST_PROXY",
+      "value": "",
+      "label": "TRUST_PROXY",
+      "desc": "Set to true when behind a reverse proxy (Nginx Proxy Manager, SWAG, Traefik)."
+    },
+    {
+      "key": "ALLOW_SIGNUP",
+      "value": "false",
+      "label": "ALLOW_SIGNUP",
+      "desc": "Let anyone create an account from the sign-in page."
+    },
+    {
+      "key": "OIDC_ISSUER",
+      "value": "",
+      "label": "OIDC_ISSUER",
+      "desc": "Single sign-on issuer URL (Authentik, Authelia, Keycloak, Google\u2026). Leave empty to use local accounts only."
+    },
+    {
+      "key": "OIDC_CLIENT_ID",
+      "value": "",
+      "label": "OIDC_CLIENT_ID",
+      "desc": "Single sign-on client ID."
+    },
+    {
+      "key": "OIDC_CLIENT_SECRET",
+      "value": "",
+      "label": "OIDC_CLIENT_SECRET",
+      "desc": "Single sign-on client secret.",
+      "secret": true
+    },
+    {
+      "key": "OIDC_NAME",
+      "value": "",
+      "label": "OIDC_NAME",
+      "desc": "Label for the sign-in button, e.g. Authentik."
+    },
+    {
+      "key": "GOOGLE_CLIENT_ID",
+      "value": "",
+      "label": "GOOGLE_CLIENT_ID",
+      "desc": "Google Calendar sync: OAuth client ID (needs PUBLIC_URL with https)."
+    },
+    {
+      "key": "GOOGLE_CLIENT_SECRET",
+      "value": "",
+      "label": "GOOGLE_CLIENT_SECRET",
+      "desc": "Google Calendar sync: OAuth client secret.",
+      "secret": true
+    },
+    {
+      "key": "MAX_UPLOAD_MB",
+      "value": "25",
+      "label": "MAX_UPLOAD_MB",
+      "desc": "Largest attachment allowed, in MB."
+    }
+  ],
+  "category": "Productivity",
+  "project": "https://github.com/Spacegoose02/raccboard"
+}

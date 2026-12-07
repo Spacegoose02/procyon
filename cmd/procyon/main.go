@@ -18,6 +18,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/apps"
 	"github.com/Spacegoose02/procyon/internal/config"
 	"github.com/Spacegoose02/procyon/internal/server"
+	"github.com/Spacegoose02/procyon/internal/store"
 	"github.com/Spacegoose02/procyon/internal/upgrade"
 	"github.com/Spacegoose02/procyon/internal/widgets"
 	"github.com/Spacegoose02/procyon/web"
@@ -72,6 +73,7 @@ func serve() {
 		Version: version,
 		Apps:    mgr,
 		Config:  cfg,
+		Catalog: &store.Catalog{CacheDir: filepath.Join(*data, "store-cache")},
 		Web:     web.Files,
 	}
 	log.Printf("SGIU Procyon %s listening on %s (data %s)", version, *listen, *data)

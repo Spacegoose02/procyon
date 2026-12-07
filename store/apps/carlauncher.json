@@ -1,0 +1,48 @@
+{
+  "name": "carlauncher",
+  "title": "Car Launcher Config",
+  "image": "ghcr.io/spacegoose02/carlauncher-config:latest",
+  "icon": "https://raw.githubusercontent.com/Spacegoose02/CarLauncher/main/server/unraid/icon.png",
+  "description": "Config server for Car Launcher. A web editor for making dashboard layouts and colour themes, which the launcher on your car tablet or head unit downloads. Changes reach the car as soon as you save, and layouts and themes can be shared as a code or a file. In the launcher, go to Settings, then Config server, and enter http://[your Unraid IP]:8080.",
+  "webuiPort": 8080,
+  "ports": [
+    {
+      "host": 8080,
+      "container": 8080,
+      "protocol": "tcp",
+      "label": "Web UI port",
+      "desc": "Port for the editor and for the launcher to sync from."
+    }
+  ],
+  "volumes": [
+    {
+      "host": "{{APPDATA}}/carlauncher-config",
+      "container": "/data",
+      "label": "Data",
+      "desc": "Where layouts and themes are saved, one JSON file each."
+    }
+  ],
+  "env": [
+    {
+      "key": "PUID",
+      "value": "99",
+      "label": "PUID",
+      "desc": "User the server runs as (Unraid: 99 = nobody)."
+    },
+    {
+      "key": "PGID",
+      "value": "100",
+      "label": "PGID",
+      "desc": "Group the server runs as (Unraid: 100 = users)."
+    },
+    {
+      "key": "ADMIN_TOKEN",
+      "value": "",
+      "label": "Admin token",
+      "desc": "Optional password for saving changes in the editor. Leave empty for none. The launcher never needs it.",
+      "secret": true
+    }
+  ],
+  "category": "Tools",
+  "project": "https://github.com/Spacegoose02/CarLauncher/tree/main/server"
+}

@@ -1,0 +1,60 @@
+{
+  "name": "dashden",
+  "title": "DashDen",
+  "image": "ghcr.io/spacegoose02/dashden:main",
+  "icon": "https://raw.githubusercontent.com/Spacegoose02/DashDen/main/docs/dashden-logo.png",
+  "description": "The family dashboard: profiles, Tinyauth sign-in, a Settings screen, den app widgets, a notice board and kiosk mode. Put dynacat.yml and your .env in the config folder. DashDen reads config/.env itself, so no variables need to be entered here; secrets added in Settings are saved to the same file.",
+  "webuiPort": 8080,
+  "ports": [
+    {
+      "host": 8080,
+      "container": 8080,
+      "protocol": "tcp",
+      "label": "Web UI port",
+      "desc": "Port DashDen listens on. Point your reverse proxy (with Tinyauth in front) here."
+    }
+  ],
+  "volumes": [
+    {
+      "host": "{{APPDATA}}/dashden/config",
+      "container": "/app/config",
+      "label": "Config",
+      "desc": "Holds dynacat.yml, any included files, .env with your secrets (read automatically), and Settings history."
+    },
+    {
+      "host": "{{APPDATA}}/dashden/assets",
+      "container": "/app/assets",
+      "label": "Assets",
+      "desc": "Images, custom CSS and the SQLite database (to-do lists, notice board, profiles)."
+    },
+    {
+      "host": "",
+      "container": "/var/run/docker.sock",
+      "label": "Docker socket",
+      "desc": "Optional. Set to /var/run/docker.sock to use the Docker containers widget."
+    },
+    {
+      "host": "/etc/localtime",
+      "container": "/etc/localtime",
+      "readOnly": true,
+      "label": "Local time",
+      "desc": "Uses the server's time zone for clocks, calendars and seasonal themes."
+    }
+  ],
+  "env": [
+    {
+      "key": "PUID",
+      "value": "99",
+      "label": "PUID",
+      "desc": "User the app runs as. 99 is Unraid's nobody."
+    },
+    {
+      "key": "PGID",
+      "value": "100",
+      "label": "PGID",
+      "desc": "Group the app runs as. 100 is Unraid's users."
+    }
+  ],
+  "category": "Productivity",
+  "project": "https://github.com/Spacegoose02/DashDen"
+}

@@ -11,7 +11,10 @@ const state = { status: null, system: null, templates: null };
 //   Procyon.appActions.push((app) => h("button", ...))     // extra buttons on app cards
 //   Procyon.dashboardSections.push(async (sys, apps) => Node) // extra dashboard blocks
 // They are loaded after app.js and must not touch other modules' DOM.
-window.Procyon = { pages: {}, nav: [], appActions: [], dashboardSections: [], state };
+//   Procyon.appFormSections.push((app, sys) => Node)       // extra install/edit form sections (single-container mode);
+//                                                          // mutate `app` directly. When any is registered, the
+//                                                          // built-in Network fields are hidden (network.js owns them).
+window.Procyon = { pages: {}, nav: [], appActions: [], dashboardSections: [], appFormSections: [], state };
 
 function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
@@ -80,11 +83,25 @@ function mountNav() {
   }
 }
 
+// Load every feature module the server lists (web/*.js except app.js), so
+// adding a module never requires editing index.html.
+async function loadModules(names) {
+  if (Procyon.modulesLoaded) return;
+  Procyon.modulesLoaded = true;
+  await Promise.all((names || []).map((n) => new Promise((resolve) => {
+    const el = document.createElement("script");
+    el.src = n; el.onload = resolve;
+    el.onerror = () => { console.error("module failed to load:", n); resolve(); };
+    document.body.append(el);
+  })));
+}
+
 async function boot() {
   Object.assign(Procyon, { h, api, toast, modal, icon, fmtBytes, route });
-  mountNav();
   const st = await (await fetch("/api/status")).json();
   state.status = st;
+  await loadModules(st.modules);
+  mountNav();
   if (st.needsSetup) return showAuth(true);
   if (!st.loggedIn) return showAuth(false);
   $("#auth").classList.add("hidden"); $("#shell").classList.remove("hidden");
@@ -136,7 +153,8 @@ async function dashboard(view) {
 
 function appCard(a) {
   const running = a.state === "running";
-  const open = a.webuiPort ? `${location.protocol}//${location.hostname}:${a.webuiPort}${a.webuiPath || ""}` : null;
+  const host = a.ipv4 || location.hostname;
+  const open = a.webuiPort ? `${location.protocol}//${host}:${a.webuiPort}${a.webuiPath || ""}` : null;
   const act = (action, label, cls = "") => h("button", { class: "btn sm " + cls, onclick: (e) => doAction(e.target, a.name, action, label) }, label);
   return h("div", { class: "card" },
     h("div", { class: "card-top" }, icon(a.icon), h("div", {}, h("h3", {}, a.title || a.name), h("div", { class: "sub" }, a.image))),
@@ -169,24 +187,68 @@ async function removeApp(btn, name) {
 }
 
 // ---------- store ----------
+async function loadTemplates(refresh) {
+  const r = await api("GET", "/templates" + (refresh ? "?refresh=1" : ""));
+  state.templates = r.templates; state.sources = r.sources;
+  return r;
+}
+
 async function storePage(view) {
-  state.templates = await api("GET", "/templates");
-  const cats = ["All", ...new Set(state.templates.map((t) => t.category || "Other"))];
-  let cat = "All", q = "";
+  view.replaceChildren(h("p", { class: "muted" }, "Loading the app store… the first load downloads the catalogs."));
+  await loadTemplates(false);
+  const sources = ["All", ...new Set(state.templates.map((t) => t.source))];
+  let src = sources.includes("Procyon Community") ? "Procyon Community" : "All", cat = "All", q = "";
   const grid = h("div", { class: "grid" });
-  const draw = () => grid.replaceChildren(...state.templates
-    .filter((t) => (cat === "All" || (t.category || "Other") === cat) && (t.title + " " + t.description + " " + t.image).toLowerCase().includes(q))
-    .map((t) => h("div", { class: "card" },
-      h("div", { class: "card-top" }, icon(t.icon), h("div", {}, h("h3", {}, t.title), h("div", { class: "sub" }, t.category || ""))),
-      h("p", {}, t.description),
-      h("div", { class: "actions" }, h("a", { class: "btn sm primary", href: "#/new/" + encodeURIComponent(t.name) }, "Install"),
-        t.project ? h("a", { class: "btn sm", href: t.project, target: "_blank", rel: "noopener" }, "Project site") : null))));
-  const tabs = h("div", { class: "tabs" }, cats.map((c) => h("button", { class: "btn sm" + (c === cat ? " on" : ""), onclick: (e) => { cat = c; tabs.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === e.target)); draw(); } }, c)));
-  draw();
+  const count = h("span", { class: "muted" });
+  const catSel = h("select", { style: "max-width:180px", onchange: (e) => { cat = e.target.value; draw(); } });
+  const fillCats = () => {
+    const cats = ["All", ...[...new Set(state.templates.filter((t) => src === "All" || t.source === src).map((t) => t.category || "Other"))].sort()];
+    if (!cats.includes(cat)) cat = "All";
+    catSel.replaceChildren(...cats.map((c) => h("option", { value: c, selected: c === cat }, c === "All" ? "All categories" : c)));
+  };
+  const draw = () => {
+    const list = state.templates.filter((t) => (src === "All" || t.source === src) && (cat === "All" || (t.category || "Other") === cat) &&
+      ((t.title || "") + " " + (t.description || "") + " " + (t.image || "")).toLowerCase().includes(q));
+    count.textContent = `${list.length} apps`;
+    grid.replaceChildren(...list.slice(0, 300).map(templateCard));
+  };
+  const tabs = h("div", { class: "tabs" }, sources.map((c) => h("button", { class: "btn sm" + (c === src ? " on" : ""), onclick: (e) => {
+    src = c; tabs.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === e.target)); fillCats(); draw(); } }, c)));
+  const errs = (state.sources || []).filter((s) => s.enabled && s.error).map((s) => h("p", { class: "err" }, `${s.name}: ${s.error}`));
+  fillCats(); draw();
   view.replaceChildren(
-    h("div", { class: "head" }, h("h2", {}, "App Store"), h("input", { placeholder: "Search apps…", style: "max-width:260px", oninput: (e) => { q = e.target.value.toLowerCase(); draw(); } })),
-    h("p", { class: "muted" }, "Starter apps ship with Procyon. The community store and CasaOS import are coming in the next release."),
-    tabs, grid);
+    h("div", { class: "head" }, h("h2", {}, "App Store"),
+      h("div", { style: "display:flex;gap:8px" },
+        h("input", { placeholder: "Search apps…", style: "max-width:240px", oninput: (e) => { q = e.target.value.toLowerCase(); draw(); } }),
+        catSel,
+        h("button", { class: "btn", onclick: async (e) => { e.target.disabled = true; await loadTemplates(true); route(); } }, "Refresh"))),
+    tabs, ...errs, importBox(), h("p", {}, count), grid);
+}
+
+function templateCard(t) {
+  return h("div", { class: "card" },
+    h("div", { class: "card-top" }, icon(t.icon), h("div", {}, h("h3", {}, t.title || t.name), h("div", { class: "sub" }, [t.category, t.source].filter(Boolean).join(" · ")))),
+    h("p", { class: "clamp" }, t.description || t.image || ""),
+    h("div", { class: "actions" }, h("a", { class: "btn sm primary", href: "#/new/" + encodeURIComponent(t.id) }, "Install"),
+      t.compose ? h("span", { class: "pill" }, "multi-container") : null,
+      t.project ? h("a", { class: "btn sm", href: t.project, target: "_blank", rel: "noopener" }, "Project site") : null));
+}
+
+function importBox() {
+  const url = h("input", { placeholder: "Template URL: Unraid XML, docker-compose.yml or GitHub link" });
+  const text = h("textarea", { rows: 6, placeholder: "…or paste an Unraid XML template or a docker-compose.yml here", class: "hidden mono" });
+  const err = h("p", { class: "err" });
+  const go = async () => {
+    err.textContent = "";
+    try {
+      const t = await api("POST", "/store/import", { url: url.value, text: text.value });
+      state.imported = t; location.hash = "#/new/" + encodeURIComponent(t.id);
+    } catch (e) { err.textContent = e.message; }
+  };
+  return h("details", { class: "import" }, h("summary", {}, "Install from an Unraid template, compose file or URL"),
+    h("div", { class: "multi", style: "margin-top:10px" }, url,
+      h("button", { class: "link", type: "button", onclick: () => text.classList.toggle("hidden") }, "Paste text instead"), text,
+      h("div", { class: "foot" }, h("button", { class: "btn primary", onclick: go }, "Open in install form")), err));
 }
 
 // ---------- add / edit form (Unraid-style template) ----------
@@ -194,8 +256,11 @@ async function editPage(view, editName, templateName) {
   let app = { name: "", title: "", image: "", ports: [], volumes: [], env: [], devices: [], gpu: "", network: "", restart: "unless-stopped" };
   if (editName) app = await api("GET", "/apps/" + encodeURIComponent(editName));
   else if (templateName) {
-    state.templates = state.templates || (await api("GET", "/templates"));
-    const t = state.templates.find((x) => x.name === templateName);
+    let t = state.imported && state.imported.id === templateName ? state.imported : null;
+    if (!t) {
+      if (!state.templates) await loadTemplates(false);
+      t = state.templates.find((x) => x.id === templateName) || state.templates.find((x) => x.name === templateName);
+    }
     if (t) app = structuredClone(t);
   }
   const sys = state.system || (state.system = await api("GET", "/system"));
@@ -211,7 +276,7 @@ async function editPage(view, editName, templateName) {
         ? h("label", { class: "hint" }, h("input", { type: "checkbox", style: "width:auto", checked: item[f], onchange: (e) => (item[f] = e.target.checked) }), " " + ph)
         : type === "select"
         ? h("select", { onchange: (e) => (item[f] = e.target.value) }, ["tcp", "udp"].map((p) => h("option", { value: p, selected: (item[f] || "tcp") === p }, p)))
-        : h("input", { placeholder: ph, type: type || "text", value: key === "devices" ? item : item[f] ?? "",
+        : h("input", { placeholder: ph, title: (item && item.desc) || "", type: f === "value" && item.secret ? "password" : (type || "text"), value: key === "devices" ? item : item[f] ?? "",
             oninput: (e) => { if (key === "devices") app.devices[i] = e.target.value; else item[f] = type === "number" ? +e.target.value : e.target.value; } })),
       h("button", { class: "x", type: "button", title: "Remove", onclick: () => { app[key].splice(i, 1); draw(); } }, "×"))));
     draw();
@@ -222,11 +287,31 @@ async function editPage(view, editName, templateName) {
     h("input", { type: "radio", name: "gpu", value: val, checked: (app.gpu || "") === val, disabled: !ok && (app.gpu || "") !== val, onchange: () => (app.gpu = val) }), label);
   const g = sys.gpu;
 
+  let isStack = !!app.compose, imageRow;
+  const composeBox = h("textarea", { rows: 18, class: "mono", spellcheck: "false", value: app.compose || "",
+    placeholder: "services:\n  app:\n    image: ghcr.io/org/app:latest\n    ports: [\"8080:80\"]\n    volumes: [\"/srv/appdata/app:/data\"]",
+    oninput: (e) => (app.compose = e.target.value) });
+  const stackSection = h("div", { class: "section stack-mode" + (isStack ? "" : " hidden") }, h("h3", {}, "Compose"),
+    h("p", { class: "hint" }, "Multi-container app defined by docker compose. Procyon sets the project name and labels; images must be prebuilt (no build:). Keep data under absolute host paths."),
+    composeBox);
+  const setMode = (stack) => {
+    isStack = stack;
+    document.querySelector(".single-mode").classList.toggle("hidden", stack);
+    stackSection.classList.toggle("hidden", !stack);
+    imageRow.classList.toggle("hidden", stack);
+    imageRow.querySelector("input").required = !stack;
+    if (!stack) app.compose = "";
+    else app.compose = composeBox.value;
+  };
+  const modeToggle = field("Type", h("select", { onchange: (e) => setMode(e.target.value === "stack") },
+    h("option", { value: "single", selected: !isStack }, "Single container (form)"),
+    h("option", { value: "stack", selected: isStack }, "Multi-container (compose)")));
   const err = h("p", { class: "err" });
   const save = h("button", { class: "btn primary", type: "submit" }, editName ? "Apply" : "Install");
   const form = h("form", { class: "form", onsubmit: async (e) => {
       e.preventDefault(); err.textContent = ""; save.disabled = true; save.textContent = editName ? "Applying…" : "Pulling image and starting…";
-      const body = { ...app, devices: app.devices.filter(Boolean), env: app.env.filter((x) => x.key), ports: app.ports.filter((p) => p.container), volumes: app.volumes.filter((v) => v.host || v.container) };
+      const body = isStack ? { name: app.name, title: app.title, icon: app.icon, description: app.description, webuiPort: app.webuiPort, webuiPath: app.webuiPath, restart: app.restart, compose: app.compose, widget: app.widget } : { ...app, compose: "", devices: app.devices.filter(Boolean), env: app.env.filter((x) => x.key), ports: app.ports.filter((p) => p.container), volumes: app.volumes.filter((v) => v.host && v.container) };
+      for (const k of ["source", "id", "category", "project", "state", "status", "containers"]) delete body[k];
       try {
         await api(editName ? "PUT" : "POST", editName ? "/apps/" + encodeURIComponent(editName) : "/apps", body);
         toast(`${body.name} ${editName ? "updated" : "installed"}`); location.hash = "#/";
@@ -235,19 +320,22 @@ async function editPage(view, editName, templateName) {
     h("div", { class: "section" }, h("h3", {}, "Basics"),
       h("div", { class: "multi" },
         field("Name", inp("name", { required: true, pattern: "[a-z0-9][a-z0-9_\\-]*", disabled: !!editName, placeholder: "jellyfin" }), "Lowercase. Also used as the container name."),
-        field("Image", inp("image", { required: true, placeholder: "jellyfin/jellyfin:latest" }), "Any Docker Hub or registry image, e.g. ghcr.io/org/app:tag"),
+        modeToggle,
+        imageRow = field("Image", inp("image", { required: !isStack, placeholder: "jellyfin/jellyfin:latest" }), "Any Docker Hub or registry image, e.g. ghcr.io/org/app:tag"),
         field("Title", inp("title", { placeholder: "Shown on the dashboard" })),
         field("Icon URL", inp("icon", { placeholder: "https://…/icon.png" })),
         field("Web UI port", inp("webuiPort", { type: "number", min: 0, max: 65535, value: app.webuiPort || "" }), "Host port the Open button links to."),
-        field("Network", h("select", { onchange: (e) => (app.network = e.target.value) },
+        Procyon.appFormSections.length ? null : field("Network", h("select", { onchange: (e) => (app.network = e.target.value) },
           [["", "Bridge (default)"], ["host", "Host"], ["none", "None"]].map(([v, l]) => h("option", { value: v, selected: (app.network || "") === v }, l))), "Host networking ignores port mappings."),
         field("Restart", h("select", { onchange: (e) => (app.restart = e.target.value) },
           ["unless-stopped", "always", "on-failure", "no"].map((v) => h("option", { value: v, selected: app.restart === v }, v)))))),
+    h("div", { class: "single-mode" + (isStack ? " hidden" : "") },
     h("div", { class: "section" }, h("h3", {}, "GPU"),
       h("div", { class: "gpu-opts" }, gpuOpt("", "None", true),
         gpuOpt("nvidia", "NVIDIA", g.nvidia && g.nvidiaRuntime, g.nvidia ? "Install nvidia-container-toolkit (re-run the installer)" : "No NVIDIA GPU detected"),
         gpuOpt("intel", "Intel QuickSync", g.dri, "No /dev/dri found"), gpuOpt("amd", "AMD", g.dri, "No /dev/dri found")),
       h("div", { class: "hint", style: "margin-top:6px" }, "Passes the GPU into the container for hardware transcoding or compute.")),
+    ...Procyon.appFormSections.map((fn) => { try { return fn(app, sys); } catch (e) { console.error(e); return null; } }),
     listSection("Ports", "ports", "port", { host: "", container: "", protocol: "tcp", label: "" },
       [["label", "Label"], ["host", "Host port", "number"], ["container", "Container port", "number"], ["protocol", "", "select"]]),
     listSection("Paths", "volumes", "vol", { label: "", host: sys.disks[1] ? sys.disks[1].path + "/" + (app.name || "app") : "", container: "", readOnly: false },
@@ -256,15 +344,35 @@ async function editPage(view, editName, templateName) {
     h("details", {}, h("summary", { class: "muted", style: "cursor:pointer" }, "Advanced"),
       h("div", { class: "multi", style: "margin-top:12px" },
         field("Privileged", h("label", { class: "hint" }, h("input", { type: "checkbox", style: "width:auto", checked: app.privileged, onchange: (e) => (app.privileged = e.target.checked) }), " Give the container full access to the host (only if the app needs it)")),
-        field("Network name", inp("network", { placeholder: "Custom Docker network (must already exist)" })),
+        Procyon.appFormSections.length ? null : field("Network name", inp("network", { placeholder: "Custom Docker network (must already exist)" })),
         listSection("Extra devices", "devices", "dev", "", [[null, "/dev/ttyUSB0"]]),
-        editName ? h("button", { class: "btn sm", type: "button", onclick: async () => modal("compose.yaml · " + editName, await api("GET", `/apps/${encodeURIComponent(editName)}/compose`)) }, "View generated compose.yaml") : null)),
+        editName ? h("button", { class: "btn sm", type: "button", onclick: async () => modal("compose.yaml · " + editName, await api("GET", `/apps/${encodeURIComponent(editName)}/compose`)) }, "View generated compose.yaml") : null))),
+    stackSection,
     err, h("div", { class: "foot" }, h("a", { class: "btn", href: "#/" }, "Cancel"), save));
 
   view.replaceChildren(h("div", { class: "head" }, h("h2", {}, editName ? "Edit " + editName : templateName ? "Install " + (app.title || app.name) : "Add Container")), form);
 }
 
 // ---------- settings ----------
+function sourcesSection() {
+  const box = h("div", { class: "multi" });
+  let list = [];
+  const draw = () => box.replaceChildren(...list.map((src, i) => h("div", { class: "multi-row src" },
+      h("input", { type: "checkbox", style: "width:auto", checked: src.enabled, title: "Enabled", onchange: (e) => (src.enabled = e.target.checked) }),
+      h("input", { value: src.name, placeholder: "Name", oninput: (e) => (src.name = e.target.value) }),
+      h("input", { value: src.url, placeholder: "https://…", oninput: (e) => (src.url = e.target.value) }),
+      h("select", { onchange: (e) => (src.kind = e.target.value) }, [["procyon", "Procyon index"], ["casaos", "CasaOS store zip"], ["unraid", "Unraid XML"]]
+        .map(([v, l]) => h("option", { value: v, selected: src.kind === v }, l))),
+      h("button", { class: "x", type: "button", title: "Remove", onclick: () => { list.splice(i, 1); draw(); } }, "×"))),
+    h("div", { class: "foot" },
+      h("button", { class: "btn sm", type: "button", onclick: () => { list.push({ name: "", url: "", kind: "procyon", enabled: true }); draw(); } }, "+ Add source"),
+      h("button", { class: "btn primary", type: "button", onclick: async () => {
+        try { list = await api("PUT", "/store/sources", list); state.templates = null; toast("Store sources saved"); draw(); } catch (e) { toast(e.message, true); } } }, "Save sources")));
+  api("GET", "/store/sources").then((l) => { list = l; draw(); }).catch((e) => box.replaceChildren(e.message));
+  return h("div", { class: "section" }, h("h3", {}, "App Store sources"),
+    h("p", { class: "hint" }, "Catalogs the App Store loads. Procyon index = a store/index.json like Procyon Community's; CasaOS store zip = a CasaOS app store archive; Unraid XML = one Unraid template."), box);
+}
+
 async function settingsPage(view) {
   const set = await api("GET", "/settings");
   const appdata = h("input", { value: set.appDataRoot }), tz = h("input", { value: set.timezone || "" });
@@ -282,6 +390,7 @@ async function settingsPage(view) {
       h("div", { class: "section" }, h("h3", {}, "Password"), h("div", { class: "multi" }, row("Current", cur), row("New", nxt),
         h("div", { class: "foot" }, h("button", { class: "btn", onclick: async () => {
           try { await api("POST", "/password", { current: cur.value, next: nxt.value }); cur.value = nxt.value = ""; toast("Password changed"); } catch (e) { toast(e.message, true); } } }, "Change password")))),
+      sourcesSection(),
       h("div", { class: "section" }, h("h3", {}, "Updates"), upd)));
 
   try {

@@ -1,0 +1,316 @@
+package store
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/Spacegoose02/procyon/internal/apps"
+)
+
+// Source kinds.
+const (
+	KindProcyon = "procyon" // index.json in Procyon format
+	KindCasaOS  = "casaos"  // zip of a CasaOS app store (Apps/<name>/docker-compose.yml)
+	KindUnraid  = "unraid"  // a single Unraid XML template
+)
+
+// Source is a remote catalog of templates.
+type Source struct {
+	Name    string `json:"name"`
+	URL     string `json:"url"`
+	Kind    string `json:"kind"`
+	Enabled bool   `json:"enabled"`
+}
+
+// DefaultSources ship enabled on new installs.
+var DefaultSources = []Source{
+	{Name: "Procyon Community", Kind: KindProcyon, Enabled: true,
+		URL: "https://raw.githubusercontent.com/Spacegoose02/procyon/main/store/index.json"},
+	{Name: "CasaOS App Store", Kind: KindCasaOS, Enabled: true,
+		URL: "https://github.com/IceWhaleTech/CasaOS-AppStore/archive/refs/heads/main.zip"},
+}
+
+// Index is the Procyon community store format (store/index.json).
+type Index struct {
+	Version int        `json:"version"`
+	Apps    []Template `json:"apps"`
+}
+
+// SourceStatus reports how a source loaded.
+type SourceStatus struct {
+	Source
+	Count   int       `json:"count"`
+	Error   string    `json:"error,omitempty"`
+	Updated time.Time `json:"updated,omitempty"`
+}
+
+// Catalog loads and caches templates from all sources.
+type Catalog struct {
+	CacheDir string        // e.g. /var/lib/procyon/store-cache
+	TTL      time.Duration // how long a download is reused (default 6h)
+	Client   *http.Client
+
+	mu     sync.Mutex
+	loaded map[string]cached // by source URL
+}
+
+type cached struct {
+	at   time.Time
+	list []Template
+	err  error
+}
+
+// Load returns built-in templates plus every enabled source's templates.
+// refresh forces downloads.
+func (c *Catalog) Load(ctx context.Context, sources []Source, refresh bool) ([]Template, []SourceStatus) {
+	all, _ := List()
+	for i := range all {
+		all[i].Source = "Built-in"
+		all[i].ID = "builtin/" + all[i].Name
+	}
+	var (
+		wg       sync.WaitGroup
+		mu       sync.Mutex
+		statuses = make([]SourceStatus, len(sources))
+	)
+	for i, s := range sources {
+		statuses[i] = SourceStatus{Source: s}
+		if !s.Enabled {
+			continue
+		}
+		wg.Add(1)
+		go func(i int, s Source) {
+			defer wg.Done()
+			list, at, err := c.get(ctx, s, refresh)
+			mu.Lock()
+			defer mu.Unlock()
+			statuses[i].Count, statuses[i].Updated = len(list), at
+			if err != nil {
+				statuses[i].Error = err.Error()
+			}
+			slug := SafeName(s.Name)
+			for _, t := range list {
+				t.Source = s.Name
+				t.ID = slug + "/" + t.Name
+				all = append(all, t)
+			}
+		}(i, s)
+	}
+	wg.Wait()
+	sort.SliceStable(all, func(i, j int) bool {
+		return strings.ToLower(all[i].Title) < strings.ToLower(all[j].Title)
+	})
+	return all, statuses
+}
+
+func (c *Catalog) get(ctx context.Context, s Source, refresh bool) ([]Template, time.Time, error) {
+	ttl := c.TTL
+	if ttl == 0 {
+		ttl = 6 * time.Hour
+	}
+	c.mu.Lock()
+	if c.loaded == nil {
+		c.loaded = map[string]cached{}
+	}
+	if e, ok := c.loaded[s.URL]; ok && !refresh && time.Since(e.at) < ttl && e.err == nil {
+		c.mu.Unlock()
+		return e.list, e.at, nil
+	}
+	c.mu.Unlock()
+
+	data, at, err := c.fetch(ctx, s.URL, ttl, refresh)
+	var list []Template
+	if err == nil {
+		list, err = parseSource(s.Kind, data)
+	}
+	c.mu.Lock()
+	c.loaded[s.URL] = cached{at: at, list: list, err: err}
+	c.mu.Unlock()
+	return list, at, err
+}
+
+// fetch downloads a URL, using an on-disk cache so the store still works
+// offline and across restarts.
+func (c *Catalog) fetch(ctx context.Context, url string, ttl time.Duration, refresh bool) ([]byte, time.Time, error) {
+	file := ""
+	if c.CacheDir != "" {
+		file = filepath.Join(c.CacheDir, SafeName(strings.TrimPrefix(strings.TrimPrefix(url, "https://"), "http://")))
+		if st, err := os.Stat(file); err == nil && !refresh && time.Since(st.ModTime()) < ttl {
+			if b, err := os.ReadFile(file); err == nil {
+				return b, st.ModTime(), nil
+			}
+		}
+	}
+	b, err := Download(ctx, c.Client, url, 64<<20)
+	if err != nil {
+		// Fall back to a stale cache rather than an empty store.
+		if file != "" {
+			if old, rerr := os.ReadFile(file); rerr == nil {
+				st, _ := os.Stat(file)
+				return old, st.ModTime(), nil
+			}
+		}
+		return nil, time.Time{}, err
+	}
+	if file != "" {
+		_ = os.MkdirAll(c.CacheDir, 0o755)
+		_ = os.WriteFile(file, b, 0o644)
+	}
+	return b, time.Now(), nil
+}
+
+// Download GETs url with a size limit.
+func Download(ctx context.Context, client *http.Client, url string, limit int64) ([]byte, error) {
+	if client == nil {
+		client = &http.Client{Timeout: 60 * time.Second}
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "procyon-store")
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("GET %s: %s", url, resp.Status)
+	}
+	b, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(b)) > limit {
+		return nil, fmt.Errorf("%s is larger than %d MB", url, limit>>20)
+	}
+	return b, nil
+}
+
+func parseSource(kind string, data []byte) ([]Template, error) {
+	switch kind {
+	case KindProcyon, "":
+		var idx Index
+		if err := json.Unmarshal(data, &idx); err != nil {
+			return nil, fmt.Errorf("index.json: %v", err)
+		}
+		return idx.Apps, nil
+	case KindUnraid:
+		t, err := ParseUnraid(data)
+		if err != nil {
+			return nil, err
+		}
+		return []Template{*t}, nil
+	case KindCasaOS:
+		return parseCasaOSZip(data)
+	}
+	return nil, fmt.Errorf("unknown source kind %q", kind)
+}
+
+var casaosAppRe = regexp.MustCompile(`(?i)/Apps/([^/]+)/docker-compose\.ya?ml$`)
+
+func parseCasaOSZip(data []byte) ([]Template, error) {
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return nil, fmt.Errorf("CasaOS store zip: %v", err)
+	}
+	var res []Template
+	for _, f := range zr.File {
+		m := casaosAppRe.FindStringSubmatch("/" + f.Name)
+		if m == nil || f.UncompressedSize64 > 1<<20 {
+			continue
+		}
+		rc, err := f.Open()
+		if err != nil {
+			continue
+		}
+		b, _ := io.ReadAll(io.LimitReader(rc, 1<<20))
+		rc.Close()
+		t, err := ParseCompose(b, m[1])
+		if err != nil {
+			continue // skip apps we can't read rather than failing the store
+		}
+		if t.Icon == "" {
+			t.Icon = "https://cdn.jsdelivr.net/gh/IceWhaleTech/CasaOS-AppStore@main/Apps/" + m[1] + "/icon.png"
+		}
+		res = append(res, *t)
+	}
+	if len(res) == 0 {
+		return nil, errors.New("no apps found in CasaOS store zip")
+	}
+	return res, nil
+}
+
+// ParseAny detects an Unraid XML template, a Procyon JSON template or a
+// compose file and converts it.
+func ParseAny(data []byte, name string) (*Template, error) {
+	s := strings.TrimSpace(string(data))
+	switch {
+	case strings.HasPrefix(s, "<"):
+		return ParseUnraid(data)
+	case strings.HasPrefix(s, "{"):
+		var t Template
+		if err := json.Unmarshal(data, &t); err != nil {
+			return nil, err
+		}
+		return &t, nil
+	default:
+		return ParseCompose(data, name)
+	}
+}
+
+var ghBlob = regexp.MustCompile(`^https://github\.com/([^/]+)/([^/]+)/blob/(.+)$`)
+
+// RawURL turns a GitHub "blob" page URL into its raw file URL.
+func RawURL(u string) string {
+	if m := ghBlob.FindStringSubmatch(u); m != nil {
+		return "https://raw.githubusercontent.com/" + m[1] + "/" + m[2] + "/" + m[3]
+	}
+	return u
+}
+
+// CheckTemplate validates a template the way an install would, with the
+// placeholders filled in.
+func CheckTemplate(t Template) error {
+	a := t.App
+	a.Volumes = append([]apps.Volume(nil), t.Volumes...)
+	a.Env = append([]apps.Env(nil), t.Env...)
+	Fill(&a, "/srv/appdata", "Etc/UTC")
+	// Optional paths may be left empty in templates.
+	vols := a.Volumes[:0]
+	for _, v := range a.Volumes {
+		if v.Host != "" {
+			vols = append(vols, v)
+		}
+	}
+	a.Volumes = vols
+	a.Normalize()
+	if t.Title == "" {
+		return errors.New("title is required")
+	}
+	return a.Validate()
+}
+
+// NameFromURL guesses an app name from a template URL.
+func NameFromURL(u string) string {
+	b := path.Base(u)
+	b = strings.TrimSuffix(b, path.Ext(b))
+	if b == "docker-compose" || b == "compose" {
+		b = path.Base(path.Dir(u))
+	}
+	return SafeName(b)
+}
