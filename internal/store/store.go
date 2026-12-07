@@ -20,6 +20,8 @@ type Template struct {
 	apps.App
 	Category string `json:"category,omitempty"`
 	Project  string `json:"project,omitempty"` // upstream project URL
+	Source   string `json:"source,omitempty"`  // set when loaded: catalog name
+	ID       string `json:"id,omitempty"`      // set when loaded: unique across sources
 }
 
 // List returns the built-in templates sorted by title.

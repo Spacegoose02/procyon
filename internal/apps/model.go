@@ -159,6 +159,11 @@ func (a *App) Validate() error {
 	if !nameRe.MatchString(a.Name) {
 		add("name must be lowercase letters, numbers, - or _ (max 63 chars)")
 	}
+	if a.Widget != nil {
+		if err := a.Widget.Validate(); err != nil {
+			add("widget: %v", err)
+		}
+	}
 	if a.IsStack() {
 		if err := validateStack(a.Compose); err != nil {
 			add("%v", err)

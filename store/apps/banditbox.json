@@ -1,0 +1,66 @@
+{
+  "name": "banditbox",
+  "title": "BanditBox",
+  "image": "ghcr.io/spacegoose02/banditbox:latest",
+  "icon": "https://raw.githubusercontent.com/Spacegoose02/BanditBox/main/deploy/unraid/icon.png",
+  "description": "Master sync server for the BanditBox Android TV launcher. Edit every TV's profiles and layouts from a web UI; TVs keep working when the server is off. Lightweight: a single Go binary using about 20 MB of RAM.\r\n\r\nFirst start: open the container's log and copy the setup code, then open the WebUI and create the admin account.\r\n\r\nNetwork: \"host\" (the default here) lets TVs find the server automatically. With \"bridge\", TVs can still connect but you type the server's address on the TV. With br0 (a custom IP), discovery works too.",
+  "webuiPort": 8686,
+  "network": "host",
+  "ports": [
+    {
+      "host": 8686,
+      "container": 8686,
+      "protocol": "tcp",
+      "label": "WebUI port",
+      "desc": "Port for the web UI and the TV API. With host networking, change BANDITBOX_ADDR instead."
+    }
+  ],
+  "volumes": [
+    {
+      "host": "{{APPDATA}}/banditbox",
+      "container": "/config",
+      "label": "Config",
+      "desc": "Database, media and backups."
+    }
+  ],
+  "env": [
+    {
+      "key": "BANDITBOX_ADDR",
+      "value": ":8686",
+      "label": "Listen address",
+      "desc": "Address and port the server listens on inside the container."
+    },
+    {
+      "key": "BANDITBOX_NAME",
+      "value": "BanditBox",
+      "label": "Server name",
+      "desc": "Name TVs see when they find the server."
+    },
+    {
+      "key": "BANDITBOX_ADVERTISE_PORT",
+      "value": "",
+      "label": "Advertise port",
+      "desc": "Only for bridge networking with a different host port: the port TVs should use."
+    },
+    {
+      "key": "BANDITBOX_MDNS",
+      "value": "on",
+      "label": "Discovery (mDNS)",
+      "desc": "Advertise the server on the LAN as _banditbox._tcp."
+    },
+    {
+      "key": "PUID",
+      "value": "99",
+      "label": "PUID",
+      "desc": "User that owns files in /config."
+    },
+    {
+      "key": "PGID",
+      "value": "100",
+      "label": "PGID",
+      "desc": "Group that owns files in /config."
+    }
+  ],
+  "category": "Media",
+  "project": "https://github.com/Spacegoose02/BanditBox"
+}

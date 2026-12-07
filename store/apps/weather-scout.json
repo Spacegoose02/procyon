@@ -1,0 +1,59 @@
+{
+  "name": "weather-scout",
+  "title": "Weather Scout",
+  "image": "ghcr.io/spacegoose02/weather-scout:latest",
+  "icon": "https://raw.githubusercontent.com/spacegoose02/weather-scout/main/web/public/icon-512.png",
+  "description": "Weather Scout: a kid-friendly family weather station with a radar loop, NWS alerts, state 511 road cameras on a map, a Kid Zone with Rocky the raccoon, your own Ecowitt, Ambient or Tempest weather station, and Home Assistant sensors over MQTT. API keys stay on your server. Everything else (home place, camera keys, AI helper, Rocky's voice, weather stations, Home Assistant, Windy, push alerts) is set inside the app: sign in as the admin and open Family & settings. Older installs keep working with their existing variables; values saved in the app win over them.",
+  "webuiPort": 8080,
+  "ports": [
+    {
+      "host": 8080,
+      "container": 8080,
+      "protocol": "tcp",
+      "label": "Web UI port",
+      "desc": "Port for the web app"
+    }
+  ],
+  "volumes": [
+    {
+      "host": "{{APPDATA}}/weather-scout",
+      "container": "/data",
+      "label": "App data",
+      "desc": "Database (including everything set in Family & settings), cameras.json and caches"
+    }
+  ],
+  "env": [
+    {
+      "key": "AUTH_REQUIRED",
+      "value": "false",
+      "label": "Require sign-in",
+      "desc": "true = must sign in to see anything. Kept here (not in the app) so a wrong setting can never lock you out."
+    },
+    {
+      "key": "ADMIN_USERNAME",
+      "value": "",
+      "label": "Admin username",
+      "desc": "Optional. Creates the first admin on start. Leave blank to create the admin on first visit instead."
+    },
+    {
+      "key": "ADMIN_PASSWORD",
+      "value": "",
+      "label": "Admin password",
+      "secret": true
+    },
+    {
+      "key": "AUTH_TRUST_PROXY_HEADERS",
+      "value": "false",
+      "label": "Trust tinyauth headers",
+      "desc": "Only true when the app is reachable ONLY through tinyauth/your reverse proxy. The SSO sign-out link is set in the app."
+    },
+    {
+      "key": "SECURE_COOKIES",
+      "value": "false",
+      "label": "Secure cookies",
+      "desc": "true when served over https"
+    }
+  ],
+  "category": "Home",
+  "project": "https://github.com/spacegoose02/weather-scout"
+}

@@ -1,0 +1,54 @@
+{
+  "name": "bingebandit",
+  "title": "BingeBandit",
+  "image": "ghcr.io/spacegoose02/bingebandit:latest",
+  "icon": "https://raw.githubusercontent.com/Spacegoose02/BingeBandit/main/Brand/13_App_Icon_Tile_1024x1024.png",
+  "description": "Self-hosted media server: movies and TV with direct play and transcoding, live TV from M3U/XMLTV with a cable-style guide and DVR, custom channels, Trakt sync and imports from Plex/Tautulli. Apps for Android TV, Fire TV and Android phones. Setup guide: docs/UNRAID.md in the project.",
+  "webuiPort": 8484,
+  "ports": [
+    {
+      "host": 8484,
+      "container": 8484,
+      "protocol": "tcp",
+      "label": "Web UI port",
+      "desc": "The web app and the API. Keep it at 8484 so the TV and phone apps find the server by themselves."
+    }
+  ],
+  "volumes": [
+    {
+      "host": "{{APPDATA}}/bingebandit",
+      "container": "/config",
+      "label": "Appdata",
+      "desc": "Database, artwork, caches, logs and backups. Use the pool path (/mnt/cache/...), not /mnt/user/...: SQLite gets damaged on the FUSE user share."
+    },
+    {
+      "host": "/mnt/user/media",
+      "container": "/media",
+      "readOnly": true,
+      "label": "Media",
+      "desc": "Your movies and TV. Add libraries in the web app with paths under /media (e.g. /media/movies). Read-only is fine."
+    },
+    {
+      "host": "/mnt/user/media/recordings",
+      "container": "/config/recordings",
+      "label": "DVR recordings",
+      "desc": "Optional: where live TV recordings are saved. Leave empty to keep them in appdata."
+    },
+    {
+      "host": "/tmp/bingebandit-transcode",
+      "container": "/config/transcode",
+      "label": "Transcode folder",
+      "desc": "Optional: temporary conversion files. /tmp keeps them in RAM (needs a few GB free); leave empty to use appdata."
+    }
+  ],
+  "env": [
+    {
+      "key": "BB_UPDATE_REPO",
+      "value": "Spacegoose02/BingeBandit",
+      "label": "Update repository",
+      "desc": "Where the TV and phone apps look for app updates (GitHub owner/repo). Empty turns in-app updates off."
+    }
+  ],
+  "category": "Media",
+  "project": "https://github.com/Spacegoose02/BingeBandit"
+}
