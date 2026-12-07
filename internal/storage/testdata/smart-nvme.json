@@ -1,0 +1,4 @@
+{"smartctl":{"exit_status":0},"device":{"name":"/dev/nvme0","type":"nvme","protocol":"NVMe"},"model_name":"Samsung SSD 970 EVO Plus 500GB",
+"smart_status":{"passed":true},"temperature":{"current":44},"power_on_time":{"hours":9120},"power_cycle_count":312,
+"nvme_smart_health_information_log":{"critical_warning":0,"temperature":44,"available_spare":100,"available_spare_threshold":10,"percentage_used":3,
+"data_units_read":45036022,"data_units_written":60123456,"power_cycles":312,"power_on_hours":9120,"unsafe_shutdowns":27,"media_errors":0,"num_err_log_entries":1503}}

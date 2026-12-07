@@ -1,0 +1,19 @@
+{
+   "blockdevices": [
+      {"name":"zram0","path":"/dev/zram0","type":"disk","size":8589934592,"model":null,"serial":null,"wwn":null,"vendor":null,"rev":null,"rota":false,"tran":null,"rm":false,"fstype":null,"label":null,"uuid":null,"mountpoint":"[SWAP]","mountpoints":["[SWAP]"]},
+      {"name":"sda","path":"/dev/sda","type":"disk","size":16000900661248,"model":"ST16000NM001J-2TW113","serial":"ZR7025DW","wwn":"0x5000c500dc27359d","vendor":"ATA     ","rev":"SS02","rota":true,"tran":"sata","rm":false,"fstype":null,"label":null,"uuid":null,"mountpoint":null,"mountpoints":[null],
+         "children":[{"name":"sda1","path":"/dev/sda1","type":"part","size":16000898564096,"fstype":"xfs","label":"disk1","uuid":"0f3c6b1e-6a43-4b8a-9d3c-1a2b3c4d5e6f","mountpoint":null,"mountpoints":[null]}]},
+      {"name":"sdb","path":"/dev/sdb","type":"disk","size":8001563222016,"model":"TOSHIBA MG08ACA1","serial":"71A0A063FVNG","wwn":"0x5000039b08d057c3","vendor":"ATA","rev":"0103","rota":true,"tran":"sata","rm":false,"fstype":null,"label":null,"uuid":null,"mountpoint":null,"mountpoints":[null]},
+      {"name":"sdc","path":"/dev/sdc","type":"disk","size":4000787030016,"model":"WDC WD40EFRX","serial":"WD-WCC7K1","wwn":null,"vendor":"ATA","rev":"0A82","rota":true,"tran":"sata","rm":false,"fstype":null,"label":null,"uuid":null,"mountpoint":null,"mountpoints":[null],
+         "children":[{"name":"sdc1","path":"/dev/sdc1","type":"part","size":4000785104896,"fstype":"ext4","label":"media","uuid":"aaaa-bbbb","mountpoint":"/mnt/disks/media","mountpoints":["/mnt/disks/media"]}]},
+      {"name":"sdd","path":"/dev/sdd","type":"disk","size":2000398934016,"model":"Old Disk","serial":"OLD1","wwn":null,"vendor":"ATA","rev":"1","rota":true,"tran":"sata","rm":false,"fstype":"LVM2_member","label":null,"uuid":"lvm-uuid","mountpoint":null,"mountpoints":[null],
+         "children":[{"name":"vg0-data","path":"/dev/mapper/vg0-data","type":"lvm","size":2000000000000,"fstype":"ext4","label":null,"uuid":"x","mountpoint":null,"mountpoints":[null]}]},
+      {"name":"nvme0n1","path":"/dev/nvme0n1","type":"disk","size":500107862016,"model":"Samsung SSD 970 EVO Plus 500GB","serial":"S4EVNX0N","wwn":"eui.0025385","vendor":null,"rev":"2B2QEXM7","rota":false,"tran":"nvme","rm":false,"fstype":null,"label":null,"uuid":null,"mountpoint":null,"mountpoints":[null],
+         "children":[
+            {"name":"nvme0n1p1","path":"/dev/nvme0n1p1","type":"part","size":536870912,"fstype":"vfat","label":null,"uuid":"1234-ABCD","mountpoint":"/boot/efi","mountpoints":["/boot/efi"]},
+            {"name":"nvme0n1p2","path":"/dev/nvme0n1p2","type":"part","size":499569754112,"fstype":"LVM2_member","label":null,"uuid":"pv","mountpoint":null,"mountpoints":[null],
+               "children":[{"name":"debian--vg-root","path":"/dev/mapper/debian--vg-root","type":"lvm","size":499000000000,"fstype":"ext4","label":null,"uuid":"r","mountpoint":"/","mountpoints":["/"]}]}
+         ]},
+      {"name":"sr0","path":"/dev/sr0","type":"rom","size":1073741312,"model":"DVD","serial":null,"wwn":null,"vendor":null,"rev":null,"rota":true,"tran":"sata","rm":true,"fstype":null,"label":null,"uuid":null,"mountpoint":null,"mountpoints":[null]}
+   ]
+}
