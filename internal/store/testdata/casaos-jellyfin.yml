@@ -1,0 +1,47 @@
+name: jellyfin
+services:
+  jellyfin:
+    image: linuxserver/jellyfin:10.10.7
+    deploy:
+      resources:
+        reservations:
+          memory: 256M
+    network_mode: bridge
+    ports:
+      - target: 8096
+        published: "8097"
+        protocol: tcp
+    restart: unless-stopped
+    environment:
+      PGID: $PGID
+      PUID: $PUID
+      TZ: $TZ
+    volumes:
+      - type: bind
+        source: /DATA/AppData/$AppID/config
+        target: /config
+      - type: bind
+        source: /DATA/Media
+        target: /media
+    devices:
+      - /dev/dri:/dev/dri
+    x-casaos:
+      envs:
+        - container: TZ
+          description:
+            en_us: TimeZone
+      ports:
+        - container: "8096"
+          description:
+            en_us: WebUI HTTP Port
+x-casaos:
+  architectures: [amd64, arm64]
+  main: jellyfin
+  category: Media
+  description:
+    en_us: Volunteer-built media solution.
+  icon: https://cdn.jsdelivr.net/gh/IceWhaleTech/CasaOS-AppStore@main/Apps/Jellyfin/icon.png
+  index: /
+  port_map: "8097"
+  title:
+    en_us: Jellyfin

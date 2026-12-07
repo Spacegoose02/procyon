@@ -43,3 +43,16 @@ func List() ([]Template, error) {
 	sort.Slice(res, func(i, j int) bool { return strings.ToLower(res[i].Title) < strings.ToLower(res[j].Title) })
 	return res, nil
 }
+
+// Fill replaces the {{APPDATA}} and {{TZ}} placeholders in a template's
+// volume paths, environment values and stack compose.
+func Fill(a *apps.App, appData, tz string) {
+	repl := strings.NewReplacer("{{APPDATA}}", strings.TrimRight(appData, "/"), "{{TZ}}", tz)
+	for i := range a.Volumes {
+		a.Volumes[i].Host = repl.Replace(a.Volumes[i].Host)
+	}
+	for i := range a.Env {
+		a.Env[i].Value = repl.Replace(a.Env[i].Value)
+	}
+	a.Compose = repl.Replace(a.Compose)
+}

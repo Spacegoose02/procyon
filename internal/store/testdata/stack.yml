@@ -1,0 +1,8 @@
+services:
+  app:
+    image: ghcr.io/example/app:latest
+    ports: ["3000:3000"]
+    volumes: ["./data:/data"]
+    depends_on: [redis]
+  redis:
+    image: redis:8-alpine
