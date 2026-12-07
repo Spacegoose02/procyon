@@ -1,0 +1,112 @@
+package store
+
+import (
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/Spacegoose02/procyon/internal/apps"
+)
+
+func read(t *testing.T, name string) []byte {
+	t.Helper()
+	b, err := os.ReadFile("testdata/" + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func TestParseUnraid(t *testing.T) {
+	tp, err := ParseUnraid(read(t, "unraid-bingebandit.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tp.Name != "bingebandit" || tp.Title != "BingeBandit" || tp.Image != "ghcr.io/spacegoose02/bingebandit:latest" {
+		t.Fatalf("basics wrong: %+v", tp.App)
+	}
+	if tp.WebUIPort != 8484 || tp.Category != "Media" {
+		t.Errorf("webui=%d category=%q", tp.WebUIPort, tp.Category)
+	}
+	if len(tp.Ports) != 1 || tp.Ports[0].Host != 8484 {
+		t.Errorf("ports: %+v", tp.Ports)
+	}
+	var appdata, media bool
+	for _, v := range tp.Volumes {
+		if v.Container == "/config" && v.Host == "{{APPDATA}}/bingebandit" {
+			appdata = true
+		}
+		if v.Container == "/media" && v.ReadOnly {
+			media = true
+		}
+	}
+	if !appdata || !media {
+		t.Errorf("volumes: %+v", tp.Volumes)
+	}
+	for _, d := range tp.Devices {
+		if strings.HasPrefix(d, "/dev/dri") {
+			t.Errorf("/dev/dri should go to the GPU picker, got device %q", d)
+		}
+	}
+}
+
+func TestParseCasaOS(t *testing.T) {
+	tp, err := ParseCompose(read(t, "casaos-jellyfin.yml"), "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tp.IsStack() {
+		t.Fatalf("single service should not be a stack:\n%s", tp.Compose)
+	}
+	if tp.Name != "jellyfin" || tp.Title != "Jellyfin" || tp.WebUIPort != 8097 || tp.GPU != apps.GPUIntel {
+		t.Errorf("basics: %+v", tp.App)
+	}
+	if tp.Volumes[0].Host != "{{APPDATA}}/jellyfin/config" {
+		t.Errorf("volume: %+v", tp.Volumes[0])
+	}
+	env := map[string]string{}
+	for _, e := range tp.Env {
+		env[e.Key] = e.Value
+	}
+	if env["TZ"] != "{{TZ}}" || env["PUID"] != "1000" {
+		t.Errorf("env: %+v", tp.Env)
+	}
+	if tp.Ports[0].Desc != "WebUI HTTP Port" {
+		t.Errorf("port desc: %+v", tp.Ports[0])
+	}
+	tp.Normalize()
+	tp.Volumes[0].Host = "/srv/appdata/jellyfin/config"
+	tp.Env[len(tp.Env)-1].Value = "UTC"
+	if err := tp.Validate(); err != nil {
+		t.Errorf("parsed app should validate: %v", err)
+	}
+}
+
+func TestParseComposeStack(t *testing.T) {
+	tp, err := ParseCompose(read(t, "stack.yml"), "My App")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !tp.IsStack() || tp.Name != "my-app" || tp.WebUIPort != 3000 {
+		t.Fatalf("stack: name=%q port=%d stack=%v", tp.Name, tp.WebUIPort, tp.IsStack())
+	}
+	if !strings.Contains(tp.Compose, "{{APPDATA}}/my-app/data:/data") {
+		t.Errorf("relative bind should move to appdata:\n%s", tp.Compose)
+	}
+	a := tp.App
+	a.Compose = strings.ReplaceAll(a.Compose, "{{APPDATA}}", "/srv/appdata")
+	a.Normalize()
+	if err := a.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	b, err := a.RenderCompose(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	for _, want := range []string{"name: procyon-my-app", "io.procyon.app: my-app", "redis:8-alpine"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("missing %q in:\n%s", want, s)
+		}
+	}
+}
