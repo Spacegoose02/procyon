@@ -1,0 +1,4 @@
+SGIU Procyon is finishing setup: installing Docker and Procyon.
+This takes a few minutes and needs the internet. Watch it with:
+  journalctl -fu procyon-firstboot
+

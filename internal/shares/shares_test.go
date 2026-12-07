@@ -346,3 +346,16 @@ func TestAITools(t *testing.T) {
 		t.Error("tool input not validated")
 	}
 }
+
+func TestFilterSmbpasswd(t *testing.T) {
+	in := "alice:1001:XX:AAAA:[U          ]:LCT-1:\nroot:0:XX:BBBB:[U]:LCT-1:\nbob:1002:XX:CCCC:[U]:LCT-1:\n"
+	got := string(FilterSmbpasswd([]byte(in), []string{"alice", "root"}, func(n string) (string, bool) {
+		if n == "root" {
+			return "", false
+		}
+		return "2001", true
+	}))
+	if got != "alice:2001:XX:AAAA:[U          ]:LCT-1:\n" {
+		t.Fatalf("got %q", got)
+	}
+}

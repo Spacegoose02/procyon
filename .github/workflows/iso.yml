@@ -1,0 +1,78 @@
+name: ISO
+# Builds the SGIU Procyon installer ISO and test-installs it in a VM (BIOS
+# and UEFI): Debian installs unattended, first boot sets up Docker and
+# Procyon, then setup, login and a config backup are checked over HTTP.
+# Runs on pull requests that touch the ISO or the installer, and on demand.
+# The tested ISO is kept as a workflow artifact for 7 days, so it can be
+# tried on real hardware before a release.
+on:
+  pull_request:
+    paths: ["iso/**", "scripts/install.sh", ".github/workflows/iso.yml", "internal/configbackup/**"]
+  workflow_dispatch:
+concurrency:
+  group: iso-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xorriso cpio
+      - name: Build Procyon
+        run: |
+          VERSION="ci-$(git rev-parse --short HEAD)"
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o dist/procyon-linux-amd64 ./cmd/procyon
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: iso/.cache
+          key: debian-netinst-${{ github.run_id }}
+          restore-keys: debian-netinst-
+      - name: Build the ISO
+        run: iso/build.sh --binary dist/procyon-linux-amd64 --version "$VERSION" --out dist/procyon-amd64.iso
+      - name: Build the test ISO (unattended answers, serial console)
+        run: |
+          iso/build.sh --binary dist/procyon-linux-amd64 --version "$VERSION" --out dist/procyon-test.iso \
+            --extra-preseed iso/test/autoinstall.cfg --kernel-args "console=ttyS0,115200n8"
+      - name: Keep only the newest netinst in the cache
+        run: ls -t iso/.cache/*.iso | tail -n +2 | xargs -r rm -f
+      - uses: actions/upload-artifact@v4
+        with:
+          name: procyon-iso
+          path: dist/procyon-amd64.iso*
+          retention-days: 7
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: procyon-test-iso
+          path: dist/procyon-test.iso
+          retention-days: 1
+          compression-level: 0
+  install-test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        firmware: [bios, uefi]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf netcat-openbsd
+      - uses: actions/download-artifact@v4
+        with:
+          name: procyon-test-iso
+      - run: iso/test/qemu-test.sh procyon-test.iso ${{ matrix.firmware }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qemu-logs-${{ matrix.firmware }}
+          path: qemu-${{ matrix.firmware }}/*.log
+          retention-days: 7

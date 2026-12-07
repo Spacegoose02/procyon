@@ -46,3 +46,28 @@ jobs:
           else
             gh release create "$TAG" dist/* --generate-notes --title "SGIU Procyon $TAG"
           fi
+  iso:
+    # The installer ISO: Debian netinst with Procyon preinstalled at first
+    # boot (see iso/README.md). Built after the binaries are published so a
+    # Debian mirror hiccup never blocks a release; re-run this job to retry.
+    needs: release
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xorriso cpio
+      - name: Build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" -p procyon-linux-amd64 -p checksums.txt -D dist
+          (cd dist && grep ' procyon-linux-amd64$' checksums.txt | sha256sum -c -)
+          chmod +x dist/procyon-linux-amd64
+          iso/build.sh --binary dist/procyon-linux-amd64 --version "$TAG" --out "dist/procyon-$TAG-amd64.iso"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "dist/procyon-$TAG-amd64.iso" "dist/procyon-$TAG-amd64.iso.sha256" --clobber
