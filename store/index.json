@@ -1,0 +1,1817 @@
+{
+ "version": 1,
+ "apps": [
+  {
+   "name": "banditbox",
+   "title": "BanditBox",
+   "image": "ghcr.io/spacegoose02/banditbox:latest",
+   "icon": "https://raw.githubusercontent.com/Spacegoose02/BanditBox/main/deploy/unraid/icon.png",
+   "description": "Master sync server for the BanditBox Android TV launcher. Edit every TV's profiles and layouts from a web UI; TVs keep working when the server is off. Lightweight: a single Go binary using about 20 MB of RAM.\r\n\r\nFirst start: open the container's log and copy the setup code, then open the WebUI and create the admin account.\r\n\r\nNetwork: \"host\" (the default here) lets TVs find the server automatically. With \"bridge\", TVs can still connect but you type the server's address on the TV. With br0 (a custom IP), discovery works too.",
+   "webuiPort": 8686,
+   "network": "host",
+   "ports": [
+    {
+     "host": 8686,
+     "container": 8686,
+     "protocol": "tcp",
+     "label": "WebUI port",
+     "desc": "Port for the web UI and the TV API. With host networking, change BANDITBOX_ADDR instead."
+    }
+   ],
+   "volumes": [
+    {
+     "host": "{{APPDATA}}/banditbox",
+     "container": "/config",
+     "label": "Config",
+     "desc": "Database, media and backups."
+    }
+   ],
+   "env": [
+    {
+     "key": "BANDITBOX_ADDR",
+     "value": ":8686",
+     "label": "Listen address",
+     "desc": "Address and port the server listens on inside the container."
+    },
+    {
+     "key": "BANDITBOX_NAME",
+     "value": "BanditBox",
+     "label": "Server name",
+     "desc": "Name TVs see when they find the server."
+    },
+    {
+     "key": "BANDITBOX_ADVERTISE_PORT",
+     "value": "",
+     "label": "Advertise port",
+     "desc": "Only for bridge networking with a different host port: the port TVs should use."
+    },
+    {
+     "key": "BANDITBOX_MDNS",
+     "value": "on",
+     "label": "Discovery (mDNS)",
+     "desc": "Advertise the server on the LAN as _banditbox._tcp."
+    },
+    {
+     "key": "PUID",
+     "value": "99",
+     "label": "PUID",
+     "desc": "User that owns files in /config."
+    },
+    {
+     "key": "PGID",
+     "value": "100",
+     "label": "PGID",
+     "desc": "Group that owns files in /config."
+    }
+   ],
+   "category": "Media",
+   "project": "https://github.com/Spacegoose02/BanditBox"
+  },
+  {
+   "name": "bingebandit",
+   "title": "BingeBandit",
+   "image": "ghcr.io/spacegoose02/bingebandit:latest",
+   "icon": "https://raw.githubusercontent.com/Spacegoose02/BingeBandit/main/Brand/13_App_Icon_Tile_1024x1024.png",
+   "description": "Self-hosted media server: movies and TV with direct play and transcoding, live TV from M3U/XMLTV with a cable-style guide and DVR, custom channels, Trakt sync and imports from Plex/Tautulli. Apps for Android TV, Fire TV and Android phones. Setup guide: docs/UNRAID.md in the project.",
+   "webuiPort": 8484,
+   "ports": [
+    {
+     "host": 8484,
+     "container": 8484,
+     "protocol": "tcp",
+     "label": "Web UI port",
+     "desc": "The web app and the API. Keep it at 8484 so the TV and phone apps find the server by themselves."
+    }
+   ],
+   "volumes": [
+    {
+     "host": "{{APPDATA}}/bingebandit",
+     "container": "/config",
+     "label": "Appdata",
+     "desc": "Database, artwork, caches, logs and backups. Use the pool path (/mnt/cache/...), not /mnt/user/...: SQLite gets damaged on the FUSE user share."
+    },
+    {
+     "host": "/mnt/user/media",
+     "container": "/media",
+     "readOnly": true,
+     "label": "Media",
+     "desc": "Your movies and TV. Add libraries in the web app with paths under /media (e.g. /media/movies). Read-only is fine."
+    },
+    {
+     "host": "/mnt/user/media/recordings",
+     "container": "/config/recordings",
+     "label": "DVR recordings",
+     "desc": "Optional: where live TV recordings are saved. Leave empty to keep them in appdata."
+    },
+    {
+     "host": "/tmp/bingebandit-transcode",
+     "container": "/config/transcode",
+     "label": "Transcode folder",
+     "desc": "Optional: temporary conversion files. /tmp keeps them in RAM (needs a few GB free); leave empty to use appdata."
+    }
+   ],
+   "env": [
+    {
+     "key": "BB_UPDATE_REPO",
+     "value": "Spacegoose02/BingeBandit",
+     "label": "Update repository",
+     "desc": "Where the TV and phone apps look for app updates (GitHub owner/repo). Empty turns in-app updates off."
+    }
+   ],
+   "category": "Media",
+   "project": "https://github.com/Spacegoose02/BingeBandit"
+  },
+  {
+   "name": "bookbandit",
+   "title": "Bookbandit",
+   "image": "ghcr.io/spacegoose02/bookbandit:latest",
+   "icon": "https://raw.githubusercontent.com/Spacegoose02/bookbandit/main/docker/unraid/bookbandit.png",
+   "description": "Bookbandit is a self-hosted family book library and reader. It reads your ebooks and comics from a plain folder, gives every family member their own shelves, progress and bookmarks that sync between devices, and keeps kids to age-appropriate books. Calibre's ebook-convert and kepubify are built in for format conversion.  Put it behind a reverse proxy with Tinyauth (or another forward-auth provider) and set Trusted proxies to that proxy's IP or Docker network.",
+   "webuiPort": 8080,
+   "ports": [
+    {
+     "host": 8080,
+     "container": 8080,
+     "protocol": "tcp",
+     "label": "WebUI port",
+     "desc": "Port for the web app and API."
+    }
+   ],
+   "volumes": [
+    {
+     "host": "{{APPDATA}}/bookbandit",
+     "container": "/config",
+     "label": "Config",
+     "desc": "Database, covers and caches. Keep this on the cache pool."
+    },
+    {
+     "host": "/mnt/user/media/books",
+     "container": "/books",
+     "label": "Books",
+     "desc": "Your book library (plain files). Bookbandit never changes file ownership here."
+    },
+    {
+     "host": "/mnt/user/media/audiobooks",
+     "container": "/audiobooks",
+     "label": "Audiobooks",
+     "desc": "Optional: audiobook folders, one per book (the folder Audiobookshelf uses works as is)."
+    }
+   ],
+   "env": [
+    {
+     "key": "TRUSTED_PROXIES",
+     "value": "",
+     "label": "Trusted proxies",
+     "desc": "Comma-separated IPs or CIDRs of your reverse proxy (for example 172.18.0.0/16). Sign-in headers from anywhere else are ignored. Empty means nobody can sign in through the proxy."
+    },
+    {
+     "key": "AUTH_HEADER_EMAIL",
+     "value": "remote-email",
+     "label": "Auth email header",
+     "desc": "Header your proxy sets with the signed-in email. Tinyauth uses remote-email."
+    },
+    {
+     "key": "GOOGLE_SIGN_IN_URL",
+     "value": "",
+     "label": "Google sign-in URL",
+     "desc": "Optional. Your Tinyauth login page; shows a Sign in with Google button. Username and password sign-in works without it."
+    },
+    {
+     "key": "PUBLIC_URL",
+     "value": "",
+     "label": "Public URL",
+     "desc": "Bookbandit's address as people reach it, for example https://books.example.com. Used for the single sign-on callback; empty uses the address in the browser."
+    },
+    {
+     "key": "SSO_ISSUER",
+     "value": "",
+     "label": "SSO issuer",
+     "desc": "Optional: single sign-on is easier to set up in the web app (Admin, Connections, Single sign-on). Or your Tinyauth address here, for example https://auth.example.com; values saved in the web app win."
+    },
+    {
+     "key": "SSO_CLIENT_ID",
+     "value": "",
+     "label": "SSO client ID",
+     "desc": "The client ID you gave Bookbandit in Tinyauth (TINYAUTH_OIDC_CLIENTS_bookbandit_CLIENTID)."
+    },
+    {
+     "key": "SSO_CLIENT_SECRET",
+     "value": "",
+     "label": "SSO client secret",
+     "desc": "The same secret as TINYAUTH_OIDC_CLIENTS_bookbandit_CLIENTSECRET in Tinyauth.",
+     "secret": true
+    },
+    {
+     "key": "SSO_LABEL",
+     "value": "Tinyauth",
+     "label": "SSO button text",
+     "desc": "Shown as Sign in with ... on the sign-in page."
+    },
+    {
+     "key": "SSO_AUTO_CREATE",
+     "value": "true",
+     "label": "SSO creates accounts",
+     "desc": "true: an email nobody uses yet gets its own grown-up (adult) account; Tinyauth's approved emails decide who gets in. false: only emails linked under Admin, People can sign in."
+    },
+    {
+     "key": "PUID",
+     "value": "99",
+     "label": "PUID",
+     "desc": "User id that owns files Bookbandit writes (99 = nobody on Unraid)."
+    },
+    {
+     "key": "PGID",
+     "value": "100",
+     "label": "PGID",
+     "desc": "Group id that owns files Bookbandit writes (100 = users on Unraid)."
+    },
+    {
+     "key": "UMASK",
+     "value": "022",
+     "label": "UMASK",
+     "desc": "File permission mask for new files. Use 002 to let the users group write."
+    },
+    {
+     "key": "TZ",
+     "value": "{{TZ}}",
+     "label": "Time zone",
+     "desc": "Your time zone (for example America/Chicago), so the nightly backup runs at night where you are. Empty means UTC."
+    },
+    {
+     "key": "BACKUP_TIME",
+     "value": "03:00",
+     "label": "Backup time",
+     "desc": "When the nightly database backup runs (HH:MM), or off. Backups go to /config/backups."
+    },
+    {
+     "key": "BACKUP_KEEP",
+     "value": "7",
+     "label": "Backups to keep",
+     "desc": "How many nightly backups to keep. 0 keeps them all."
+    },
+    {
+     "key": "COMIC_CACHE_MB",
+     "value": "2048",
+     "label": "Comic cache (MB)",
+     "desc": "Disk space in /config/cache/comics for unpacked CBR/CB7/CBT comics. The least recently read are removed first."
+    },
+    {
+     "key": "LOG_LEVEL",
+     "value": "info",
+     "label": "Log level",
+     "desc": "fatal, error, warn, info, debug or trace."
+    }
+   ],
+   "category": "Media",
+   "project": "https://github.com/spacegoose02/bookbandit"
+  },
+  {
+   "name": "carlauncher",
+   "title": "Car Launcher Config",
+   "image": "ghcr.io/spacegoose02/carlauncher-config:latest",
+   "icon": "https://raw.githubusercontent.com/Spacegoose02/CarLauncher/main/server/unraid/icon.png",
+   "description": "Config server for Car Launcher. A web editor for making dashboard layouts and colour themes, which the launcher on your car tablet or head unit downloads. Changes reach the car as soon as you save, and layouts and themes can be shared as a code or a file. In the launcher, go to Settings, then Config server, and enter http://[your Unraid IP]:8080.",
+   "webuiPort": 8080,
+   "ports": [
+    {
+     "host": 8080,
+     "container": 8080,
+     "protocol": "tcp",
+     "label": "Web UI port",
+     "desc": "Port for the editor and for the launcher to sync from."
+    }
+   ],
+   "volumes": [
+    {
+     "host": "{{APPDATA}}/carlauncher-config",
+     "container": "/data",
+     "label": "Data",
+     "desc": "Where layouts and themes are saved, one JSON file each."
+    }
+   ],
+   "env": [
+    {
+     "key": "PUID",
+     "value": "99",
+     "label": "PUID",
+     "desc": "User the server runs as (Unraid: 99 = nobody)."
+    },
+    {
+     "key": "PGID",
+     "value": "100",
+     "label": "PGID",
+     "desc": "Group the server runs as (Unraid: 100 = users)."
+    },
+    {
+     "key": "ADMIN_TOKEN",
+     "value": "",
+     "label": "Admin token",
+     "desc": "Optional password for saving changes in the editor. Leave empty for none. The launcher never needs it.",
+     "secret": true
+    }
+   ],
+   "category": "Tools",
+   "project": "https://github.com/Spacegoose02/CarLauncher/tree/main/server"
+  },
+  {
+   "name": "cinemask",
+   "title": "Cinemask",
+   "image": "ghcr.io/spacegoose02/cinemask:latest",
+   "icon": "https://raw.githubusercontent.com/Spacegoose02/cinemask/main/docs/icon.png",
+   "description": "Self-hosted family media manager for Plex and Jellyfin households. Requests and downloads like Overseerr, Sonarr and Radarr, plus collections, lists, a calendar, books and audiobooks (Audiobookshelf, Shelfmark), with real user accounts, single sign-on, API keys, Home Assistant support and automatic backups.",
+   "webuiPort": 7979,
+   "ports": [
+    {
+     "host": 7979,
+     "container": 7979,
+     "protocol": "tcp",
+     "label": "WebUI Port",
+     "desc": "Web interface port"
+    }
+   ],
+   "volumes": [
+    {
+     "host": "{{APPDATA}}/cinemask",
+     "container": "/config",
+     "label": "Config",
+     "desc": "Database, settings, instance key and local backups"
+    },
+    {
+     "host": "/mnt/user/data/downloads",
+     "container": "/downloads",
+     "label": "Downloads",
+     "desc": "Where your download clients save files. Keep it on the same share as Media so imports can hardlink."
+    },
+    {
+     "host": "/mnt/user/data/media",
+     "container": "/media",
+     "label": "Media",
+     "desc": "Your library: movies, tv, youtube, audiobooks and books folders live here."
+    },
+    {
+     "host": "",
+     "container": "/remote-backups",
+     "label": "Remote backups (optional)",
+     "desc": "Optional second share for backup copies. Set Settings, Backups, Remote copy to folder /remote-backups."
+    }
+   ],
+   "env": [
+    {
+     "key": "PUID",
+     "value": "99",
+     "label": "PUID",
+     "desc": "User ID the app runs as"
+    },
+    {
+     "key": "PGID",
+     "value": "100",
+     "label": "PGID",
+     "desc": "Group ID the app runs as"
+    },
+    {
+     "key": "UMASK",
+     "value": "002",
+     "label": "UMASK",
+     "desc": "Permissions for imported media, so Plex, Jellyfin and Audiobookshelf can read it. /config stays private either way."
+    },
+    {
+     "key": "TZ",
+     "value": "{{TZ}}",
+     "label": "TZ",
+     "desc": "Time zone, used for backup schedules and the calendar"
+    },
+    {
+     "key": "TRUST_PROXY",
+     "value": "false",
+     "label": "Trust reverse proxy",
+     "desc": "Set to true only when the app is behind a reverse proxy (SWAG, Nginx Proxy Manager, Traefik)"
+    }
+   ],
+   "category": "Media",
+   "project": "https://github.com/Spacegoose02/cinemask"
+  },
+  {
+   "name": "dashden",
+   "title": "DashDen",
+   "image": "ghcr.io/spacegoose02/dashden:main",
+   "icon": "https://raw.githubusercontent.com/Spacegoose02/DashDen/main/docs/dashden-logo.png",
+   "description": "The family dashboard: profiles, Tinyauth sign-in, a Settings screen, den app widgets, a notice board and kiosk mode. Put dynacat.yml and your .env in the config folder. DashDen reads config/.env itself, so no variables need to be entered here; secrets added in Settings are saved to the same file.",
+   "webuiPort": 8080,
+   "ports": [
+    {
+     "host": 8080,
+     "container": 8080,
+     "protocol": "tcp",
+     "label": "Web UI port",
+     "desc": "Port DashDen listens on. Point your reverse proxy (with Tinyauth in front) here."
+    }
+   ],
+   "volumes": [
+    {
+     "host": "{{APPDATA}}/dashden/config",
+     "container": "/app/config",
+     "label": "Config",
+     "desc": "Holds dynacat.yml, any included files, .env with your secrets (read automatically), and Settings history."
+    },
+    {
+     "host": "{{APPDATA}}/dashden/assets",
+     "container": "/app/assets",
+     "label": "Assets",
+     "desc": "Images, custom CSS and the SQLite database (to-do lists, notice board, profiles)."
+    },
+    {
+     "host": "",
+     "container": "/var/run/docker.sock",
+     "label": "Docker socket",
+     "desc": "Optional. Set to /var/run/docker.sock to use the Docker containers widget."
+    },
+    {
+     "host": "/etc/localtime",
+     "container": "/etc/localtime",
+     "readOnly": true,
+     "label": "Local time",
+     "desc": "Uses the server's time zone for clocks, calendars and seasonal themes."
+    }
+   ],
+   "env": [
+    {
+     "key": "PUID",
+     "value": "99",
+     "label": "PUID",
+     "desc": "User the app runs as. 99 is Unraid's nobody."
+    },
+    {
+     "key": "PGID",
+     "value": "100",
+     "label": "PGID",
+     "desc": "Group the app runs as. 100 is Unraid's users."
+    }
+   ],
+   "category": "Productivity",
+   "project": "https://github.com/Spacegoose02/DashDen"
+  },
+  {
+   "name": "den-duty",
+   "title": "Den Duty",
+   "image": "ghcr.io/spacegoose02/den-duty:latest",
+   "icon": "https://raw.githubusercontent.com/Spacegoose02/Den-Duty/main/brand/unraid/den-duty-unraid.png",
+   "description": "Den Duty is a self-hosted, tablet-first family chore tracker: chores on daily, weekday or one-off schedules, kids tap their raccoon on a family tablet to tick them off, parents approve, and points fill up goals and rewards. Custom points name and icon, an append-only points history, Home Assistant support, and strong sign-in for parents (passwords, two-factor, passkeys, Google).",
+   "webuiPort": 8080,
+   "ports": [
+    {
+     "host": 8080,
+     "container": 8080,
+     "protocol": "tcp",
+     "label": "Web UI port",
+     "desc": "Port for the web app"
+    }
+   ],
+   "volumes": [
+    {
+     "host": "{{APPDATA}}/den-duty",
+     "container": "/data",
+     "label": "Data",
+     "desc": "Database and the generated session secret"
+    }
+   ],
+   "env": [
+    {
+     "key": "PUID",
+     "value": "99",
+     "label": "PUID",
+     "desc": "User the app runs as. 99 is Unraid's nobody user."
+    },
+    {
+     "key": "PGID",
+     "value": "100",
+     "label": "PGID",
+     "desc": "Group the app runs as. 100 is Unraid's users group."
+    },
+    {
+     "key": "PUBLIC_URL",
+     "value": "http://192.168.1.10:8080",
+     "label": "Public URL",
+     "desc": "The address people use to open the app, e.g. https://chores.example.com. Needed for Google sign-in and passkeys."
+    },
+    {
+     "key": "TZ",
+     "value": "{{TZ}}",
+     "label": "Time zone",
+     "desc": "Fallback time zone for new homes (each home can change its own in Settings)."
+    },
+    {
+     "key": "GOOGLE_CLIENT_ID",
+     "value": "",
+     "label": "Google client ID",
+     "desc": "Optional. Turns on Google sign-in. Redirect URI: PUBLIC_URL/api/auth/google/callback"
+    },
+    {
+     "key": "GOOGLE_CLIENT_SECRET",
+     "value": "",
+     "label": "Google client secret",
+     "desc": "Optional. Goes with the Google client ID.",
+     "secret": true
+    },
+    {
+     "key": "OIDC_ISSUER",
+     "value": "",
+     "label": "OIDC issuer",
+     "desc": "Optional. Your OpenID Connect provider (Authentik, Authelia, Keycloak...). Redirect URI: PUBLIC_URL/api/auth/oidc/callback"
+    },
+    {
+     "key": "OIDC_CLIENT_ID",
+     "value": "",
+     "label": "OIDC client ID",
+     "desc": "Optional. Goes with the OIDC issuer."
+    },
+    {
+     "key": "OIDC_CLIENT_SECRET",
+     "value": "",
+     "label": "OIDC client secret",
+     "desc": "Optional. Goes with the OIDC issuer.",
+     "secret": true
+    },
+    {
+     "key": "OIDC_NAME",
+     "value": "",
+     "label": "OIDC button name",
+     "desc": "Optional. The sign-in button says Sign in with this name."
+    },
+    {
+     "key": "FORWARD_AUTH_HEADER",
+     "value": "",
+     "label": "Forward-auth header",
+     "desc": "Optional. Username header from a reverse proxy login like TinyAuth (usually Remote-User)."
+    },
+    {
+     "key": "FORWARD_AUTH_TRUSTED",
+     "value": "private",
+     "label": "Forward-auth trusted proxies",
+     "desc": "Addresses allowed to send the forward-auth header: private, IPs or CIDRs."
+    },
+    {
+     "key": "SIGNUP_MODE",
+     "value": "invite",
+     "label": "Sign-up mode",
+     "desc": "Who can make a parent account: invite (needs a home join code), open, or closed. The first account is always allowed and becomes the admin."
+    },
+    {
+     "key": "LOCAL_LOGIN",
+     "value": "",
+     "label": "Quick sign-in",
+     "desc": "Name-only sign-in for parents: lan (home network only), off, or anywhere. Leave empty for lan without Google, off with Google."
+    },
+    {
+     "key": "TRUST_PROXY",
+     "value": "",
+     "label": "Trusted proxies",
+     "desc": "Optional. Reverse proxies allowed to set X-Forwarded headers. Defaults to loopback and private networks."
+    },
+    {
+     "key": "SESSION_SECRET",
+     "value": "",
+     "label": "Session secret",
+     "desc": "Optional. Leave empty to generate one automatically in the data folder.",
+     "secret": true
+    }
+   ],
+   "category": "Home",
+   "project": "https://github.com/Spacegoose02/Den-Duty"
+  },
+  {
+   "name": "dendrop",
+   "title": "Dendrop",
+   "image": "ghcr.io/spacegoose02/dendrop:latest",
+   "icon": "https://raw.githubusercontent.com/Spacegoose02/dendrop/main/packages/desktop/build/icon.png",
+   "description": "Private, self-hosted chat for family and friends: DMs, group chats, chat servers, end-to-end encryption, and voice and video calls. One container: the web app, the API and the call server are all in it. Sign in with TinyAuth (or any OpenID Connect provider) or a username and password.",
+   "webuiPort": 8080,
+   "ports": [
+    {
+     "host": 8080,
+     "container": 8080,
+     "protocol": "tcp",
+     "label": "Web UI port",
+     "desc": "The web app and API. Put this behind your reverse proxy with HTTPS (calls need it too, and go through the same address)."
+    },
+    {
+     "host": 7881,
+     "container": 7881,
+     "protocol": "tcp",
+     "label": "Calls TCP port",
+     "desc": "Call audio and video, fallback when UDP is blocked. Host and container port must be the same number. Forward it on your router for calls away from home."
+    },
+    {
+     "host": 7882,
+     "container": 7882,
+     "protocol": "udp",
+     "label": "Calls UDP port",
+     "desc": "Call audio and video. Host and container port must be the same number. Forward it (UDP) on your router for calls away from home."
+    }
+   ],
+   "volumes": [
+    {
+     "host": "{{APPDATA}}/dendrop",
+     "container": "/data",
+     "label": "Appdata",
+     "desc": "The database, uploaded files and keys. Back this folder up."
+    },
+    {
+     "host": "/mnt/user/backups/dendrop",
+     "container": "/backups",
+     "label": "Backups",
+     "desc": "Where Dendrop's own backups go (database and uploads, as .tar.gz). A share on the array keeps them off the appdata disk. Set them up in Instance admin, Backups. See docs/BACKUPS.md."
+    }
+   ],
+   "env": [
+    {
+     "key": "DENDROP_BACKUP_DIR",
+     "value": "/backups",
+     "label": "Backup folder",
+     "desc": "The folder inside the container that backups are written to. Leave it as /backups to use the Backups path above."
+    },
+    {
+     "key": "DENDROP_PUBLIC_URL",
+     "value": "",
+     "label": "Public address",
+     "desc": "The address people use, e.g. https://chat.example.com. Needed for TinyAuth sign-in and secure cookies."
+    },
+    {
+     "key": "DENDROP_HTTPS",
+     "value": "",
+     "label": "HTTPS",
+     "desc": "Leave empty behind a reverse proxy or Tailscale. Set to self-signed to serve https:// on the Web UI port yourself (browsers warn once per device), so encryption and calls work without a proxy. Then open https://IP:PORT. See docs/HTTPS.md."
+    },
+    {
+     "key": "DENDROP_OIDC_ISSUER",
+     "value": "",
+     "label": "TinyAuth issuer",
+     "desc": "Your TinyAuth address, e.g. https://auth.example.com. Leave empty to sign in with usernames and passwords only."
+    },
+    {
+     "key": "DENDROP_OIDC_CLIENT_ID",
+     "value": "",
+     "label": "TinyAuth client ID",
+     "desc": "From the OIDC client you add in TinyAuth, with redirect URL https://YOUR-ADDRESS/api/auth/oidc/callback"
+    },
+    {
+     "key": "DENDROP_OIDC_CLIENT_SECRET",
+     "value": "",
+     "label": "TinyAuth client secret",
+     "desc": "From the same TinyAuth OIDC client.",
+     "secret": true
+    },
+    {
+     "key": "DENDROP_GOOGLE_CLIENT_ID",
+     "value": "",
+     "label": "Google client ID",
+     "desc": "Optional: Sign in with Google. An OAuth client from Google Cloud with redirect URI https://YOUR-ADDRESS/api/auth/google/callback (see docs/SIGN-IN.md)."
+    },
+    {
+     "key": "DENDROP_GOOGLE_CLIENT_SECRET",
+     "value": "",
+     "label": "Google client secret",
+     "desc": "From the same Google OAuth client.",
+     "secret": true
+    },
+    {
+     "key": "DENDROP_OIDC_ADMIN_GROUP",
+     "value": "",
+     "label": "TinyAuth admin group",
+     "desc": "Members of this group become super admins. Optional."
+    },
+    {
+     "key": "DENDROP_CALLS",
+     "value": "on",
+     "label": "Calls",
+     "desc": "on or off. Off hides the call buttons and doesn't start the call server."
+    },
+    {
+     "key": "DENDROP_CALLS_IP",
+     "value": "",
+     "label": "Calls public IP",
+     "desc": "Leave empty: the call server finds your public IP itself. Set it if that fails, e.g. no internet at start-up."
+    },
+    {
+     "key": "DENDROP_LOCAL_LOGIN",
+     "value": "true",
+     "label": "Username and password sign-in",
+     "desc": "true or false. On so the first (admin) account can be made; turn off once everyone uses TinyAuth."
+    },
+    {
+     "key": "DENDROP_MAX_UPLOAD_MB",
+     "value": "25",
+     "label": "Max upload (MB)",
+     "desc": "Largest file a message can carry."
+    },
+    {
+     "key": "DENDROP_PUSH_ALLOW_HTTP",
+     "value": "false",
+     "label": "Allow http:// push",
+     "desc": "Only for phones that use ntfy instead of the built-in notifications: true if your own ntfy server is on the home network over plain http."
+    },
+    {
+     "key": "DENDROP_APNS_KEY_FILE",
+     "value": "",
+     "label": "Apple push key file",
+     "desc": "For the iPhone app: path inside the container to your APNs .p8 key, e.g. /data/AuthKey_ABCDE12345.p8 (put the file in the appdata folder). See packages/ios/README.md."
+    },
+    {
+     "key": "DENDROP_APNS_KEY_ID",
+     "value": "",
+     "label": "Apple push key ID",
+     "desc": "For the iPhone app: the 10-character Key ID shown next to the APNs key in your Apple developer account."
+    },
+    {
+     "key": "DENDROP_APNS_TEAM_ID",
+     "value": "",
+     "label": "Apple team ID",
+     "desc": "For the iPhone app: your Apple developer Team ID (Membership details)."
+    },
+    {
+     "key": "PUID",
+     "value": "99",
+     "label": "PUID",
+     "desc": "User the server runs as (99 is nobody)."
+    },
+    {
+     "key": "PGID",
+     "value": "100",
+     "label": "PGID",
+     "desc": "Group the server runs as (100 is users)."
+    }
+   ],
+   "category": "Social",
+   "project": "https://github.com/Spacegoose02/dendrop"
+  },
+  {
+   "name": "lootden",
+   "title": "LootDen",
+   "image": "ghcr.io/spacegoose02/lootden:latest",
+   "icon": "https://raw.githubusercontent.com/Spacegoose02/lootden/main/brand/icon.png",
+   "description": "A self-hosted library for the DRM-free PC games you own: browse, download and launch them from any device. Admin is created on first visit.",
+   "webuiPort": 8080,
+   "ports": [
+    {
+     "host": 8080,
+     "container": 8080,
+     "protocol": "tcp",
+     "label": "Web UI"
+    }
+   ],
+   "volumes": [
+    {
+     "host": "{{APPDATA}}/lootden",
+     "container": "/data",
+     "label": "Appdata"
+    },
+    {
+     "host": "/srv/games",
+     "container": "/games",
+     "label": "Games",
+     "desc": "One folder (or archive) per game."
+    },
+    {
+     "host": "/srv/downloads",
+     "container": "/downloads",
+     "label": "Downloads"
+    }
+   ],
+   "env": [
+    {
+     "key": "TZ",
+     "value": "{{TZ}}",
+     "label": "Timezone"
+    }
+   ],
+   "category": "Games",
+   "project": "https://github.com/Spacegoose02/lootden"
+  },
+  {
+   "name": "matinee",
+   "title": "Matinee",
+   "image": "ghcr.io/spacegoose02/matinee:latest",
+   "icon": "https://raw.githubusercontent.com/Spacegoose02/matinee/main/brand/icon-512.png",
+   "description": "One home for your media stack: Radarr, Sonarr, SABnzbd, qBittorrent, Plex, Jellyfin and Audiobookshelf.",
+   "webuiPort": 7171,
+   "ports": [
+    {
+     "host": 7171,
+     "container": 7171,
+     "protocol": "tcp",
+     "label": "Web UI",
+     "desc": "Web interface port"
+    }
+   ],
+   "volumes": [
+    {
+     "host": "{{APPDATA}}/matinee",
+     "container": "/config",
+     "label": "Config",
+     "desc": "Your service connections, library cache and artwork cache"
+    },
+    {
+     "host": "/mnt/user",
+     "container": "/media",
+     "label": "Media",
+     "desc": "Optional. Lets Matinee measure the real free space of your media share (Settings \u003e Storage) and save trailers next to your movies. Set to Read Only if you only want free space."
+    }
+   ],
+   "category": "Media",
+   "project": "https://github.com/Spacegoose02/matinee"
+  },
+  {
+   "name": "nighttime-ninja",
+   "title": "Nighttime Ninja",
+   "image": "ghcr.io/spacegoose02/nighttime-ninja:latest",
+   "icon": "https://raw.githubusercontent.com/Spacegoose02/Nighttime-Ninja/main/web/public/icon.png",
+   "description": "Nighttime Ninja is a self-hosted, tablet-first kitchen manager: recipes, pantry inventory with history, shopping lists, a 7-day meal plan with a Google Calendar feed, store deals, cooking video feeds, Home Assistant support and one-click import from KitchenOwl. Sign in with Google or locally, and share a home with your family.",
+   "webuiPort": 8080,
+   "ports": [
+    {
+     "host": 8080,
+     "container": 8080,
+     "protocol": "tcp",
+     "label": "Web UI port",
+     "desc": "Port for the web app"
+    }
+   ],
+   "volumes": [
+    {
+     "host": "{{APPDATA}}/nighttime-ninja",
+     "container": "/data",
+     "label": "Data",
+     "desc": "Database, photos and the generated session secret"
+    }
+   ],
+   "env": [
+    {
+     "key": "PUID",
+     "value": "99",
+     "label": "PUID",
+     "desc": "User the app runs as. 99 is Unraid's nobody user."
+    },
+    {
+     "key": "PGID",
+     "value": "100",
+     "label": "PGID",
+     "desc": "Group the app runs as. 100 is Unraid's users group."
+    },
+    {
+     "key": "PUBLIC_URL",
+     "value": "http://192.168.1.10:8080",
+     "label": "Public URL",
+     "desc": "The address people use to open the app, e.g. https://kitchen.example.com. Needed for Google sign-in and calendar links."
+    },
+    {
+     "key": "TZ",
+     "value": "{{TZ}}",
+     "label": "Time zone",
+     "desc": "Your time zone, e.g. America/Chicago. Reminders go out at 9 am (food about to expire) and 5 pm (tomorrow's meals) in this zone."
+    },
+    {
+     "key": "GOOGLE_CLIENT_ID",
+     "value": "",
+     "label": "Google client ID",
+     "desc": "Optional. Turns on Google sign-in. Redirect URI: PUBLIC_URL/api/auth/google/callback"
+    },
+    {
+     "key": "GOOGLE_CLIENT_SECRET",
+     "value": "",
+     "label": "Google client secret",
+     "desc": "Optional. Goes with the Google client ID.",
+     "secret": true
+    },
+    {
+     "key": "FORWARD_AUTH_HEADER",
+     "value": "",
+     "label": "Forward-auth header",
+     "desc": "Optional. Single sign-on through your reverse proxy (Tinyauth, Authelia): the username header, e.g. Remote-User."
+    },
+    {
+     "key": "FORWARD_AUTH_TRUSTED",
+     "value": "private",
+     "label": "Forward-auth trusted proxies",
+     "desc": "Addresses allowed to send the forward-auth header: private (LAN and Docker networks), or IPs/CIDRs like 172.18.0.0/16."
+    },
+    {
+     "key": "SIGNUP_MODE",
+     "value": "invite",
+     "label": "Sign-up mode",
+     "desc": "Who can make an account: invite (needs a home join code), open, or closed. The first account is always allowed and becomes the admin."
+    },
+    {
+     "key": "LOCAL_LOGIN",
+     "value": "",
+     "label": "Quick sign-in",
+     "desc": "Name-only sign-in: lan (home network only), off, or anywhere. Leave empty for lan without Google, off with Google."
+    },
+    {
+     "key": "TRUST_PROXY",
+     "value": "",
+     "label": "Trusted proxies",
+     "desc": "Optional. Reverse proxies allowed to set X-Forwarded headers. Defaults to loopback and private networks."
+    },
+    {
+     "key": "SESSION_SECRET",
+     "value": "",
+     "label": "Session secret",
+     "desc": "Optional. Leave empty to generate one automatically in the data folder.",
+     "secret": true
+    },
+    {
+     "key": "KROGER_CLIENT_ID",
+     "value": "",
+     "label": "Kroger client ID",
+     "desc": "Optional. From developer.kroger.com, for live prices and sales."
+    },
+    {
+     "key": "KROGER_CLIENT_SECRET",
+     "value": "",
+     "label": "Kroger client secret",
+     "desc": "Optional. Goes with the Kroger client ID.",
+     "secret": true
+    },
+    {
+     "key": "ANTHROPIC_API_KEY",
+     "value": "",
+     "label": "Claude API key",
+     "desc": "Optional. From console.anthropic.com. Turns on Chef Gordy, the Mixologist and the other AI helpers.",
+     "secret": true
+    },
+    {
+     "key": "FDC_API_KEY",
+     "value": "",
+     "label": "USDA FoodData Central key",
+     "desc": "Optional. Free from fdc.nal.usda.gov. Recipe nutrition uses USDA data without it (shared DEMO_KEY, about 30 lookups an hour).",
+     "secret": true
+    },
+    {
+     "key": "AI_BASE_URL",
+     "value": "",
+     "label": "Your own AI server",
+     "desc": "Optional, instead of Claude. An OpenAI-compatible address such as http://192.168.1.10:11434/v1 for Ollama."
+    },
+    {
+     "key": "AI_MODEL",
+     "value": "",
+     "label": "Your own AI model",
+     "desc": "The model on your own AI server, e.g. qwen3:14b."
+    }
+   ],
+   "category": "Home",
+   "project": "https://github.com/Spacegoose02/Nighttime-Ninja"
+  },
+  {
+   "name": "raccfo",
+   "title": "raccfo",
+   "image": "ghcr.io/spacegoose02/raccfo:latest",
+   "icon": "https://raw.githubusercontent.com/Spacegoose02/raccfo/main/site/brand/raccfo-512.png",
+   "description": "raccfo: the family den of apps. A raccoon-themed start page with a card for each of the family's self-hosted apps: what it does, what it replaces, screenshots, a link to open it, and the latest Android, TV and Windows downloads pulled from each app's GitHub releases.",
+   "webuiPort": 8642,
+   "ports": [
+    {
+     "host": 8642,
+     "container": 8080,
+     "protocol": "tcp",
+     "label": "Web UI Port",
+     "desc": "Port for the site. Point your reverse proxy here."
+    }
+   ],
+   "volumes": [
+    {
+     "host": "{{APPDATA}}/raccfo",
+     "container": "/config",
+     "readOnly": true,
+     "label": "Config",
+     "desc": "Optional apps.json, icons/ and screenshots/ that override the built-in ones. Can stay empty."
+    }
+   ],
+   "env": [
+    {
+     "key": "RELEASE_CACHE_MINUTES",
+     "value": "60",
+     "label": "Release cache minutes",
+     "desc": "How long to remember each app's GitHub releases before checking again"
+    },
+    {
+     "key": "GITHUB_TOKEN",
+     "value": "",
+     "label": "GitHub token",
+     "desc": "Optional read-only token. Raises GitHub's limit from 60 to 5000 calls an hour.",
+     "secret": true
+    },
+    {
+     "key": "TZ",
+     "value": "{{TZ}}",
+     "label": "TZ",
+     "desc": "Time zone"
+    }
+   ],
+   "category": "Productivity",
+   "project": "https://github.com/Spacegoose02/raccfo"
+  },
+  {
+   "name": "rackboard",
+   "title": "Raccboard",
+   "image": "ghcr.io/spacegoose02/rackboard:latest",
+   "icon": "https://raw.githubusercontent.com/Spacegoose02/rackboard/main/client/public/icons/icon-512.png",
+   "description": "Raccboard: a self-hosted Kanban board with lists, checklists (sublists), sharing with family, calendar and list views, Google Calendar sync, email, themes and an Android app. Open the WebUI and create the first (admin) account.",
+   "webuiPort": 3000,
+   "ports": [
+    {
+     "host": 3000,
+     "container": 3000,
+     "protocol": "tcp",
+     "label": "WebUI port",
+     "desc": "Port for the web interface and API."
+    }
+   ],
+   "volumes": [
+    {
+     "host": "{{APPDATA}}/rackboard",
+     "container": "/data",
+     "label": "Data",
+     "desc": "Database and uploaded files. Back this folder up."
+    }
+   ],
+   "env": [
+    {
+     "key": "PUID",
+     "value": "99",
+     "label": "PUID",
+     "desc": "User ID that owns the data folder (Unraid: 99 = nobody)."
+    },
+    {
+     "key": "PGID",
+     "value": "100",
+     "label": "PGID",
+     "desc": "Group ID that owns the data folder (Unraid: 100 = users)."
+    },
+    {
+     "key": "TZ",
+     "value": "{{TZ}}",
+     "label": "TZ",
+     "desc": "Time zone, used for calendar events."
+    },
+    {
+     "key": "PUBLIC_URL",
+     "value": "",
+     "label": "PUBLIC_URL",
+     "desc": "Public address, e.g. https://kanban.example.com. Used for links in emails, the calendar feed, OIDC and Google sign-in."
+    },
+    {
+     "key": "TRUST_PROXY",
+     "value": "",
+     "label": "TRUST_PROXY",
+     "desc": "Set to true when behind a reverse proxy (Nginx Proxy Manager, SWAG, Traefik)."
+    },
+    {
+     "key": "ALLOW_SIGNUP",
+     "value": "false",
+     "label": "ALLOW_SIGNUP",
+     "desc": "Let anyone create an account from the sign-in page."
+    },
+    {
+     "key": "OIDC_ISSUER",
+     "value": "",
+     "label": "OIDC_ISSUER",
+     "desc": "Single sign-on issuer URL (Authentik, Authelia, Keycloak, Google…). Leave empty to use local accounts only."
+    },
+    {
+     "key": "OIDC_CLIENT_ID",
+     "value": "",
+     "label": "OIDC_CLIENT_ID",
+     "desc": "Single sign-on client ID."
+    },
+    {
+     "key": "OIDC_CLIENT_SECRET",
+     "value": "",
+     "label": "OIDC_CLIENT_SECRET",
+     "desc": "Single sign-on client secret.",
+     "secret": true
+    },
+    {
+     "key": "OIDC_NAME",
+     "value": "",
+     "label": "OIDC_NAME",
+     "desc": "Label for the sign-in button, e.g. Authentik."
+    },
+    {
+     "key": "GOOGLE_CLIENT_ID",
+     "value": "",
+     "label": "GOOGLE_CLIENT_ID",
+     "desc": "Google Calendar sync: OAuth client ID (needs PUBLIC_URL with https)."
+    },
+    {
+     "key": "GOOGLE_CLIENT_SECRET",
+     "value": "",
+     "label": "GOOGLE_CLIENT_SECRET",
+     "desc": "Google Calendar sync: OAuth client secret.",
+     "secret": true
+    },
+    {
+     "key": "MAX_UPLOAD_MB",
+     "value": "25",
+     "label": "MAX_UPLOAD_MB",
+     "desc": "Largest attachment allowed, in MB."
+    }
+   ],
+   "category": "Productivity",
+   "project": "https://github.com/Spacegoose02/raccboard"
+  },
+  {
+   "name": "racky",
+   "title": "Racky",
+   "image": "git.sgiu.net/underwood02/racky:latest",
+   "icon": "https://git.sgiu.net/underwood02/racky/raw/branch/main/web/public/racky.png",
+   "description": "Racky: self-hosted notebook, memos and knowledge base. Markdown notes, tags, history, search, attachments, public guide pages, and API access for AI agents.",
+   "webuiPort": 8095,
+   "ports": [
+    {
+     "host": 8095,
+     "container": 8080,
+     "protocol": "tcp",
+     "label": "Web port",
+     "desc": "Port for the web app"
+    }
+   ],
+   "volumes": [
+    {
+     "host": "{{APPDATA}}/racky",
+     "container": "/data",
+     "label": "Data",
+     "desc": "Database, attachments and backups"
+    }
+   ],
+   "env": [
+    {
+     "key": "RACKY_ADMIN_USER",
+     "value": "admin",
+     "label": "Admin user",
+     "desc": "Username for the built-in sign-in"
+    },
+    {
+     "key": "RACKY_ADMIN_PASSWORD",
+     "value": "",
+     "label": "Admin password",
+     "desc": "Turns on the built-in sign-in. Leave empty if you only use Tinyauth.",
+     "secret": true
+    },
+    {
+     "key": "RACKY_TRUST_PROXY_HEADERS",
+     "value": "false",
+     "label": "Trust Tinyauth headers",
+     "desc": "true only when Racky is reached through Nginx Proxy Manager + Tinyauth"
+    },
+    {
+     "key": "RACKY_PUBLIC_URL",
+     "value": "",
+     "label": "Public URL",
+     "desc": "e.g. https://notes.sgiu.net"
+    },
+    {
+     "key": "RACKY_MAX_UPLOAD_BYTES",
+     "value": "1073741824",
+     "label": "Upload limit (bytes)",
+     "desc": "1 GB by default"
+    },
+    {
+     "key": "RACKY_BACKUP_INTERVAL_HOURS",
+     "value": "24",
+     "label": "Backup every (hours)",
+     "desc": "0 turns backups off"
+    },
+    {
+     "key": "RACKY_BACKUP_KEEP",
+     "value": "14",
+     "label": "Backups to keep"
+    },
+    {
+     "key": "PUID",
+     "value": "99",
+     "label": "PUID"
+    },
+    {
+     "key": "PGID",
+     "value": "100",
+     "label": "PGID"
+    }
+   ],
+   "category": "Productivity",
+   "project": "https://github.com/Spacegoose02/racky"
+  },
+  {
+   "name": "sports-tracker",
+   "title": "Stat Scraps (Sports Tracker)",
+   "image": "ghcr.io/spacegoose02/sports-tracker:latest",
+   "icon": "https://raw.githubusercontent.com/Spacegoose02/sports-tracker/main/public/img/statscraps-icon-192.png",
+   "description": "Stat Scraps with Scrappy: a self-hosted college football hub (plus other sports): live scores, schedules, stats, rankings, news, recruiting, accounts with followed teams, game alerts and a Home Assistant integration. Set ADMIN_PASSWORD and SESSION_SECRET before starting.",
+   "webuiPort": 3000,
+   "ports": [
+    {
+     "host": 3000,
+     "container": 3000,
+     "protocol": "tcp",
+     "label": "Web UI port",
+     "desc": "Port the site is served on."
+    }
+   ],
+   "volumes": [
+    {
+     "host": "{{APPDATA}}/cfb-tracker",
+     "container": "/app/data",
+     "label": "App data",
+     "desc": "Database (accounts, follows, notable games) and push keys. Keep this on appdata so updates don't wipe it."
+    }
+   ],
+   "env": [
+    {
+     "key": "ADMIN_PASSWORD",
+     "value": "",
+     "label": "Admin password",
+     "desc": "Password for the /admin notable-games editor. The admin login stays off while this is blank or 'changeme'.",
+     "secret": true
+    },
+    {
+     "key": "SESSION_SECRET",
+     "value": "",
+     "label": "Session secret",
+     "desc": "Long random string that signs login cookies (at least 16 characters). Generate one with: openssl rand -hex 32",
+     "secret": true
+    },
+    {
+     "key": "FAVORITE_TEAM_ID",
+     "value": "259",
+     "label": "Favorite team id",
+     "desc": "ESPN team id pinned at the top (259 = Virginia Tech)."
+    },
+    {
+     "key": "FAVORITE_TEAM_NAME",
+     "value": "Virginia Tech Hokies",
+     "label": "Favorite team name",
+     "desc": "Display name for the pinned team."
+    },
+    {
+     "key": "PUBLIC_URL",
+     "value": "",
+     "label": "Public URL",
+     "desc": "The site's public address, e.g. https://sports.example.com. Needed for single sign-on and calendar links."
+    },
+    {
+     "key": "TRUST_PROXY",
+     "value": "",
+     "label": "Trust proxy",
+     "desc": "Set to 1 when behind a reverse proxy (Nginx Proxy Manager, SWAG, Traefik, Cloudflare tunnel) so login rate limits see real visitor IPs."
+    },
+    {
+     "key": "TZ",
+     "value": "{{TZ}}",
+     "label": "Timezone",
+     "desc": "Timezone for logs."
+    },
+    {
+     "key": "PUID",
+     "value": "99",
+     "label": "PUID",
+     "desc": "User id the app runs as. Unraid default is 99 (nobody)."
+    },
+    {
+     "key": "PGID",
+     "value": "100",
+     "label": "PGID",
+     "desc": "Group id the app runs as. Unraid default is 100 (users)."
+    },
+    {
+     "key": "ALLOW_SIGNUP",
+     "value": "true",
+     "label": "Allow sign-up",
+     "desc": "Set to false to stop new email/password sign-ups."
+    },
+    {
+     "key": "SSO_ISSUER",
+     "value": "",
+     "label": "SSO issuer",
+     "desc": "OpenID Connect issuer URL (Tinyauth, Authentik, Authelia...). Register PUBLIC_URL/auth/sso/callback as a redirect URI there."
+    },
+    {
+     "key": "SSO_CLIENT_ID",
+     "value": "cfb-tracker",
+     "label": "SSO client id",
+     "desc": "OIDC client id."
+    },
+    {
+     "key": "SSO_CLIENT_SECRET",
+     "value": "",
+     "label": "SSO client secret",
+     "desc": "OIDC client secret.",
+     "secret": true
+    },
+    {
+     "key": "SSO_LABEL",
+     "value": "Tinyauth",
+     "label": "SSO button label",
+     "desc": "Text on the single sign-on button."
+    },
+    {
+     "key": "SSO_SCOPES",
+     "value": "openid profile email",
+     "label": "SSO scopes",
+     "desc": "OIDC scopes to request."
+    },
+    {
+     "key": "GAME_ALERTS",
+     "value": "true",
+     "label": "Game alerts",
+     "desc": "Set to false to stop push alerts when followed teams' games start and end."
+    },
+    {
+     "key": "VAPID_SUBJECT",
+     "value": "",
+     "label": "VAPID subject",
+     "desc": "Contact for push alerts, e.g. mailto:you@example.com."
+    },
+    {
+     "key": "VAPID_PUBLIC_KEY",
+     "value": "",
+     "label": "VAPID public key",
+     "desc": "Optional. Leave blank to generate keys once into the app data folder."
+    },
+    {
+     "key": "VAPID_PRIVATE_KEY",
+     "value": "",
+     "label": "VAPID private key",
+     "desc": "Optional. Leave blank to generate keys once into the app data folder.",
+     "secret": true
+    },
+    {
+     "key": "CFBD_API_KEY",
+     "value": "",
+     "label": "CFBD API key",
+     "desc": "Free key from collegefootballdata.com/key. Turns on Transfer Portal, Top Recruits and Class Rankings.",
+     "secret": true
+    },
+    {
+     "key": "ANTHROPIC_API_KEY",
+     "value": "",
+     "label": "Anthropic API key (Scrappy chat)",
+     "desc": "Turns on Scrappy, the AI sports chat bubble. Get a key at console.anthropic.com. Leave blank to hide the bubble.",
+     "secret": true
+    },
+    {
+     "key": "SCRAPPY_MODEL",
+     "value": "claude-opus-5-5",
+     "label": "Scrappy model",
+     "desc": "Claude model Scrappy uses."
+    },
+    {
+     "key": "OLLAMA_URL",
+     "value": "",
+     "label": "Ollama URL (Scrappy chat)",
+     "desc": "Run Scrappy on an Ollama server instead of Claude, e.g. http://192.168.1.10:11434, or https://ollama.com with an API key."
+    },
+    {
+     "key": "OLLAMA_MODEL",
+     "value": "qwen3",
+     "label": "Ollama model",
+     "desc": "Ollama model Scrappy uses. It must support tool calling."
+    },
+    {
+     "key": "OLLAMA_API_KEY",
+     "value": "",
+     "label": "Ollama API key",
+     "desc": "Key from ollama.com/settings/keys. Needed for ollama.com cloud models, and turns on Scrappy's web search.",
+     "secret": true
+    },
+    {
+     "key": "SEARXNG_URL",
+     "value": "",
+     "label": "SearXNG URL (Scrappy web search)",
+     "desc": "Your SearXNG instance, for Scrappy's web search without an Ollama key. Enable the json format in its settings."
+    },
+    {
+     "key": "SCRAPPY_PROVIDER",
+     "value": "",
+     "label": "Scrappy provider",
+     "desc": "anthropic or ollama, if both are configured. Blank picks Claude when its key is set."
+    },
+    {
+     "key": "SCRAPPY_RATE_PER_MINUTE",
+     "value": "8",
+     "label": "Scrappy messages per minute",
+     "desc": "Chat messages each visitor IP may send per minute."
+    },
+    {
+     "key": "SCRAPPY_RATE_PER_DAY",
+     "value": "100",
+     "label": "Scrappy messages per day",
+     "desc": "Chat messages each visitor IP may send per day."
+    },
+    {
+     "key": "OLLAMA_TIMEOUT_SECONDS",
+     "value": "120",
+     "label": "Ollama timeout seconds",
+     "desc": "How long Scrappy waits for an Ollama reply. Raise it for slow hardware."
+    },
+    {
+     "key": "DAILY_RECAP",
+     "value": "true",
+     "label": "Daily recap",
+     "desc": "Set to false to stop Scrappy's morning recap of followed teams."
+    },
+    {
+     "key": "RECAP_NOW_PER_HOUR",
+     "value": "6",
+     "label": "Recap sends per hour",
+     "desc": "How many times an account can use 'Send me one now' per hour. Each can cost an AI call."
+    },
+    {
+     "key": "CACHE_TTL_SECONDS",
+     "value": "20",
+     "label": "Cache seconds",
+     "desc": "How long ESPN responses are cached before refetching."
+    },
+    {
+     "key": "NCAA_API_BASE",
+     "value": "",
+     "label": "NCAA API base",
+     "desc": "Optional self-hosted ncaa-api (github.com/henrygd/ncaa-api), used if ESPN is down."
+    },
+    {
+     "key": "NCAA_API_DIVISION",
+     "value": "fbs",
+     "label": "NCAA API division",
+     "desc": "Division for the ncaa-api fallback: fbs, fcs, ii or iii."
+    },
+    {
+     "key": "RELAY_API_KEY",
+     "value": "",
+     "label": "ESPN relay key",
+     "desc": "Long random string that turns on /espn/... so BingeBandit can share this tracker's ESPN cache.",
+     "secret": true
+    },
+    {
+     "key": "BINGEBANDIT_URL",
+     "value": "",
+     "label": "BingeBandit address",
+     "desc": "BingeBandit's address, e.g. http://192.168.1.10:8484. Adds Watch on BingeBandit links to the game page's Where to watch box. Uses the ESPN relay key unless a BingeBandit key is set below."
+    },
+    {
+     "key": "BINGEBANDIT_LINK_URL",
+     "value": "",
+     "label": "BingeBandit link address",
+     "desc": "Optional: the address browsers should open BingeBandit at, if it differs from the one above (e.g. its public URL)."
+    },
+    {
+     "key": "BINGEBANDIT_API_KEY",
+     "value": "",
+     "label": "BingeBandit key",
+     "desc": "Optional: key sent to BingeBandit. Leave blank to use the ESPN relay key; either way it must match BingeBandit's Sports data key.",
+     "secret": true
+    },
+    {
+     "key": "NEWS_FEEDS_JSON",
+     "value": "",
+     "label": "News feeds",
+     "desc": "Optional JSON array of {\"name\",\"url\"} RSS feeds that replaces the News tab defaults."
+    },
+    {
+     "key": "RECRUITING_FEEDS_JSON",
+     "value": "",
+     "label": "Recruiting feeds",
+     "desc": "Optional JSON array of {\"name\",\"url\"} RSS feeds for the Recruiting page."
+    },
+    {
+     "key": "YOUTUBE_CHANNELS_JSON",
+     "value": "",
+     "label": "YouTube channels",
+     "desc": "Optional JSON array of {\"id\",\"name\"} YouTube channels for the videos section."
+    },
+    {
+     "key": "NEWS_FETCH_OG_IMAGES",
+     "value": "1",
+     "label": "News article images",
+     "desc": "Set to 0 to skip looking up each article's preview image (faster, fewer requests)."
+    }
+   ],
+   "category": "Sports",
+   "project": "https://github.com/Spacegoose02/sports-tracker"
+  },
+  {
+   "name": "watchmask",
+   "title": "WatchMask",
+   "image": "",
+   "icon": "https://raw.githubusercontent.com/Spacegoose02/WatchMask/latest/src/static/img/floppy-logo@2x.png",
+   "description": "Track movies, TV, anime, books, comics, manga and games in one place, with BingeBandit built in. Change SECRET before installing.",
+   "webuiPort": 8000,
+   "compose": "services:\n  floppy:\n    image: ghcr.io/spacegoose02/watchmask:latest\n    container_name: watchmask\n    stop_grace_period: 150s\n    depends_on: [redis]\n    environment:\n      TZ: \"{{TZ}}\"\n      SECRET: \"change-me-to-a-long-random-string\"\n      REDIS_URL: redis://redis:6379\n      ADMIN_ENABLED: \"False\"\n      DEMO_ACCOUNT_ENABLED: \"False\"\n      DEBUG: \"False\"\n    volumes:\n      - \"{{APPDATA}}/watchmask/db:/floppy/db\"\n      - \"{{APPDATA}}/watchmask/backups:/floppy/backups\"\n    ports:\n      - \"8000:8000\"\n  redis:\n    image: redis:8-alpine\n    container_name: watchmask-redis\n    command: redis-server --appendonly yes --save \"\" --maxmemory 256mb --maxmemory-policy volatile-lru\n    volumes:\n      - \"{{APPDATA}}/watchmask/redis:/data\"\n",
+   "category": "Media",
+   "project": "https://github.com/Spacegoose02/WatchMask"
+  },
+  {
+   "name": "wavelength-hub",
+   "title": "Wavelength Hub",
+   "image": "ghcr.io/spacegoose02/wavelength-hub:latest",
+   "icon": "https://raw.githubusercontent.com/Spacegoose02/wavelength/main/src-tauri/icons/128x128@2x.png",
+   "description": "Wavelength Hub: user accounts, roles (admin, member, kid), tinyauth single sign-on, device sign-in and settings sync for the Wavelength music app. Admin-only controls are enforced here, not just hidden in the app.",
+   "webuiPort": 7780,
+   "webuiPath": "/link",
+   "ports": [
+    {
+     "host": 7780,
+     "container": 7780,
+     "protocol": "tcp",
+     "label": "Web port",
+     "desc": "Hub port. Put Nginx Proxy Manager in front of it."
+    }
+   ],
+   "volumes": [
+    {
+     "host": "{{APPDATA}}/wavelength-hub",
+     "container": "/data",
+     "label": "Appdata",
+     "desc": "Database and secret key. Back this up."
+    },
+    {
+     "host": "/mnt/user/music",
+     "container": "/music",
+     "label": "Music share",
+     "desc": "Your music library (the folder Navidrome reads). yt-dlp downloads go into a folder inside it."
+    }
+   ],
+   "env": [
+    {
+     "key": "WAVELENGTH_PUBLIC_URL",
+     "value": "",
+     "label": "Public URL",
+     "desc": "The address people open in a browser, e.g. https://hub.example.com (your Nginx Proxy Manager host)."
+    },
+    {
+     "key": "WAVELENGTH_SSO",
+     "value": "false",
+     "label": "Single sign-on (tinyauth)",
+     "desc": "Optional: can be set in the app instead (Settings, Users, Single sign-on). Set here, it wins and is locked there. Turn on to sign in through tinyauth, and set the proxy secret below."
+    },
+    {
+     "key": "WAVELENGTH_PROXY_SECRET",
+     "value": "",
+     "label": "Proxy secret",
+     "desc": "Long random value. Nginx Proxy Manager sends it as X-Wavelength-Proxy-Secret so the Hub trusts tinyauth's headers.",
+     "secret": true
+    },
+    {
+     "key": "WAVELENGTH_TRUSTED_PROXIES",
+     "value": "",
+     "label": "Trusted proxy IPs",
+     "desc": "Optional, comma separated: Nginx Proxy Manager's IP as the Hub sees it."
+    },
+    {
+     "key": "WAVELENGTH_ADMINS",
+     "value": "",
+     "label": "SSO admins",
+     "desc": "Comma separated tinyauth usernames that are always admins."
+    },
+    {
+     "key": "WAVELENGTH_ADMIN_GROUP",
+     "value": "",
+     "label": "SSO admin group",
+     "desc": "Optional tinyauth group whose members are admins."
+    },
+    {
+     "key": "WAVELENGTH_OIDC",
+     "value": "false",
+     "label": "OIDC sign-in (tinyauth)",
+     "desc": "Optional: can be set in the app instead (Settings, Users, Single sign-on). Sign in with tinyauth over OpenID Connect, with the issuer, client ID and secret below. Register https://your-hub/auth/oidc/callback as the redirect URI in tinyauth."
+    },
+    {
+     "key": "WAVELENGTH_OIDC_ISSUER",
+     "value": "",
+     "label": "OIDC issuer",
+     "desc": "tinyauth's address, e.g. https://auth.example.com."
+    },
+    {
+     "key": "WAVELENGTH_OIDC_CLIENT_ID",
+     "value": "",
+     "label": "OIDC client ID",
+     "desc": "From tinyauth's oidc create."
+    },
+    {
+     "key": "WAVELENGTH_OIDC_CLIENT_SECRET",
+     "value": "",
+     "label": "OIDC client secret",
+     "desc": "From tinyauth's oidc create. Never shown in the app.",
+     "secret": true
+    },
+    {
+     "key": "WAVELENGTH_DOCKER_URL",
+     "value": "",
+     "label": "Docker URL",
+     "desc": "Optional. A Docker socket proxy (e.g. http://docker-socket-proxy:2375) to start, stop and restart containers from Settings, Server. Never the Docker socket itself. See docs/HUB.md, Docker control."
+    },
+    {
+     "key": "WAVELENGTH_DOCKER_CONTAINERS",
+     "value": "",
+     "label": "Docker containers",
+     "desc": "Optional. Comma-separated names of the containers admins may control, e.g. navidrome,slskd."
+    },
+    {
+     "key": "WAVELENGTH_FANART_KEY",
+     "value": "",
+     "label": "fanart.tv API key",
+     "desc": "Optional. A free fanart.tv API key adds its artist pictures and album covers to the cover art picker.",
+     "secret": true
+    },
+    {
+     "key": "WAVELENGTH_SSO_AUTO_CREATE",
+     "value": "false",
+     "label": "Auto-create SSO users",
+     "desc": "Create a member account the first time someone signs in through tinyauth. Off = you add people first."
+    },
+    {
+     "key": "WAVELENGTH_SECRET_KEY",
+     "value": "",
+     "label": "Secret key",
+     "desc": "Optional 32-byte key (64 hex chars). Left empty, one is generated into appdata.",
+     "secret": true
+    },
+    {
+     "key": "PUID",
+     "value": "99",
+     "label": "PUID",
+     "desc": "User id (Unraid default 99 = nobody)"
+    },
+    {
+     "key": "PGID",
+     "value": "100",
+     "label": "PGID",
+     "desc": "Group id (Unraid default 100 = users)"
+    }
+   ],
+   "category": "Media",
+   "project": "https://github.com/Spacegoose02/wavelength"
+  },
+  {
+   "name": "weather-scout",
+   "title": "Weather Scout",
+   "image": "ghcr.io/spacegoose02/weather-scout:latest",
+   "icon": "https://raw.githubusercontent.com/spacegoose02/weather-scout/main/web/public/icon-512.png",
+   "description": "Weather Scout: a kid-friendly family weather station with a radar loop, NWS alerts, state 511 road cameras on a map, a Kid Zone with Rocky the raccoon, your own Ecowitt, Ambient or Tempest weather station, and Home Assistant sensors over MQTT. API keys stay on your server. Everything else (home place, camera keys, AI helper, Rocky's voice, weather stations, Home Assistant, Windy, push alerts) is set inside the app: sign in as the admin and open Family \u0026 settings. Older installs keep working with their existing variables; values saved in the app win over them.",
+   "webuiPort": 8080,
+   "ports": [
+    {
+     "host": 8080,
+     "container": 8080,
+     "protocol": "tcp",
+     "label": "Web UI port",
+     "desc": "Port for the web app"
+    }
+   ],
+   "volumes": [
+    {
+     "host": "{{APPDATA}}/weather-scout",
+     "container": "/data",
+     "label": "App data",
+     "desc": "Database (including everything set in Family \u0026 settings), cameras.json and caches"
+    }
+   ],
+   "env": [
+    {
+     "key": "AUTH_REQUIRED",
+     "value": "false",
+     "label": "Require sign-in",
+     "desc": "true = must sign in to see anything. Kept here (not in the app) so a wrong setting can never lock you out."
+    },
+    {
+     "key": "ADMIN_USERNAME",
+     "value": "",
+     "label": "Admin username",
+     "desc": "Optional. Creates the first admin on start. Leave blank to create the admin on first visit instead."
+    },
+    {
+     "key": "ADMIN_PASSWORD",
+     "value": "",
+     "label": "Admin password",
+     "secret": true
+    },
+    {
+     "key": "AUTH_TRUST_PROXY_HEADERS",
+     "value": "false",
+     "label": "Trust tinyauth headers",
+     "desc": "Only true when the app is reachable ONLY through tinyauth/your reverse proxy. The SSO sign-out link is set in the app."
+    },
+    {
+     "key": "SECURE_COOKIES",
+     "value": "false",
+     "label": "Secure cookies",
+     "desc": "true when served over https"
+    }
+   ],
+   "category": "Home",
+   "project": "https://github.com/spacegoose02/weather-scout"
+  },
+  {
+   "name": "wishes",
+   "title": "Wishes",
+   "image": "ghcr.io/spacegoose02/wishes:latest",
+   "icon": "https://raw.githubusercontent.com/Spacegoose02/wishes/main/public/icon-512.png",
+   "description": "Wishes: self-hosted family wishlists for kids and adults. Families, shared and hidden lists, gift claiming, link autofill from Amazon/Walmart/Target/Kohl's, price-drop alerts, OIDC and 2FA, optional AI gift ideas.",
+   "webuiPort": 3000,
+   "ports": [
+    {
+     "host": 3000,
+     "container": 3000,
+     "protocol": "tcp",
+     "label": "Web UI Port",
+     "desc": "Web interface port"
+    }
+   ],
+   "volumes": [
+    {
+     "host": "{{APPDATA}}/wishes",
+     "container": "/data",
+     "label": "Data",
+     "desc": "Database and settings"
+    }
+   ],
+   "env": [
+    {
+     "key": "APP_URL",
+     "value": "",
+     "label": "App URL",
+     "desc": "Public URL, e.g. https://wishes.example.com (needed for OIDC redirects)"
+    },
+    {
+     "key": "ALLOW_SIGNUP",
+     "value": "true",
+     "label": "Allow sign-up",
+     "desc": "Let anyone with the URL create an account (first user is always admin)"
+    },
+    {
+     "key": "OIDC_ISSUER",
+     "value": "",
+     "label": "OIDC issuer",
+     "desc": "e.g. https://auth.example.com for Tinyauth, Authelia, Authentik, Pocket ID"
+    },
+    {
+     "key": "OIDC_CLIENT_ID",
+     "value": "",
+     "label": "OIDC client ID"
+    },
+    {
+     "key": "OIDC_CLIENT_SECRET",
+     "value": "",
+     "label": "OIDC client secret",
+     "secret": true
+    },
+    {
+     "key": "OIDC_NAME",
+     "value": "Single sign-on",
+     "label": "OIDC button name",
+     "desc": "Label on the sign-in button"
+    },
+    {
+     "key": "TRUSTED_EMAIL_HEADER",
+     "value": "",
+     "label": "Trusted email header",
+     "desc": "Forward-auth header with the user's email (e.g. Remote-Email). Only set if Wishes is reachable solely through your proxy."
+    },
+    {
+     "key": "PRICE_CHECK_HOURS",
+     "value": "24",
+     "label": "Price check hours",
+     "desc": "How often each linked item's price is re-checked for deal alerts (0 = off)"
+    },
+    {
+     "key": "COMPARE_STORES",
+     "value": "true",
+     "label": "Compare stores",
+     "desc": "Look for each wish at Walmart and Amazon during price checks"
+    },
+    {
+     "key": "FLARESOLVERR_URL",
+     "value": "",
+     "label": "FlareSolverr URL",
+     "desc": "Optional. A FlareSolverr container (e.g. http://192.168.1.10:8191) used for store pages behind a browser check. Can also be set in Settings → Server."
+    },
+    {
+     "key": "SCRAPER_API_URL",
+     "value": "",
+     "label": "Scraping service URL",
+     "desc": "Optional fallback scraping API with {url} as the page placeholder",
+     "secret": true
+    },
+    {
+     "key": "PUID",
+     "value": "99",
+     "label": "PUID"
+    },
+    {
+     "key": "PGID",
+     "value": "100",
+     "label": "PGID"
+    }
+   ],
+   "category": "Productivity",
+   "project": "https://github.com/Spacegoose02/wishes"
+  }
+ ]
+}

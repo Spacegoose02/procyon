@@ -1,0 +1,49 @@
+{
+  "name": "raccfo",
+  "title": "raccfo",
+  "image": "ghcr.io/spacegoose02/raccfo:latest",
+  "icon": "https://raw.githubusercontent.com/Spacegoose02/raccfo/main/site/brand/raccfo-512.png",
+  "description": "raccfo: the family den of apps. A raccoon-themed start page with a card for each of the family's self-hosted apps: what it does, what it replaces, screenshots, a link to open it, and the latest Android, TV and Windows downloads pulled from each app's GitHub releases.",
+  "webuiPort": 8642,
+  "ports": [
+    {
+      "host": 8642,
+      "container": 8080,
+      "protocol": "tcp",
+      "label": "Web UI Port",
+      "desc": "Port for the site. Point your reverse proxy here."
+    }
+  ],
+  "volumes": [
+    {
+      "host": "{{APPDATA}}/raccfo",
+      "container": "/config",
+      "readOnly": true,
+      "label": "Config",
+      "desc": "Optional apps.json, icons/ and screenshots/ that override the built-in ones. Can stay empty."
+    }
+  ],
+  "env": [
+    {
+      "key": "RELEASE_CACHE_MINUTES",
+      "value": "60",
+      "label": "Release cache minutes",
+      "desc": "How long to remember each app's GitHub releases before checking again"
+    },
+    {
+      "key": "GITHUB_TOKEN",
+      "value": "",
+      "label": "GitHub token",
+      "desc": "Optional read-only token. Raises GitHub's limit from 60 to 5000 calls an hour.",
+      "secret": true
+    },
+    {
+      "key": "TZ",
+      "value": "{{TZ}}",
+      "label": "TZ",
+      "desc": "Time zone"
+    }
+  ],
+  "category": "Productivity",
+  "project": "https://github.com/Spacegoose02/raccfo"
+}

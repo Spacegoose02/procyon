@@ -1,0 +1,81 @@
+{
+  "name": "racky",
+  "title": "Racky",
+  "image": "git.sgiu.net/underwood02/racky:latest",
+  "icon": "https://git.sgiu.net/underwood02/racky/raw/branch/main/web/public/racky.png",
+  "description": "Racky: self-hosted notebook, memos and knowledge base. Markdown notes, tags, history, search, attachments, public guide pages, and API access for AI agents.",
+  "webuiPort": 8095,
+  "ports": [
+    {
+      "host": 8095,
+      "container": 8080,
+      "protocol": "tcp",
+      "label": "Web port",
+      "desc": "Port for the web app"
+    }
+  ],
+  "volumes": [
+    {
+      "host": "{{APPDATA}}/racky",
+      "container": "/data",
+      "label": "Data",
+      "desc": "Database, attachments and backups"
+    }
+  ],
+  "env": [
+    {
+      "key": "RACKY_ADMIN_USER",
+      "value": "admin",
+      "label": "Admin user",
+      "desc": "Username for the built-in sign-in"
+    },
+    {
+      "key": "RACKY_ADMIN_PASSWORD",
+      "value": "",
+      "label": "Admin password",
+      "desc": "Turns on the built-in sign-in. Leave empty if you only use Tinyauth.",
+      "secret": true
+    },
+    {
+      "key": "RACKY_TRUST_PROXY_HEADERS",
+      "value": "false",
+      "label": "Trust Tinyauth headers",
+      "desc": "true only when Racky is reached through Nginx Proxy Manager + Tinyauth"
+    },
+    {
+      "key": "RACKY_PUBLIC_URL",
+      "value": "",
+      "label": "Public URL",
+      "desc": "e.g. https://notes.sgiu.net"
+    },
+    {
+      "key": "RACKY_MAX_UPLOAD_BYTES",
+      "value": "1073741824",
+      "label": "Upload limit (bytes)",
+      "desc": "1 GB by default"
+    },
+    {
+      "key": "RACKY_BACKUP_INTERVAL_HOURS",
+      "value": "24",
+      "label": "Backup every (hours)",
+      "desc": "0 turns backups off"
+    },
+    {
+      "key": "RACKY_BACKUP_KEEP",
+      "value": "14",
+      "label": "Backups to keep"
+    },
+    {
+      "key": "PUID",
+      "value": "99",
+      "label": "PUID"
+    },
+    {
+      "key": "PGID",
+      "value": "100",
+      "label": "PGID"
+    }
+  ],
+  "category": "Productivity",
+  "project": "https://github.com/Spacegoose02/racky"
+}

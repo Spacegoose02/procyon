@@ -33,3 +33,12 @@ templates live in `internal/store/templates/`. In v0.2, the community store will
 | `gpu` | `""`, `nvidia`, `intel` or `amd`. Users pick this in the form, and templates should leave it empty |
 | `{{APPDATA}}` | Replaced with Settings → Default app data folder |
 | `{{TZ}}` | Replaced with Settings → Timezone |
+
+## Extra fields
+
+| Field | Notes |
+|---|---|
+| `ports[].desc`, `volumes[].desc`, `env[].desc` | Help text, shown as a tooltip in the form |
+| `env[].secret` | The value is shown as a password field |
+| `compose` | Raw compose YAML for a multi-container app. When it's set, `image`, `ports`, `volumes`, `env`, `devices`, `gpu` and `network` are ignored. Use absolute host paths or `{{APPDATA}}`, and only prebuilt images |
+| `widget` | Dashboard widget. See [WIDGETS.md](WIDGETS.md) |
