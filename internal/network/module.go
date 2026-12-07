@@ -21,7 +21,16 @@ import (
 // Module serves /api/network/*.
 type Module struct {
 	Apps *apps.Manager
-	mu   sync.Mutex
+	// Dir holds network-pending.json (an unconfirmed server IP change).
+	Dir string
+	mu  sync.Mutex
+
+	env        *hostEnv // nil = the real system
+	hmu        sync.Mutex
+	pending    *pendingFile
+	pendingErr string
+	lastRevert string
+	timer      *time.Timer
 }
 
 // Routes implements server.Module.
@@ -32,11 +41,13 @@ func (m *Module) Routes(mux *http.ServeMux, authed func(http.HandlerFunc) http.H
 	mux.Handle("DELETE /api/network/networks/{name}", authed(m.remove))
 	mux.Handle("GET /api/network/interfaces", authed(m.interfaces))
 	mux.Handle("POST /api/network/restore", authed(m.restore))
+	m.hostRoutes(mux, authed)
 }
 
 // RestoreAtBoot rebuilds host access shims once Docker answers. Run it in a
 // goroutine from main.
 func (m *Module) RestoreAtBoot() {
+	m.resumePending() // revert an unconfirmed server IP change
 	for i := 0; i < 30; i++ {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		err := m.Restore(ctx)
@@ -141,7 +152,7 @@ func (m *Module) interfaces(w http.ResponseWriter, r *http.Request) {
 
 // skipIface hides virtual interfaces that can't sensibly parent a network.
 func skipIface(name string) bool {
-	for _, p := range []string{"lo", "docker", "br-", "veth", "pcy-", "virbr", "vnet", "tap", "tun", "wg", "tailscale", "zt", "cni", "flannel", "kube"} {
+	for _, p := range []string{"lo", "docker", "br-", "veth", "ifb", "dummy", "pcy-", "virbr", "vnet", "tap", "tun", "wg", "tailscale", "zt", "cni", "flannel", "kube"} {
 		if strings.HasPrefix(name, p) {
 			return true
 		}
