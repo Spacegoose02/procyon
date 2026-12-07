@@ -17,6 +17,7 @@ internal/docker/      thin wrapper around the docker CLI (no SDK on purpose)
 internal/gpu/         GPU detection (nvidia-smi, /dev/dri, /dev/kfd)
 internal/config/      settings.json, bcrypt password, in-memory sessions
 internal/store/       built-in app templates (templates/*.json, embedded)
+internal/ai/          AI assistant: tool registry, Ollama and Claude providers, approval loop
 internal/upgrade/     GitHub Releases check, download, checksum verification, binary swap
 internal/server/      HTTP routes, auth middleware, /proc readers
 web/                  static UI (index.html, app.js, style.css), embedded with go:embed
@@ -49,6 +50,10 @@ The dev server needs a running Docker daemon. Without one, the UI loads and show
 7. **Keep the installer idempotent.** Re-running it is the upgrade path, and it must keep `/etc/procyon/procyon.env`.
 8. Add or adjust tests in `internal/*/..._test.go` for logic changes, and update the docs when behavior changes.
 9. Retake the screenshots in `docs/screenshots/` when the UI changes visibly (see docs/HANDOFF.md).
+10. **Every feature exposes AI tools.** The assistant (`internal/ai`, see [docs/AI.md](docs/AI.md)) can only use what is
+    registered with it. When you add a module, implement `AITools() []ai.Tool` on it (main.go collects them
+    automatically). Expose read-only lookups freely; set `Confirm: true` on anything that changes state so the user
+    approves each call. Validate tool input like any other API input, and keep outputs small (tail long logs).
 
 ## Conventions
 

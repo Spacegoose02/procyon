@@ -1,0 +1,77 @@
+# AI assistant
+
+The **Assistant** page (and the "Ask AI" button on app cards and the dashboard ask bar) lets the owner manage
+Procyon in plain English: "install Jellyfin with my NVIDIA GPU", "why is Sonarr crashing?", "what's running?".
+
+## Models
+
+Chosen in the assistant settings panel and saved to `/var/lib/procyon/ai.json` (mode 0600):
+
+- **Local (Ollama):** private, runs on the server. Install **Ollama** from the App Store (category AI, NVIDIA GPU
+  preselected), pull a model that supports tool calling (for example `qwen3` or `llama3.1`), then pick it in
+  settings. The default URL is `http://127.0.0.1:11434`.
+- **Claude:** uses the owner's own API key from console.anthropic.com. Default model `claude-opus-5-5`.
+  Requests use the Messages API over plain HTTP (no SDK, to keep dependencies minimal). The key is never sent back
+  to the browser.
+
+**Open WebUI** is also in the store as a ChatGPT-style chat for the local models (host networking, port 3000).
+
+## How it works
+
+```
+browser (web/ai.js)  --POST /api/ai/chat {messages, decisions}-->  internal/ai  --> Ollama or Claude
+                     <-- {messages, pending, actions} ----------         |
+                                                                         +--> tool registry --> apps, store, modules...
+```
+
+- The browser keeps the conversation (sessionStorage) and sends it each time, so the server holds no chat state.
+- **Read-only tools** (list apps, read logs, search the store, system info) run straight away.
+- **Tools with `Confirm: true`** (start/stop/restart/update/remove) stop the loop and come back as `pending`.
+  The UI shows an Approve/Decline card; the answer is sent as `decisions` and only then does the tool run.
+- **UI actions** let a tool hand something to the browser instead of acting on the server. `open_install_form`
+  opens the normal install form, prefilled from a store template or from scratch; the owner reviews it and clicks
+  Install. This is how the assistant installs apps and drafts templates for images that aren't in the store.
+
+## Adding tools (required for new features)
+
+Every module should expose what it can do. Implement `ai.ToolProvider` on your module:
+
+```go
+func (m *Module) AITools() []ai.Tool {
+	return []ai.Tool{{
+		Name:        "files_list",                 // snake_case, prefixed with your feature
+		Description: "List a folder on the host.", // tells the model when to use it
+		Schema: map[string]any{"type": "object",
+			"properties": map[string]any{"path": map[string]any{"type": "string"}},
+			"required":   []string{"path"}},
+		Confirm: false, // true for anything that changes state
+		Run: func(ctx context.Context, in json.RawMessage) (any, error) {
+			var p struct{ Path string }
+			if err := json.Unmarshal(in, &p); err != nil { return nil, err }
+			// validate p.Path exactly like the HTTP handler does
+			return listFolder(p.Path)
+		},
+	}}
+}
+```
+
+`cmd/procyon/main.go` passes every entry of `srv.Modules` to the assistant, so no extra wiring is needed. Code that
+is not a module can call `ai.Register(...)` at startup. Return a string, any JSON value, or an `ai.UIAction`.
+Outputs over 12 KB are cut, so tail logs yourself.
+
+## Endpoints
+
+| Method | Path | |
+|---|---|---|
+| GET/PUT | `/api/ai/settings` | provider, Ollama URL and model, Claude model; PUT with an empty key keeps the saved key, `clearKey: true` removes it |
+| GET | `/api/ai/tools` | every registered tool and whether it needs approval |
+| GET | `/api/ai/ollama/models?url=` | models pulled into Ollama |
+| POST | `/api/ai/chat` | run the conversation; see above |
+
+## Next steps
+
+- Built-in MCP server (`/api/ai/mcp`) exposing the same registry to Claude Desktop and other AI tools, with a token.
+- Background log and health watcher that explains problems on the dashboard.
+- Template helper that drafts a store template from a GitHub repo URL.
+
+![Assistant asking for approval](screenshots/09-assistant.png)

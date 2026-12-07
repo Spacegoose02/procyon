@@ -21,6 +21,9 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
 - **One command to install, one click to upgrade.** Releases are checksummed, and the
   previous binary is kept for rollback.
 - **Your data stays put.** Removing an app never deletes its data folders.
+- **Built-in AI assistant.** Ask "install Jellyfin with my GPU" or "why is Sonarr crashing?". It reads logs,
+  fills in install forms and asks before changing anything. Use a private local model (Ollama, one click
+  from the store) or Claude with your own API key. See [docs/AI.md](docs/AI.md).
 
 ## Install
 
