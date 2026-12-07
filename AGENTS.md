@@ -17,6 +17,7 @@ internal/docker/      thin wrapper around the docker CLI (no SDK on purpose)
 internal/gpu/         GPU detection (nvidia-smi, /dev/dri, /dev/kfd)
 internal/config/      settings.json, bcrypt password, in-memory sessions
 internal/store/       built-in app templates (templates/*.json, embedded)
+internal/shares/      SMB shares and Samba users (shares.json -> /etc/samba/procyon.conf)
 internal/upgrade/     GitHub Releases check, download, checksum verification, binary swap
 internal/server/      HTTP routes, auth middleware, /proc readers
 web/                  static UI (index.html, app.js, style.css), embedded with go:embed

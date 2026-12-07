@@ -18,6 +18,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/apps"
 	"github.com/Spacegoose02/procyon/internal/config"
 	"github.com/Spacegoose02/procyon/internal/server"
+	"github.com/Spacegoose02/procyon/internal/shares"
 	"github.com/Spacegoose02/procyon/internal/upgrade"
 	"github.com/Spacegoose02/procyon/internal/widgets"
 	"github.com/Spacegoose02/procyon/web"
@@ -68,7 +69,7 @@ func serve() {
 	}
 	mgr := &apps.Manager{Dir: filepath.Join(*data, "apps")}
 	srv := &server.Server{
-		Modules: []server.Module{&widgets.Module{Dir: *data, Apps: mgr}},
+		Modules: []server.Module{&widgets.Module{Dir: *data, Apps: mgr}, &shares.Module{Dir: *data, Samba: &shares.Samba{SmbConf: env("PROCYON_SMB_CONF", "/etc/samba/smb.conf"), Conf: env("PROCYON_SMB_INCLUDE", "/etc/samba/procyon.conf")}}},
 		Version: version,
 		Apps:    mgr,
 		Config:  cfg,
