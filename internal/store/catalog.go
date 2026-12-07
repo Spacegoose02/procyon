@@ -41,7 +41,7 @@ var DefaultSources = []Source{
 	{Name: "Procyon Community", Kind: KindProcyon, Enabled: true,
 		URL: "https://raw.githubusercontent.com/Spacegoose02/procyon/main/store/index.json"},
 	{Name: "CasaOS App Store", Kind: KindCasaOS, Enabled: true,
-		URL: "https://github.com/IceWhaleTech/CasaOS-AppStore/archive/refs/heads/main.zip"},
+		URL: "https://github.com/IceWhaleTech/_appstore/archive/refs/heads/main.zip"},
 }
 
 // Index is the Procyon community store format (store/index.json).

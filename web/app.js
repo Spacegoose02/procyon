@@ -266,6 +266,7 @@ async function editPage(view, editName, templateName) {
   const sys = state.system || (state.system = await api("GET", "/system"));
   app.ports ||= []; app.volumes ||= []; app.env ||= []; app.devices ||= [];
 
+  const singleOnly = (el) => { el.classList.add("single-only"); if (app.compose) el.classList.add("hidden"); return el; };
   const field = (label, input, hint) => h("div", { class: "row" }, h("label", {}, label), h("div", {}, input, hint ? h("div", { class: "hint" }, hint) : null));
   const inp = (key, attrs = {}) => h("input", { value: app[key] ?? "", oninput: (e) => (app[key] = attrs.type === "number" ? +e.target.value : e.target.value), ...attrs });
 
@@ -296,9 +297,8 @@ async function editPage(view, editName, templateName) {
     composeBox);
   const setMode = (stack) => {
     isStack = stack;
-    document.querySelector(".single-mode").classList.toggle("hidden", stack);
+    form.querySelectorAll(".single-mode, .single-only").forEach((el) => el.classList.toggle("hidden", stack));
     stackSection.classList.toggle("hidden", !stack);
-    imageRow.classList.toggle("hidden", stack);
     imageRow.querySelector("input").required = !stack;
     if (!stack) app.compose = "";
     else app.compose = composeBox.value;
@@ -321,12 +321,12 @@ async function editPage(view, editName, templateName) {
       h("div", { class: "multi" },
         field("Name", inp("name", { required: true, pattern: "[a-z0-9][a-z0-9_\\-]*", disabled: !!editName, placeholder: "jellyfin" }), "Lowercase. Also used as the container name."),
         modeToggle,
-        imageRow = field("Image", inp("image", { required: !isStack, placeholder: "jellyfin/jellyfin:latest" }), "Any Docker Hub or registry image, e.g. ghcr.io/org/app:tag"),
+        imageRow = singleOnly(field("Image", inp("image", { required: !isStack, placeholder: "jellyfin/jellyfin:latest" }), "Any Docker Hub or registry image, e.g. ghcr.io/org/app:tag")),
         field("Title", inp("title", { placeholder: "Shown on the dashboard" })),
         field("Icon URL", inp("icon", { placeholder: "https://…/icon.png" })),
         field("Web UI port", inp("webuiPort", { type: "number", min: 0, max: 65535, value: app.webuiPort || "" }), "Host port the Open button links to."),
-        Procyon.appFormSections.length ? null : field("Network", h("select", { onchange: (e) => (app.network = e.target.value) },
-          [["", "Bridge (default)"], ["host", "Host"], ["none", "None"]].map(([v, l]) => h("option", { value: v, selected: (app.network || "") === v }, l))), "Host networking ignores port mappings."),
+        Procyon.appFormSections.length ? null : singleOnly(field("Network", h("select", { onchange: (e) => (app.network = e.target.value) },
+          [["", "Bridge (default)"], ["host", "Host"], ["none", "None"]].map(([v, l]) => h("option", { value: v, selected: (app.network || "") === v }, l))), "Host networking ignores port mappings.")),
         field("Restart", h("select", { onchange: (e) => (app.restart = e.target.value) },
           ["unless-stopped", "always", "on-failure", "no"].map((v) => h("option", { value: v, selected: app.restart === v }, v)))))),
     h("div", { class: "single-mode" + (isStack ? " hidden" : "") },
