@@ -48,7 +48,7 @@ type fakeShares struct {
 	reapply  int
 }
 
-func (f *fakeShares) ExportPassdb(context.Context) ([]byte, error)    { return f.export, nil }
+func (f *fakeShares) ExportPassdb(context.Context) ([]byte, error)   { return f.export, nil }
 func (f *fakeShares) ImportPassdb(_ context.Context, b []byte) error { f.imported = b; return nil }
 func (f *fakeShares) Reapply(context.Context) error                  { f.reapply++; return nil }
 
