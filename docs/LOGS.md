@@ -55,4 +55,4 @@ The UI also has a hook for other modules to add toolbar buttons (for example "Ex
 Procyon.logsActions.push((source, getText) => h("button", { class: "btn", onclick: () => ask(getText()) }, "Explain"));
 ```
 
-![Problems](screenshots/10-logs-problems.png)
+![Problems](screenshots/19-logs-problems.png)

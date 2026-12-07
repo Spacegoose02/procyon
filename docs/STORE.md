@@ -2,6 +2,9 @@
 
 The store merges four kinds of catalogs, which you manage in **Settings → App Store sources**:
 
+![App Store](screenshots/03-app-store.png)
+
+
 | Kind | What it reads | Default source |
 |---|---|---|
 | `procyon` | A Procyon `index.json` (`{"version":1,"apps":[template, ...]}`) | **Procyon Community**: `store/index.json` in this repo |

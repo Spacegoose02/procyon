@@ -168,7 +168,7 @@
     draw(view, load());
     if (arg) { history.replaceState(null, "", "#/assistant"); ask(view, arg); }
   };
-  P.nav.push({ page: "assistant", label: "Assistant" });
+  P.nav.push({ page: "assistant", label: "Assistant", order: 10 });
 
   // "Ask AI" on each app card: diagnose with logs.
   P.appActions.push((a) => P.h("button", { class: "btn sm", title: "Ask the assistant about this app", onclick: () => {

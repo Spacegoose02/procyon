@@ -7,7 +7,7 @@ const state = { status: null, system: null, templates: null };
 
 // Feature modules (terminal.js, files.js, widgets.js, ...) register here:
 //   Procyon.pages.terminal = async (view, arg) => { ... }
-//   Procyon.nav.push({ page: "terminal", label: "Terminal" })
+//   Procyon.nav.push({ page: "terminal", label: "Terminal", order: 50 })  (lower order = higher in the menu)
 //   Procyon.appActions.push((app) => h("button", ...))     // extra buttons on app cards
 //   Procyon.dashboardSections.push(async (sys, apps) => Node) // extra dashboard blocks
 //   Procyon.settingsSections.push(() => Node)             // extra Settings sections (sync; fill async data later)
@@ -78,7 +78,9 @@ $("#logout").onclick = async () => { await api("POST", "/logout"); showAuth(fals
 
 function mountNav() {
   const settings = document.querySelector('[data-nav="settings"]');
-  for (const n of Procyon.nav) {
+  // Modules load in parallel, so sort to keep the menu order stable.
+  const nav = [...Procyon.nav].sort((a, b) => (a.order ?? 100) - (b.order ?? 100) || a.label.localeCompare(b.label));
+  for (const n of nav) {
     if (document.querySelector(`[data-nav="${n.page}"]`)) continue;
     settings.before(h("a", { href: "#/" + n.page, "data-nav": n.page }, n.label));
   }

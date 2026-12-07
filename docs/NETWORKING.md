@@ -3,6 +3,10 @@
 Each app picks one network in its install/edit form, plus optional extra networks. The **Networks** page
 (`/#/network`) lists every Docker network, shows which apps and IPs are on it, and creates or removes custom networks.
 
+![Networks](screenshots/10-networks.png)
+
+![Network section of the app form](screenshots/17-app-network.png)
+
 ## Network types
 
 | Choice | What the app gets | Use it for |
