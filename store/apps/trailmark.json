@@ -1,9 +1,9 @@
 {
   "name": "trailmark",
-  "title": "Trailmark",
+  "title": "Trailmark (NVIDIA)",
   "category": "Productivity",
   "icon": "https://raw.githubusercontent.com/Spacegoose02/trailmark/main/server/app/static/icon.svg",
-  "description": "Record a task once and get a step-by-step guide with screenshots. The Windows app and browser extension record clicks and typing, and a local AI model on your NVIDIA GPU writes the steps. Needs an NVIDIA GPU. The access token is printed in the app's logs on first start.",
+  "description": "Record a task once and get a step-by-step guide with screenshots. The Windows app and browser extension record clicks and typing, and a local AI model on your NVIDIA GPU writes the steps. Needs an NVIDIA GPU; use Trailmark (no GPU) otherwise. The access token is printed in the app's logs on first start.",
   "project": "https://github.com/Spacegoose02/trailmark",
   "webuiPort": 8091,
   "webuiPath": "/app/",

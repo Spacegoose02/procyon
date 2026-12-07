@@ -5,7 +5,9 @@ Procyon in plain English: "install Jellyfin with my NVIDIA GPU", "why is Sonarr 
 
 ## Models
 
-Chosen in the assistant settings panel and saved to `/var/lib/procyon/ai.json` (mode 0600):
+Set up in **Settings → AI assistant** (provider, Ollama URL and model or Claude API key and model, and a
+**Test connection** button that sends one short message without saving). The Assistant page links there until the
+assistant is set up. Saved to `/var/lib/procyon/ai.json` (mode 0600):
 
 - **Local (Ollama):** private, runs on the server. Install **Ollama** from the App Store (category AI, NVIDIA GPU
   preselected), pull a model that supports tool calling (for example `qwen3` or `llama3.1`), then pick it in
@@ -66,6 +68,7 @@ Outputs over 12 KB are cut, so tail logs yourself.
 | GET/PUT | `/api/ai/settings` | provider, Ollama URL and model, Claude model; PUT with an empty key keeps the saved key, `clearKey: true` removes it |
 | GET | `/api/ai/tools` | every registered tool and whether it needs approval |
 | GET | `/api/ai/ollama/models?url=` | models pulled into Ollama |
+| POST | `/api/ai/test` | send one short message with the given (unsaved) settings; an empty key means the saved key |
 | POST | `/api/ai/chat` | run the conversation; see above |
 
 ## Next steps
@@ -75,3 +78,5 @@ Outputs over 12 KB are cut, so tail logs yourself.
 - Template helper that drafts a store template from a GitHub repo URL.
 
 ![Assistant asking for approval](screenshots/09-assistant.png)
+
+![AI settings](screenshots/10-ai-settings.png)

@@ -44,6 +44,6 @@ The template format is described in [TEMPLATES.md](TEMPLATES.md). Multi-containe
 
 ## Your apps (Spacegoose02)
 
-All 20 server apps under github.com/Spacegoose02 are in the store. Seventeen came from their Unraid templates.
+All 20 server apps under github.com/Spacegoose02 are in the store (Trailmark has an NVIDIA and a no-GPU version). Seventeen came from their Unraid templates.
 WatchMask (app + Redis) and LootDen were written from their compose files. Each image is published on ghcr.io.
 Racky's image and icon are hosted on git.sgiu.net, so that server must be reachable from the Procyon box.
