@@ -1,0 +1,45 @@
+name: immich
+services:
+  immich-server:
+    container_name: immich-server
+    image: ghcr.io/immich-app/immich-server:v1.120.0
+    depends_on:
+      - redis
+      - database
+    environment:
+      DB_HOSTNAME: database
+      DB_PASSWORD: casaos
+    ports:
+      - target: 2283
+        published: "2283"
+        protocol: tcp
+    volumes:
+      - type: bind
+        source: /DATA/Gallery/immich
+        target: /usr/src/app/upload
+    x-casaos:
+      envs: []
+  redis:
+    container_name: immich-redis
+    image: redis:6.2
+  database:
+    container_name: immich-db
+    image: tensorchord/pgvecto-rs:pg14-v0.2.0
+    volumes:
+      - type: volume
+        source: pgdata
+        target: /var/lib/postgresql/data
+networks:
+  default:
+    name: immich_default
+    ipam: {}
+    external: false
+volumes:
+  pgdata:
+    name: immich_pgdata
+  cache: {}
+x-casaos:
+  main: immich-server
+  port_map: "2283"
+  title:
+    en_us: Immich

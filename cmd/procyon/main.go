@@ -18,8 +18,11 @@ import (
 	"github.com/Spacegoose02/procyon/internal/apps"
 	"github.com/Spacegoose02/procyon/internal/config"
 	"github.com/Spacegoose02/procyon/internal/files"
+	"github.com/Spacegoose02/procyon/internal/migrate"
 	"github.com/Spacegoose02/procyon/internal/server"
+	"github.com/Spacegoose02/procyon/internal/terminal"
 	"github.com/Spacegoose02/procyon/internal/upgrade"
+	"github.com/Spacegoose02/procyon/internal/widgets"
 	"github.com/Spacegoose02/procyon/web"
 )
 
@@ -66,13 +69,16 @@ func serve() {
 	if err != nil {
 		log.Fatalf("loading config: %v", err)
 	}
+	mgr := &apps.Manager{Dir: filepath.Join(*data, "apps")}
 	srv := &server.Server{
+		Modules: []server.Module{&widgets.Module{Dir: *data, Apps: mgr}, terminal.New(*data)},
 		Version: version,
-		Apps:    &apps.Manager{Dir: filepath.Join(*data, "apps")},
+		Apps:    mgr,
 		Config:  cfg,
 		Web:     web.Files,
-		Modules: []server.Module{files.New(*data, func() string { return cfg.Get().AppDataRoot })},
 	}
+	srv.Modules = append(srv.Modules, &migrate.Module{Apps: srv.Apps, StateDir: filepath.Join(*data, "migrate")})
+	srv.Modules = append(srv.Modules, files.New(*data, func() string { return cfg.Get().AppDataRoot }))
 	log.Printf("SGIU Procyon %s listening on %s (data %s)", version, *listen, *data)
 	hs := &http.Server{Addr: *listen, Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	log.Fatal(hs.ListenAndServe())

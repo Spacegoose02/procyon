@@ -296,14 +296,8 @@ func (s *Server) templates(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	set := s.Config.Get()
-	repl := strings.NewReplacer("{{APPDATA}}", set.AppDataRoot, "{{TZ}}", set.Timezone)
 	for i := range list {
-		for j := range list[i].Volumes {
-			list[i].Volumes[j].Host = repl.Replace(list[i].Volumes[j].Host)
-		}
-		for j := range list[i].Env {
-			list[i].Env[j].Value = repl.Replace(list[i].Env[j].Value)
-		}
+		store.Fill(&list[i].App, set.AppDataRoot, set.Timezone)
 	}
 	writeJSON(w, 200, list)
 }
