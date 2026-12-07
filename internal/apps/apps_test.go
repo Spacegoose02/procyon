@@ -60,3 +60,26 @@ func TestComposeGPU(t *testing.T) {
 		}
 	}
 }
+
+func TestWidgetValidate(t *testing.T) {
+	var none *Widget
+	if err := none.Validate(); err != nil {
+		t.Error(err)
+	}
+	if err := (&Widget{Path: "/procyon-widget.json?x=1", Refresh: 30}).Validate(); err != nil {
+		t.Error(err)
+	}
+	for _, w := range []Widget{{Path: "widget.json"}, {Path: "/a b"}, {Path: "/w", Port: 70000}, {Path: "/w", Refresh: -1}} {
+		if err := w.Validate(); err == nil {
+			t.Errorf("%+v: expected error", w)
+		}
+	}
+	a := App{WebUIPort: 8080, Widget: &Widget{Path: "/w"}}
+	if a.WidgetPort() != 8080 {
+		t.Error("default widget port")
+	}
+	a.Widget.Port = 9000
+	if a.WidgetPort() != 9000 {
+		t.Error("widget port override")
+	}
+}

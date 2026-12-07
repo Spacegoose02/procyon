@@ -1,0 +1,142 @@
+{
+  "name": "wavelength-hub",
+  "title": "Wavelength Hub",
+  "image": "ghcr.io/spacegoose02/wavelength-hub:latest",
+  "icon": "https://raw.githubusercontent.com/Spacegoose02/wavelength/main/src-tauri/icons/128x128@2x.png",
+  "description": "Wavelength Hub: user accounts, roles (admin, member, kid), tinyauth single sign-on, device sign-in and settings sync for the Wavelength music app. Admin-only controls are enforced here, not just hidden in the app.",
+  "webuiPort": 7780,
+  "webuiPath": "/link",
+  "ports": [
+    {
+      "host": 7780,
+      "container": 7780,
+      "protocol": "tcp",
+      "label": "Web port",
+      "desc": "Hub port. Put Nginx Proxy Manager in front of it."
+    }
+  ],
+  "volumes": [
+    {
+      "host": "{{APPDATA}}/wavelength-hub",
+      "container": "/data",
+      "label": "Appdata",
+      "desc": "Database and secret key. Back this up."
+    },
+    {
+      "host": "/mnt/user/music",
+      "container": "/music",
+      "label": "Music share",
+      "desc": "Your music library (the folder Navidrome reads). yt-dlp downloads go into a folder inside it."
+    }
+  ],
+  "env": [
+    {
+      "key": "WAVELENGTH_PUBLIC_URL",
+      "value": "",
+      "label": "Public URL",
+      "desc": "The address people open in a browser, e.g. https://hub.example.com (your Nginx Proxy Manager host)."
+    },
+    {
+      "key": "WAVELENGTH_SSO",
+      "value": "false",
+      "label": "Single sign-on (tinyauth)",
+      "desc": "Optional: can be set in the app instead (Settings, Users, Single sign-on). Set here, it wins and is locked there. Turn on to sign in through tinyauth, and set the proxy secret below."
+    },
+    {
+      "key": "WAVELENGTH_PROXY_SECRET",
+      "value": "",
+      "label": "Proxy secret",
+      "desc": "Long random value. Nginx Proxy Manager sends it as X-Wavelength-Proxy-Secret so the Hub trusts tinyauth's headers.",
+      "secret": true
+    },
+    {
+      "key": "WAVELENGTH_TRUSTED_PROXIES",
+      "value": "",
+      "label": "Trusted proxy IPs",
+      "desc": "Optional, comma separated: Nginx Proxy Manager's IP as the Hub sees it."
+    },
+    {
+      "key": "WAVELENGTH_ADMINS",
+      "value": "",
+      "label": "SSO admins",
+      "desc": "Comma separated tinyauth usernames that are always admins."
+    },
+    {
+      "key": "WAVELENGTH_ADMIN_GROUP",
+      "value": "",
+      "label": "SSO admin group",
+      "desc": "Optional tinyauth group whose members are admins."
+    },
+    {
+      "key": "WAVELENGTH_OIDC",
+      "value": "false",
+      "label": "OIDC sign-in (tinyauth)",
+      "desc": "Optional: can be set in the app instead (Settings, Users, Single sign-on). Sign in with tinyauth over OpenID Connect, with the issuer, client ID and secret below. Register https://your-hub/auth/oidc/callback as the redirect URI in tinyauth."
+    },
+    {
+      "key": "WAVELENGTH_OIDC_ISSUER",
+      "value": "",
+      "label": "OIDC issuer",
+      "desc": "tinyauth's address, e.g. https://auth.example.com."
+    },
+    {
+      "key": "WAVELENGTH_OIDC_CLIENT_ID",
+      "value": "",
+      "label": "OIDC client ID",
+      "desc": "From tinyauth's oidc create."
+    },
+    {
+      "key": "WAVELENGTH_OIDC_CLIENT_SECRET",
+      "value": "",
+      "label": "OIDC client secret",
+      "desc": "From tinyauth's oidc create. Never shown in the app.",
+      "secret": true
+    },
+    {
+      "key": "WAVELENGTH_DOCKER_URL",
+      "value": "",
+      "label": "Docker URL",
+      "desc": "Optional. A Docker socket proxy (e.g. http://docker-socket-proxy:2375) to start, stop and restart containers from Settings, Server. Never the Docker socket itself. See docs/HUB.md, Docker control."
+    },
+    {
+      "key": "WAVELENGTH_DOCKER_CONTAINERS",
+      "value": "",
+      "label": "Docker containers",
+      "desc": "Optional. Comma-separated names of the containers admins may control, e.g. navidrome,slskd."
+    },
+    {
+      "key": "WAVELENGTH_FANART_KEY",
+      "value": "",
+      "label": "fanart.tv API key",
+      "desc": "Optional. A free fanart.tv API key adds its artist pictures and album covers to the cover art picker.",
+      "secret": true
+    },
+    {
+      "key": "WAVELENGTH_SSO_AUTO_CREATE",
+      "value": "false",
+      "label": "Auto-create SSO users",
+      "desc": "Create a member account the first time someone signs in through tinyauth. Off = you add people first."
+    },
+    {
+      "key": "WAVELENGTH_SECRET_KEY",
+      "value": "",
+      "label": "Secret key",
+      "desc": "Optional 32-byte key (64 hex chars). Left empty, one is generated into appdata.",
+      "secret": true
+    },
+    {
+      "key": "PUID",
+      "value": "99",
+      "label": "PUID",
+      "desc": "User id (Unraid default 99 = nobody)"
+    },
+    {
+      "key": "PGID",
+      "value": "100",
+      "label": "PGID",
+      "desc": "Group id (Unraid default 100 = users)"
+    }
+  ],
+  "category": "Media",
+  "project": "https://github.com/Spacegoose02/wavelength"
+}

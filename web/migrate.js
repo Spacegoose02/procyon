@@ -1,2 +1,99 @@
 "use strict";
-// migrate module: placeholder, see app.js for the Procyon registry.
+// Migrate module: adopt CasaOS apps into Procyon (see docs/MIGRATE.md).
+// Uses the helpers app.js puts on window.Procyon; all text via h().
+(() => {
+  const P = window.Procyon;
+  P.nav.push({ page: "migrate", label: "Migrate" });
+
+  const stateText = { running: "running", partial: "partly running", stopped: "stopped", none: "no container" };
+  const pillClass = { running: "running", partial: "created", stopped: "exited", none: "missing" };
+
+  P.pages.migrate = async (view) => {
+    const { h, api, toast, modal, icon } = P;
+    const scan = await api("GET", "/migrate/casaos");
+    const head = h("div", { class: "head" }, h("h2", {}, "Migrate from CasaOS"),
+      h("button", { class: "btn", onclick: () => P.route() }, "Rescan"));
+
+    if (!scan.found) {
+      view.replaceChildren(head, h("div", { class: "empty" },
+        "CasaOS wasn't found on this server (looked in ", h("code", {}, scan.dir), "). ",
+        "To bring apps over from a CasaOS box, install Procyon on that machine and come back here."));
+      return;
+    }
+
+    const ready = scan.apps.filter((a) => a.status === "ready");
+    const picked = new Set(ready.map((a) => a.name));
+    const rowStatus = {};
+    const go = h("button", { class: "btn primary" });
+    const setGo = () => { go.textContent = `Migrate selected (${picked.size})`; go.disabled = picked.size === 0; };
+
+    const card = (a) => {
+      const st = h("div", { class: "muted", style: "font-size:12px;white-space:pre-wrap" });
+      rowStatus[a.name] = st;
+      const box = a.status === "ready"
+        ? h("input", { type: "checkbox", style: "width:auto", checked: true, title: "Migrate this app",
+            onchange: (e) => { e.target.checked ? picked.add(a.name) : picked.delete(a.name); setGo(); } })
+        : null;
+      const badge = { migrated: "Migrated", conflict: "Name taken", error: "Can't migrate" }[a.status];
+      const kind = a.mode === "stack"
+        ? `Compose stack · ${a.services.length} container${a.services.length === 1 ? "" : "s"}`
+        : "Single container · editable form";
+      return h("div", { class: "card" },
+        h("div", { class: "card-top" }, box, icon(a.icon),
+          h("div", { style: "flex:1;min-width:0" }, h("h3", {}, a.title), h("div", { class: "sub" }, a.image || a.source))),
+        h("div", {},
+          h("span", { class: "pill " + (pillClass[a.state] || "") }, "CasaOS: " + (stateText[a.state] || a.state)), " ",
+          badge ? h("span", { class: "pill " + (a.status === "migrated" ? "running" : "exited") }, badge) : null),
+        a.status !== "error" ? h("div", { class: "muted", style: "font-size:12px" }, kind, " · becomes ", h("b", {}, a.name)) : null,
+        a.error ? h("p", { class: "err" }, a.error) : null,
+        ...(a.warnings || []).map((w) => h("p", { style: "color:var(--amber)" }, w)),
+        st,
+        h("div", { class: "actions" },
+          a.app ? h("button", { class: "btn sm", onclick: () => modal(`${a.name} · what Procyon will run`,
+            a.app.compose ? a.app.compose : JSON.stringify(a.app, null, 2)) }, "Preview") : null,
+          h("button", { class: "btn sm", onclick: () => modal("CasaOS source", a.source) }, "Source file")));
+    };
+
+    go.onclick = async () => {
+      go.disabled = true;
+      let ok = 0, failed = 0;
+      for (const name of [...picked]) {
+        const st = rowStatus[name];
+        st.style.color = ""; st.textContent = "Migrating… (stopping the CasaOS copy, then starting it in Procyon)";
+        try {
+          await api("POST", "/migrate/casaos/" + encodeURIComponent(name));
+          st.style.color = "var(--green)"; st.textContent = "Migrated."; ok++; picked.delete(name);
+        } catch (err) {
+          failed++;
+          st.style.color = "var(--red)"; st.textContent = err.message;
+          st.append(" ", h("button", { class: "link", onclick: () => modal("Migration log · " + name, err.output || err.message) }, "Show log"));
+        }
+      }
+      toast(`${ok} app${ok === 1 ? "" : "s"} migrated` + (failed ? `, ${failed} failed (their CasaOS copies were restored)` : ""), failed > 0);
+      if (!failed) setTimeout(() => P.route(), 1200); else setGo();
+    };
+    setGo();
+
+    view.replaceChildren(head,
+      h("div", { class: "form", style: "margin-bottom:18px" },
+        h("p", { style: "margin:0" }, `Found ${scan.apps.length} CasaOS app${scan.apps.length === 1 ? "" : "s"} in `, h("code", {}, scan.dir), "."),
+        h("p", { class: "muted", style: "margin:0" },
+          "Each app is stopped in CasaOS and started in Procyon with the same data folders, ports and Docker volumes. Nothing is copied or deleted, ",
+          "and CasaOS's own files are left alone. If the Procyon copy fails to start, the CasaOS copy is put back."),
+        h("p", { class: "muted", style: "margin:0" }, "On a VM, take a snapshot first. After migrating, don't start these apps from CasaOS again: both would want the same ports."),
+        ready.length ? h("div", {}, go) : h("p", { class: "muted", style: "margin:0" }, "Nothing left to migrate.")),
+      scan.apps.length ? h("div", { class: "grid" }, scan.apps.map(card)) : h("div", { class: "empty" }, "CasaOS has no installed apps."));
+  };
+
+  // Dashboard nudge while there are CasaOS apps left to migrate.
+  P.dashboardSections.push(async () => {
+    const { h, api } = P;
+    let scan;
+    try { scan = await api("GET", "/migrate/casaos"); } catch { return null; }
+    const n = scan.found ? scan.apps.filter((a) => a.status === "ready").length : 0;
+    if (!n) return null;
+    return h("div", { class: "stat", style: "margin:14px 0;display:flex;align-items:center;gap:12px;justify-content:space-between" },
+      h("div", {}, h("div", { class: "k" }, "CasaOS detected"), h("div", {}, `${n} CasaOS app${n === 1 ? " is" : "s are"} ready to move into Procyon.`)),
+      h("a", { class: "btn primary sm", href: "#/migrate" }, "Migrate"));
+  });
+})();

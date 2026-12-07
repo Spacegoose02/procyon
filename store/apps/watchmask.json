@@ -1,0 +1,10 @@
+{
+  "name": "watchmask",
+  "title": "WatchMask",
+  "category": "Media",
+  "icon": "https://raw.githubusercontent.com/Spacegoose02/WatchMask/latest/src/static/img/floppy-logo@2x.png",
+  "description": "Track movies, TV, anime, books, comics, manga and games in one place, with BingeBandit built in. Change SECRET before installing.",
+  "project": "https://github.com/Spacegoose02/WatchMask",
+  "webuiPort": 8000,
+  "compose": "services:\n  floppy:\n    image: ghcr.io/spacegoose02/watchmask:latest\n    container_name: watchmask\n    stop_grace_period: 150s\n    depends_on: [redis]\n    environment:\n      TZ: \"{{TZ}}\"\n      SECRET: \"change-me-to-a-long-random-string\"\n      REDIS_URL: redis://redis:6379\n      ADMIN_ENABLED: \"False\"\n      DEMO_ACCOUNT_ENABLED: \"False\"\n      DEBUG: \"False\"\n    volumes:\n      - \"{{APPDATA}}/watchmask/db:/floppy/db\"\n      - \"{{APPDATA}}/watchmask/backups:/floppy/backups\"\n    ports:\n      - \"8000:8000\"\n  redis:\n    image: redis:8-alpine\n    container_name: watchmask-redis\n    command: redis-server --appendonly yes --save \"\" --maxmemory 256mb --maxmemory-policy volatile-lru\n    volumes:\n      - \"{{APPDATA}}/watchmask/redis:/data\"\n"
+}

@@ -1,6 +1,26 @@
 # Handoff
 
-_Last updated: 2026-12-07 (v0.1 / Step 1)_
+_Last updated: 2026-12-07 (v0.2 in progress)_
+
+## v0.2 status (parallel threads, one PR each into main)
+
+| Piece | Status |
+|---|---|
+| Groundwork: modules, stack apps, Unraid parser (PR 3) | merged |
+| Compose and CasaOS parser (PR 4) | merged |
+| Widgets (PR 5) | merged. Endpoints inside the Spacegoose02 apps are still to do |
+| Migrate from CasaOS (PR 6) | merged |
+| Web terminal and SSH hosts (PR 7) | merged |
+| Store sources, Procyon Community with 19 Spacegoose02 apps, CasaOS store, import, multi-container form, Windows build | this PR |
+| Files page, Docker networking, AI assistant | open in their own threads |
+
+Verified for the store PR in a dev container: 162 of 162 CasaOS store apps parse and validate. The 19 community templates
+validate, and their ghcr.io images exist. Install from the Procyon index works, and so does a two-container stack.
+Import from a GitHub blob URL of an Unraid XML works. Every page loads with no JavaScript errors.
+The sandbox can't pull from ghcr.io's blob CDN, so pulling the Spacegoose02 images was not tested here.
+
+---
+
 
 ## Status
 

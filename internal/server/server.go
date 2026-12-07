@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"os"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/Spacegoose02/procyon/internal/apps"
@@ -38,6 +37,7 @@ type Server struct {
 	Version string
 	Apps    *apps.Manager
 	Config  *config.Store
+	Catalog *store.Catalog
 	Web     fs.FS
 	// Restart is called after a successful self-upgrade. Defaults to exiting
 	// so systemd (Restart=always) starts the new binary.
@@ -63,6 +63,9 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/apps/{name}/compose", a(s.appCompose))
 	mux.Handle("POST /api/apps/{name}/{action}", a(s.appAction))
 	mux.Handle("GET /api/templates", a(s.templates))
+	mux.Handle("POST /api/store/import", a(s.storeImport))
+	mux.Handle("GET /api/store/sources", a(s.getSources))
+	mux.Handle("PUT /api/store/sources", a(s.putSources))
 	mux.Handle("GET /api/system", a(s.system))
 	mux.Handle("GET /api/settings", a(s.getSettings))
 	mux.Handle("PUT /api/settings", a(s.putSettings))
@@ -145,12 +148,27 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 		"needsSetup": s.Config.NeedsSetup(),
 		"loggedIn":   s.loggedIn(r),
 		"docker":     true,
+		"modules":    s.webModules(),
 	}
 	if err := docker.Available(); err != nil {
 		resp["docker"] = false
 		resp["dockerError"] = err.Error()
 	}
 	writeJSON(w, 200, resp)
+}
+
+// webModules lists the UI feature modules: every top-level .js file except
+// app.js, sorted so load order is stable.
+func (s *Server) webModules() []string {
+	entries, _ := fs.ReadDir(s.Web, ".")
+	var mods []string
+	for _, e := range entries {
+		n := e.Name()
+		if !e.IsDir() && strings.HasSuffix(n, ".js") && n != "app.js" {
+			mods = append(mods, n)
+		}
+	}
+	return mods
 }
 
 func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
@@ -290,16 +308,67 @@ func (s *Server) opResult(w http.ResponseWriter, out string, err error) {
 }
 
 func (s *Server) templates(w http.ResponseWriter, r *http.Request) {
-	list, err := store.List()
-	if err != nil {
-		writeErr(w, 500, err)
-		return
-	}
 	set := s.Config.Get()
+	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+	defer cancel()
+	list, statuses := s.Catalog.Load(ctx, set.StoreSources, r.URL.Query().Get("refresh") == "1")
 	for i := range list {
 		store.Fill(&list[i].App, set.AppDataRoot, set.Timezone)
 	}
-	writeJSON(w, 200, list)
+	writeJSON(w, 200, map[string]any{"templates": list, "sources": statuses})
+}
+
+// storeImport turns a pasted Unraid XML, compose file or template URL into a
+// template the install form can open.
+func (s *Server) storeImport(w http.ResponseWriter, r *http.Request) {
+	var body struct{ URL, Text string }
+	if err := readJSON(r, &body); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	data, name := []byte(body.Text), "app"
+	if u := strings.TrimSpace(body.URL); u != "" {
+		if !strings.HasPrefix(u, "https://") && !strings.HasPrefix(u, "http://") {
+			writeErr(w, 400, errors.New("URL must start with http:// or https://"))
+			return
+		}
+		b, err := store.Download(r.Context(), nil, store.RawURL(u), 2<<20)
+		if err != nil {
+			writeErr(w, 502, err)
+			return
+		}
+		data, name = b, store.NameFromURL(u)
+	}
+	if len(strings.TrimSpace(string(data))) == 0 {
+		writeErr(w, 400, errors.New("paste a template or enter a URL"))
+		return
+	}
+	t, err := store.ParseAny(data, name)
+	if err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	set := s.Config.Get()
+	store.Fill(&t.App, set.AppDataRoot, set.Timezone)
+	t.Source, t.ID = "Imported", "imported/"+t.Name
+	writeJSON(w, 200, t)
+}
+
+func (s *Server) getSources(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, s.Config.Get().StoreSources)
+}
+
+func (s *Server) putSources(w http.ResponseWriter, r *http.Request) {
+	var src []store.Source
+	if err := readJSON(r, &src); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	if err := s.Config.SetSources(src); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	s.getSources(w, r)
 }
 
 func (s *Server) system(w http.ResponseWriter, r *http.Request) {
@@ -312,7 +381,7 @@ func (s *Server) system(w http.ResponseWriter, r *http.Request) {
 		"memory":   memInfo(),
 		"load":     loadAvg(),
 		"uptime":   uptime(),
-		"disks":    []any{diskUsage("/"), diskUsage(set.AppDataRoot)},
+		"disks":    disks("/", set.AppDataRoot),
 	})
 }
 
@@ -376,68 +445,4 @@ func (s *Server) upgradeApply(w http.ResponseWriter, r *http.Request) {
 		}
 		os.Exit(0)
 	}()
-}
-
-// --- tiny /proc readers (Linux only) ---
-
-func memInfo() map[string]uint64 {
-	b, err := os.ReadFile("/proc/meminfo")
-	res := map[string]uint64{}
-	if err != nil {
-		return res
-	}
-	for _, line := range strings.Split(string(b), "\n") {
-		f := strings.Fields(line)
-		if len(f) < 2 {
-			continue
-		}
-		var v uint64
-		for _, c := range f[1] {
-			v = v*10 + uint64(c-'0')
-		}
-		switch f[0] {
-		case "MemTotal:":
-			res["total"] = v * 1024
-		case "MemAvailable:":
-			res["available"] = v * 1024
-		}
-	}
-	return res
-}
-
-func loadAvg() string {
-	b, _ := os.ReadFile("/proc/loadavg")
-	f := strings.Fields(string(b))
-	if len(f) < 3 {
-		return ""
-	}
-	return strings.Join(f[:3], " ")
-}
-
-func uptime() string {
-	b, _ := os.ReadFile("/proc/uptime")
-	f := strings.Fields(string(b))
-	if len(f) == 0 {
-		return ""
-	}
-	d, err := time.ParseDuration(strings.SplitN(f[0], ".", 2)[0] + "s")
-	if err != nil {
-		return ""
-	}
-	return (d.Truncate(time.Minute)).String()
-}
-
-func diskUsage(path string) map[string]any {
-	var st syscall.Statfs_t
-	p := path
-	// Walk up to an existing parent so a not-yet-created appdata folder still reports.
-	for {
-		if err := syscall.Statfs(p, &st); err == nil || p == "/" {
-			break
-		}
-		p = p[:max(strings.LastIndex(p, "/"), 1)]
-	}
-	total := st.Blocks * uint64(st.Bsize)
-	free := st.Bavail * uint64(st.Bsize)
-	return map[string]any{"path": path, "total": total, "free": free}
 }

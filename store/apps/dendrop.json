@@ -1,0 +1,165 @@
+{
+  "name": "dendrop",
+  "title": "Dendrop",
+  "image": "ghcr.io/spacegoose02/dendrop:latest",
+  "icon": "https://raw.githubusercontent.com/Spacegoose02/dendrop/main/packages/desktop/build/icon.png",
+  "description": "Private, self-hosted chat for family and friends: DMs, group chats, chat servers, end-to-end encryption, and voice and video calls. One container: the web app, the API and the call server are all in it. Sign in with TinyAuth (or any OpenID Connect provider) or a username and password.",
+  "webuiPort": 8080,
+  "ports": [
+    {
+      "host": 8080,
+      "container": 8080,
+      "protocol": "tcp",
+      "label": "Web UI port",
+      "desc": "The web app and API. Put this behind your reverse proxy with HTTPS (calls need it too, and go through the same address)."
+    },
+    {
+      "host": 7881,
+      "container": 7881,
+      "protocol": "tcp",
+      "label": "Calls TCP port",
+      "desc": "Call audio and video, fallback when UDP is blocked. Host and container port must be the same number. Forward it on your router for calls away from home."
+    },
+    {
+      "host": 7882,
+      "container": 7882,
+      "protocol": "udp",
+      "label": "Calls UDP port",
+      "desc": "Call audio and video. Host and container port must be the same number. Forward it (UDP) on your router for calls away from home."
+    }
+  ],
+  "volumes": [
+    {
+      "host": "{{APPDATA}}/dendrop",
+      "container": "/data",
+      "label": "Appdata",
+      "desc": "The database, uploaded files and keys. Back this folder up."
+    },
+    {
+      "host": "/mnt/user/backups/dendrop",
+      "container": "/backups",
+      "label": "Backups",
+      "desc": "Where Dendrop's own backups go (database and uploads, as .tar.gz). A share on the array keeps them off the appdata disk. Set them up in Instance admin, Backups. See docs/BACKUPS.md."
+    }
+  ],
+  "env": [
+    {
+      "key": "DENDROP_BACKUP_DIR",
+      "value": "/backups",
+      "label": "Backup folder",
+      "desc": "The folder inside the container that backups are written to. Leave it as /backups to use the Backups path above."
+    },
+    {
+      "key": "DENDROP_PUBLIC_URL",
+      "value": "",
+      "label": "Public address",
+      "desc": "The address people use, e.g. https://chat.example.com. Needed for TinyAuth sign-in and secure cookies."
+    },
+    {
+      "key": "DENDROP_HTTPS",
+      "value": "",
+      "label": "HTTPS",
+      "desc": "Leave empty behind a reverse proxy or Tailscale. Set to self-signed to serve https:// on the Web UI port yourself (browsers warn once per device), so encryption and calls work without a proxy. Then open https://IP:PORT. See docs/HTTPS.md."
+    },
+    {
+      "key": "DENDROP_OIDC_ISSUER",
+      "value": "",
+      "label": "TinyAuth issuer",
+      "desc": "Your TinyAuth address, e.g. https://auth.example.com. Leave empty to sign in with usernames and passwords only."
+    },
+    {
+      "key": "DENDROP_OIDC_CLIENT_ID",
+      "value": "",
+      "label": "TinyAuth client ID",
+      "desc": "From the OIDC client you add in TinyAuth, with redirect URL https://YOUR-ADDRESS/api/auth/oidc/callback"
+    },
+    {
+      "key": "DENDROP_OIDC_CLIENT_SECRET",
+      "value": "",
+      "label": "TinyAuth client secret",
+      "desc": "From the same TinyAuth OIDC client.",
+      "secret": true
+    },
+    {
+      "key": "DENDROP_GOOGLE_CLIENT_ID",
+      "value": "",
+      "label": "Google client ID",
+      "desc": "Optional: Sign in with Google. An OAuth client from Google Cloud with redirect URI https://YOUR-ADDRESS/api/auth/google/callback (see docs/SIGN-IN.md)."
+    },
+    {
+      "key": "DENDROP_GOOGLE_CLIENT_SECRET",
+      "value": "",
+      "label": "Google client secret",
+      "desc": "From the same Google OAuth client.",
+      "secret": true
+    },
+    {
+      "key": "DENDROP_OIDC_ADMIN_GROUP",
+      "value": "",
+      "label": "TinyAuth admin group",
+      "desc": "Members of this group become super admins. Optional."
+    },
+    {
+      "key": "DENDROP_CALLS",
+      "value": "on",
+      "label": "Calls",
+      "desc": "on or off. Off hides the call buttons and doesn't start the call server."
+    },
+    {
+      "key": "DENDROP_CALLS_IP",
+      "value": "",
+      "label": "Calls public IP",
+      "desc": "Leave empty: the call server finds your public IP itself. Set it if that fails, e.g. no internet at start-up."
+    },
+    {
+      "key": "DENDROP_LOCAL_LOGIN",
+      "value": "true",
+      "label": "Username and password sign-in",
+      "desc": "true or false. On so the first (admin) account can be made; turn off once everyone uses TinyAuth."
+    },
+    {
+      "key": "DENDROP_MAX_UPLOAD_MB",
+      "value": "25",
+      "label": "Max upload (MB)",
+      "desc": "Largest file a message can carry."
+    },
+    {
+      "key": "DENDROP_PUSH_ALLOW_HTTP",
+      "value": "false",
+      "label": "Allow http:// push",
+      "desc": "Only for phones that use ntfy instead of the built-in notifications: true if your own ntfy server is on the home network over plain http."
+    },
+    {
+      "key": "DENDROP_APNS_KEY_FILE",
+      "value": "",
+      "label": "Apple push key file",
+      "desc": "For the iPhone app: path inside the container to your APNs .p8 key, e.g. /data/AuthKey_ABCDE12345.p8 (put the file in the appdata folder). See packages/ios/README.md."
+    },
+    {
+      "key": "DENDROP_APNS_KEY_ID",
+      "value": "",
+      "label": "Apple push key ID",
+      "desc": "For the iPhone app: the 10-character Key ID shown next to the APNs key in your Apple developer account."
+    },
+    {
+      "key": "DENDROP_APNS_TEAM_ID",
+      "value": "",
+      "label": "Apple team ID",
+      "desc": "For the iPhone app: your Apple developer Team ID (Membership details)."
+    },
+    {
+      "key": "PUID",
+      "value": "99",
+      "label": "PUID",
+      "desc": "User the server runs as (99 is nobody)."
+    },
+    {
+      "key": "PGID",
+      "value": "100",
+      "label": "PGID",
+      "desc": "Group the server runs as (100 is users)."
+    }
+  ],
+  "category": "Social",
+  "project": "https://github.com/Spacegoose02/dendrop"
+}
