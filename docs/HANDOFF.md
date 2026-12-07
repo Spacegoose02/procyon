@@ -23,7 +23,7 @@ Step 1 (Docker app manager) is complete and tested locally. No release has been 
 
 ## Next actions
 
-1. **Tag `v0.1.0`** after merging. The Release workflow builds `procyon-linux-{amd64,arm64}` and `checksums.txt`.
+1. **Releases:** push a `v*` tag, or create the release in the GitHub UI. The Release workflow builds `procyon-linux-{amd64,arm64}` and `checksums.txt` and attaches them, including to a release that already exists. To rebuild a tag, run the Release workflow manually (Actions → Release → Run workflow) and enter the tag.
 2. **Test the installer on a fresh Debian 12 VM.** Not the CasaOS VM, because both use port 80 and that VM is the Step 2 migration test bed.
    While the repo is private, pass a token:
    `curl -fsSL -H "Authorization: Bearer $TOKEN" https://raw.githubusercontent.com/Spacegoose02/procyon/main/scripts/install.sh | sudo PROCYON_GITHUB_TOKEN=$TOKEN bash`
