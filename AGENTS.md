@@ -63,7 +63,7 @@ The dev server needs a running Docker daemon. Without one, the UI loads and show
 New features are modules, so they don't collide with each other:
 - **Go:** a package under `internal/<module>/` implementing `server.Module` (`Routes(mux, authed)`), with API paths under `/api/<module>/`,
   wired into `Modules:` in `cmd/procyon/main.go`.
-- **Web:** `web/<module>.js` registers on `window.Procyon` (`pages`, `nav`, `appActions`, `dashboardSections`, `appFormSections`).
+- **Web:** `web/<module>.js` registers on `window.Procyon` (`pages`, `nav`, `appActions`, `dashboardSections`, `appFormSections`, `settingsSections`).
   The server lists every `web/*.js` except `app.js` in `/api/status`, and `app.js` loads them, so you never need to edit `index.html`.
 
 ## Conventions

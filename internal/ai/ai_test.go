@@ -205,3 +205,22 @@ func TestSettingsHideKey(t *testing.T) {
 		t.Fatal("bad URL accepted")
 	}
 }
+
+func TestTestEndpointUsesSavedKey(t *testing.T) {
+	mod := newTestModule(t)
+	if err := mod.settings.update(Settings{Provider: "anthropic", AnthropicKey: "saved"}, false); err != nil {
+		t.Fatal(err)
+	}
+	var gotKey string
+	mod.newProvider = func(s Settings) Provider {
+		gotKey = s.AnthropicKey
+		return &script{replies: []Message{{Role: "assistant", Text: "Hello from the test model."}}}
+	}
+	mux := http.NewServeMux()
+	mod.Routes(mux, func(f http.HandlerFunc) http.Handler { return f })
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest("POST", "/api/ai/test", strings.NewReader(`{"provider":"anthropic"}`)))
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Hello from the test model") || gotKey != "saved" {
+		t.Fatalf("code %d body %s key %q", rec.Code, rec.Body.String(), gotKey)
+	}
+}
