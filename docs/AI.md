@@ -79,4 +79,4 @@ Outputs over 12 KB are cut, so tail logs yourself.
 
 ![Assistant asking for approval](screenshots/12-assistant.png)
 
-![AI settings](screenshots/21-ai-settings.png)
+![AI settings in Settings](screenshots/14-settings.png)

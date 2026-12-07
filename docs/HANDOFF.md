@@ -81,4 +81,4 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 |---|---|
 | 01–06 | first-run setup, dashboard, App Store, install form, multi-container form, import |
 | 07–14 | terminal, files, logs, networks, shares, assistant, migrate, settings |
-| 15–21 | widgets, add widget, app network section, file editor, logs Problems, share access, AI settings |
+| 15–20 | widgets, add widget, app network section, file editor, logs Problems, share access |
