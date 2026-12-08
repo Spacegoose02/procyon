@@ -88,10 +88,15 @@ type PoolState struct {
 	// Retired lists data disk numbers removed while parity existed. SnapRAID
 	// keeps them pointed at an empty folder, the documented way to drop a
 	// disk, and the next sync runs with -E (force empty).
-	Retired    []int      `json:"retired,omitempty"`
-	ForceEmpty bool       `json:"forceEmpty,omitempty"`
-	LastSync   *ParityRun `json:"lastSync,omitempty"`
-	LastScrub  *ParityRun `json:"lastScrub,omitempty"`
+	Retired    []int `json:"retired,omitempty"`
+	ForceEmpty bool  `json:"forceEmpty,omitempty"`
+	// UseSystem adds a folder on the system disk (DiskRoot/disk0) to the
+	// pool, for servers with one disk or spare room on the OS disk. New
+	// files only go there while it has more than SystemReserveGB free.
+	UseSystem       bool       `json:"useSystem,omitempty"`
+	SystemReserveGB int        `json:"systemReserveGB,omitempty"`
+	LastSync        *ParityRun `json:"lastSync,omitempty"`
+	LastScrub       *ParityRun `json:"lastScrub,omitempty"`
 }
 
 func (st PoolState) members(role string) []Member {
@@ -103,6 +108,41 @@ func (st PoolState) members(role string) []Member {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Index < out[j].Index })
 	return out
+}
+
+// dataCount counts data branches, the system disk folder included.
+func (st PoolState) dataCount() int {
+	n := len(st.members("data"))
+	if st.UseSystem {
+		n++
+	}
+	return n
+}
+
+// systemMember is the system disk folder as a pseudo-member (disk0).
+func (m *Module) systemPath() string { return filepath.Join(m.DiskRoot, "disk0") }
+
+// MinSystemReserveGB is the least free space kept for Debian and Docker
+// when the system disk is in the pool.
+const MinSystemReserveGB = 20
+
+// systemReserve is the reserve in use: 50 GB until the user picks one.
+func (st PoolState) systemReserve() int {
+	if st.SystemReserveGB == 0 {
+		return 50
+	}
+	return max(st.SystemReserveGB, MinSystemReserveGB)
+}
+
+func (m *Module) systemSize() int64 {
+	root := m.SystemRoot
+	if root == "" {
+		root = "/"
+	}
+	if u := usage(root); u != nil {
+		return int64(u.Size)
+	}
+	return 0
 }
 
 func (m *Module) stateFile() string { return filepath.Join(m.Dir, "storage.json") }
@@ -139,6 +179,9 @@ func (m *Module) memberPath(mb Member) string { return filepath.Join(m.DiskRoot,
 func (m *Module) poolRoleOfTarget(target string) string {
 	if m.PoolPath != "" && target == m.PoolPath {
 		return "the merged pool"
+	}
+	if target == m.systemPath() {
+		return "disk0"
 	}
 	st, err := m.loadPool()
 	if err != nil {
@@ -196,6 +239,33 @@ type Pool struct {
 	// Candidates are partitions that can be added: formatted, not on the
 	// system disk, not in use, and mounted nowhere or under MountRoot.
 	Candidates []Partition `json:"candidates"`
+	// System is the disk Debian runs from. It never joins the pool, but the
+	// Pool tab shows it so it's clear where the OS, Docker and app data live.
+	System *SystemDisk `json:"system,omitempty"`
+	// Unformatted lists other disks with nothing usable on them yet, so the
+	// UI can point at Format instead of saying "nothing to add".
+	Unformatted []string `json:"unformatted"`
+	// Busy lists other disks that are in use outside the pool (mounted
+	// elsewhere, LVM, RAID), with the reason.
+	Busy []string `json:"busy"`
+}
+
+// SystemDisk is the OS disk as shown on the Pool tab.
+type SystemDisk struct {
+	Name    string  `json:"name"`
+	Model   string  `json:"model,omitempty"`
+	Size    int64   `json:"size"`
+	Usage   *Usage  `json:"usage,omitempty"` // of /
+	AppData string  `json:"appData,omitempty"`
+	Health  *Health `json:"health,omitempty"`
+	// InPool is set when its free space is part of the pool (disk0).
+	InPool    bool   `json:"inPool"`
+	Path      string `json:"path"` // DiskRoot/disk0
+	ReserveGB int    `json:"reserveGB"`
+	// Space used by the big consumers, in bytes (-1 = unknown).
+	Docker    int64 `json:"docker"`
+	AppBytes  int64 `json:"appBytes"`
+	PoolBytes int64 `json:"poolBytes"`
 }
 
 func (m *Module) mountedAt(target string) (fstype string, ok bool) {
@@ -253,17 +323,44 @@ func (m *Module) GetPool(ctx context.Context) (Pool, error) {
 	sort.Slice(p.Data, func(i, j int) bool { return p.Data[i].Index < p.Data[j].Index })
 	sort.Slice(p.Parity, func(i, j int) bool { return p.Parity[i].Index < p.Parity[j].Index })
 	members := m.poolRoles()
+	p.Unformatted, p.Busy = []string{}, []string{}
 	for _, d := range disks {
 		if d.System {
+			if p.System == nil {
+				root := m.SystemRoot
+				if root == "" {
+					root = "/"
+				}
+				p.System = &SystemDisk{Name: d.Name, Model: d.Model, Size: d.Size, Usage: usage(root),
+					InPool: st.UseSystem, Path: m.systemPath(), ReserveGB: st.systemReserve()}
+				if m.AppData != nil {
+					p.System.AppData = m.AppData()
+				}
+				p.System.Docker, p.System.AppBytes, p.System.PoolBytes = m.systemBreakdown(ctx, p.System.AppData, st.UseSystem)
+				if m.has("smartctl") {
+					h := m.cachedHealth(ctx, d.Path)
+					p.System.Health = &h
+				}
+			}
 			continue
 		}
+		inPool, usable := false, false
 		for _, part := range d.Partitions {
 			if _, in := members[part.UUID]; in {
+				inPool = true
 				continue
 			}
 			if m.candidateErr(part) == nil {
+				usable = true
 				p.Candidates = append(p.Candidates, part)
 			}
+		}
+		switch {
+		case inPool || usable:
+		case d.Busy != "":
+			p.Busy = append(p.Busy, d.Name+": "+d.Busy)
+		default:
+			p.Unformatted = append(p.Unformatted, d.Name)
 		}
 	}
 	return p, nil
@@ -346,6 +443,9 @@ func (m *Module) AddDisk(ctx context.Context, partition, role string) (Member, e
 			if dm.Size > p.Size {
 				return Member{}, fmt.Errorf("a parity disk must be at least as big as the biggest data disk (%s is bigger)", dm.Name())
 			}
+		}
+		if st.UseSystem && m.systemSize() > p.Size {
+			return Member{}, errors.New("a parity disk must be at least as big as the system disk while the system disk is in the pool")
 		}
 	} else {
 		for _, pm := range parity {
@@ -464,6 +564,11 @@ func (m *Module) branches(st PoolState) []string {
 	for _, mb := range st.members("data") {
 		out = append(out, m.memberPath(mb))
 	}
+	if st.UseSystem {
+		// Per-branch minfreespace keeps new files off the system disk
+		// before Debian and Docker run short of room.
+		out = append(out, fmt.Sprintf("%s=RW,%dG", m.systemPath(), st.systemReserve()))
+	}
 	return out
 }
 
@@ -536,4 +641,51 @@ func (m *Module) applyPool(ctx context.Context, st PoolState) error {
 		}
 	}
 	return m.writeSnapraidConf(st)
+}
+
+// SetSystemInPool adds the system disk's free space to the pool (or takes
+// it out). Files written there stay in DiskRoot/disk0 on the system disk
+// when it leaves.
+func (m *Module) SetSystemInPool(ctx context.Context, on bool, reserveGB int) (PoolState, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if reserveGB < MinSystemReserveGB || reserveGB > 100000 {
+		return PoolState{}, fmt.Errorf("keep at least %d GB free for the system", MinSystemReserveGB)
+	}
+	st, err := m.loadPool()
+	if err != nil {
+		return st, err
+	}
+	if on && !m.has("mergerfs") {
+		return st, errors.New("mergerfs isn't installed. Install it from the Pool tab, or: sudo apt install mergerfs")
+	}
+	if m.currentJob() != nil {
+		return st, errors.New("a parity job is running; wait for it to finish")
+	}
+	next := st
+	next.SystemReserveGB = reserveGB
+	parity := st.members("parity")
+	if on && !st.UseSystem {
+		for _, pm := range parity {
+			if m.systemSize() > pm.Size {
+				return st, fmt.Errorf("the system disk is bigger than parity disk %s, so SnapRAID couldn't protect it", pm.Name())
+			}
+		}
+		if _, mounted := m.mountedAt(m.systemPath()); mounted {
+			return st, fmt.Errorf("something is mounted at %s", m.systemPath())
+		}
+		if err := os.MkdirAll(m.systemPath(), 0o755); err != nil {
+			return st, err
+		}
+		next.Retired = slices.DeleteFunc(slices.Clone(st.Retired), func(i int) bool { return i == 0 })
+	}
+	if !on && st.UseSystem && len(parity) > 0 {
+		next.Retired = append(slices.Clone(st.Retired), 0)
+		next.ForceEmpty = true
+	}
+	next.UseSystem = on
+	if err := m.applyPool(ctx, next); err != nil {
+		return st, err
+	}
+	return next, m.savePool(next)
 }

@@ -295,8 +295,51 @@
   const runText = (r) => !r ? "Never" : r.skipped ? "Skipped" : !r.finished ? "Running" : r.ok ? "OK" : "Failed";
   const runClass = (r) => !r ? "" : r.skipped ? "warn" : r.ok ? "good" : "bad";
 
+  function systemDialog(pool, reload) {
+    const h = P.h;
+    const sd = pool.system;
+    let reserve = sd.reserveGB || 50;
+    const free = sd.usage ? sd.usage.avail : 0;
+    const left = h("span", {});
+    const drawLeft = () => left.textContent = free ? `About ${size(Math.max(free - reserve * 1e9, 0))} of today's ${size(free)} free becomes pool space.` : "";
+    drawLeft();
+    dialog(sd.inPool ? "System disk in the pool" : "Use the system disk in the pool", () => [
+      h("p", { style: "margin:0" }, sd.inPool
+        ? `The free space on ${sd.name} is part of ${pool.path} as disk0 (${sd.path}).`
+        : `Adds a folder on ${sd.name} (${sd.path}) to ${pool.path}, so its free space holds pool files. Good for a one-disk server, or while you add more disks.`),
+      field("Keep free for Debian, Docker and app data (GB)", h("input", { type: "number", min: 20, value: reserve, oninput: (e) => { reserve = Number(e.target.value); drawLeft(); } }),
+        "New pool files stop going to the system disk once its free space drops to this. Existing files aren't moved."),
+      h("div", { class: "hint" }, left),
+      pool.parity.length ? null : h("div", { class: "st-banner", style: "margin:0" }, "Files here aren't protected until you add a parity disk at least as big as this disk. Back up anything important."),
+      sd.inPool ? h("div", { class: "hint" }, "Taking it out keeps its files in ", h("code", {}, sd.path), "; they just leave ", h("code", {}, pool.path), ".") : null,
+    ], async () => {
+      await P.api("PUT", "/storage/pool/system", { inPool: true, reserveGB: reserve });
+      P.toast(sd.inPool ? "Reserve saved" : `${sd.name}'s free space is now in the pool`); reload();
+    }, sd.inPool ? "Save" : "Add to pool");
+  }
+
+  // nextSteps explains what to do when there is nothing to add yet.
+  function nextSteps(pool) {
+    const h = P.h;
+    const sys = pool.system ? `${pool.system.name}, the system disk,` : "The system disk";
+    const items = [h("li", {}, pool.system && !pool.system.inPool
+      ? [`${sys} isn't offered as a disk because Debian runs from it, but its free space can still hold pool files: `,
+        h("a", { href: "#/storage/pool", onclick: (e) => { e.preventDefault(); document.querySelectorAll("dialog").forEach((d) => d.close()); systemDialog(pool, () => P.route()); } }, "use the system disk in the pool"), "."]
+      : `${sys} already lends its free space to the pool.`)];
+    if (pool.unformatted.length) items.push(h("li", {}, `${pool.unformatted.join(", ")} ${pool.unformatted.length > 1 ? "have" : "has"} no filesystem yet. `,
+      h("a", { href: "#/storage/disks" }, "Format it on the Disks tab"), ", then come back."));
+    for (const b of pool.busy) items.push(h("li", {}, b));
+    if (!pool.unformatted.length && !pool.busy.length) items.push(h("li", {}, "No other disks were found. Connect another drive (any size) to start a pool. Once it shows up on the ",
+      h("a", { href: "#/storage/disks" }, "Disks tab"), ", format it, then add it here."));
+    return h("ul", { class: "hint", style: "margin:0;padding-left:18px;display:grid;gap:6px" }, items);
+  }
+
   function addDiskDialog(pool, reload) {
     const h = P.h;
+    if (!pool.candidates.length) {
+      dialog("Add a disk to the pool", () => [h("p", { style: "margin:0" }, "There's no disk ready to add yet."), nextSteps(pool)], null);
+      return;
+    }
     const req = { partition: pool.candidates[0] ? pool.candidates[0].name : "", role: "data" };
     const hint = h("div", { class: "hint" });
     const drawHint = () => hint.replaceChildren(req.role === "data"
@@ -304,9 +347,8 @@
       : "Holds the SnapRAID parity file. It must be empty and at least as big as your biggest data disk. Format it first if it isn't.");
     drawHint();
     dialog("Add a disk to the pool", () => [
-      pool.candidates.length ? field("Partition", h("select", { onchange: (e) => (req.partition = e.target.value) }, pool.candidates.map((c) =>
-        h("option", { value: c.name }, `${c.name} · ${c.label || "no label"} · ${c.fstype} · ${size(c.size)}${c.mounts.length ? " · now at " + c.mounts[0] : ""}`))))
-        : h("p", { class: "muted" }, "No free partitions. Format a disk on the Disks tab first."),
+      field("Partition", h("select", { onchange: (e) => (req.partition = e.target.value) }, pool.candidates.map((c) =>
+        h("option", { value: c.name }, `${c.name} · ${c.label || "no label"} · ${c.fstype} · ${size(c.size)}${c.mounts.length ? " · now at " + c.mounts[0] : ""}`)))),
       field("Role", h("select", { onchange: (e) => { req.role = e.target.value; drawHint(); } },
         h("option", { value: "data" }, "Data disk"), h("option", { value: "parity", disabled: pool.parity.length >= 2 }, "Parity disk"))),
       hint,
@@ -359,7 +401,7 @@
     const ls = pool.lastSync;
     parts.push(h("div", { class: "stats" },
       h("div", { class: "stat" }, h("div", { class: "k" }, "Pool"),
-        h("div", { class: "v" }, u ? `${size(u.avail)} free` : pool.data.length ? "Not mounted" : "Empty"),
+        h("div", { class: "v" }, u ? `${size(u.avail)} free` : pool.data.length || (pool.system && pool.system.inPool) ? "Not mounted" : "Empty"),
         h("div", { class: "hint" }, u ? `${size(u.used)} used of ${size(u.size)} · ` : "", h("code", {}, pool.path)),
         u ? h("div", { class: "bar" }, h("i", { style: `width:${(u.used / u.size * 100).toFixed(1)}%` })) : null),
       stat("Protection", prot, pool.parity.length ? "SnapRAID: one disk per parity can fail and be rebuilt" : "Add a parity disk to survive a disk failure"),
@@ -393,11 +435,40 @@
       h("thead", {}, h("tr", {}, [["Disk"], ["Device", "hide-sm"], ["Space"], [""], ["", "act"]].map(([c, cls]) => h("th", { class: cls || "" }, c)))), h("tbody", {}, rows))
       : h("div", { class: "empty", style: "padding:20px;margin-bottom:20px" }, empty);
 
+    if (pool.system) {
+      const sd = pool.system, su = sd.usage, hl = sd.health;
+      parts.push(h("div", { class: "head" }, h("h3", { style: "margin:0" }, "System disk")));
+      parts.push(h("table", { class: "st-table", style: "margin-bottom:20px" }, h("tbody", {}, h("tr", {},
+        h("td", {}, h("b", {}, sd.name), h("div", { class: "sub" }, "/")),
+        h("td", { class: "hide-sm" }, h("div", {}, sd.model || size(sd.size)),
+          h("div", { class: "hint" }, [["Docker", sd.docker], ["App data", sd.appBytes], sd.inPool ? ["Pool files", sd.poolBytes] : null].filter((x) => x && x[1] >= 0)
+            .map(([k, v]) => `${k} ${size(v)}`).join(" · ") || "Debian, Docker and app data")),
+        h("td", { style: "min-width:170px" }, su ? h("div", {}, h("div", { class: "hint" }, `${size(su.used)} of ${size(su.size)} · ${size(su.avail)} free`),
+          h("div", { class: "bar" }, h("i", { style: `width:${(su.used / su.size * 100).toFixed(1)}%` }))) : null),
+        h("td", {}, h("div", { class: "st-chips", style: "margin:0" }, sd.inPool
+          ? h("span", { class: "st-chip good", title: `New pool files go here while it has more than ${sd.reserveGB} GB free` }, `disk0 · keeps ${sd.reserveGB} GB free`)
+          : h("span", { class: "st-chip sys" }, "Not in pool"),
+          hl && hl.temp ? h("span", { class: "st-chip " + tempClass(hl.temp, "ssd") }, `${hl.temp} °C`) : null,
+          hl ? h("span", { class: "st-chip " + (HEALTH[hl.status] || HEALTH.unknown)[1] }, (HEALTH[hl.status] || HEALTH.unknown)[0]) : null)),
+        h("td", { class: "act" }, sd.inPool
+          ? [h("button", { class: "btn sm", onclick: () => systemDialog(pool, reload) }, "Reserve"), " ",
+            h("button", { class: "btn sm danger", onclick: async (e) => {
+              if (!confirm(`Take ${sd.name} out of the pool? Its files stay in ${sd.path} but leave ${pool.path}.`)) return;
+              e.target.disabled = true;
+              try { await P.api("PUT", "/storage/pool/system", { inPool: false, reserveGB: sd.reserveGB }); P.toast(`${sd.name} left the pool`); } catch (ex) { P.toast(ex.message, true); }
+              reload();
+            } }, "Remove")]
+          : h("button", { class: "btn sm", disabled: !pool.mergerfs, onclick: () => systemDialog(pool, reload) }, "Use in pool"))))));
+    }
     parts.push(h("div", { class: "head" }, h("h3", { style: "margin:0" }, "Data disks"),
       h("button", { class: "btn primary", disabled: !pool.mergerfs, onclick: () => addDiskDialog(pool, reload) }, "Add disk")));
-    parts.push(table(pool.data.map(memberRow), "No data disks yet. Format disks on the Disks tab, then add them here. Mixed sizes are fine."));
+    parts.push(pool.data.length || (pool.system && pool.system.inPool) ? (pool.data.length ? table(pool.data.map(memberRow), "") : h("div", { class: "empty", style: "padding:16px;margin-bottom:20px;text-align:left" },
+        `The pool is the system disk's free space for now. Add more disks any time; they join ${pool.path} and their files show up there.`))
+      : h("div", { class: "empty", style: "padding:20px;margin-bottom:20px;text-align:left;display:grid;gap:10px" },
+        h("div", { style: "color:var(--text)" }, "No data disks yet. Add disks of any size and they join into one folder, ", h("code", {}, pool.path), "."),
+        pool.candidates.length ? h("div", {}, `${pool.candidates.length} partition${pool.candidates.length > 1 ? "s are" : " is"} ready: press Add disk.`) : nextSteps(pool)));
 
-    const job = (kind, label) => h("button", { class: "btn sm", disabled: !!pool.job || !pool.snapraid || !pool.parity.length || !pool.data.length, onclick: async (e) => {
+    const job = (kind, label) => h("button", { class: "btn sm", disabled: !!pool.job || !pool.snapraid || !pool.parity.length || !(pool.data.length || (pool.system && pool.system.inPool)), onclick: async (e) => {
       e.target.disabled = true;
       try { await P.api("POST", "/storage/parity/" + kind); P.toast(`Parity ${kind} started`); } catch (ex) { P.toast(ex.message, true); }
       reload();

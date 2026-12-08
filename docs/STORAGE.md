@@ -56,6 +56,20 @@ disk keeps its files, which show up in `/mnt/user` right away. A parity disk mus
 biggest data disk, and a data disk can't be bigger than the parity disk. Members are tracked by filesystem UUID, so it
 doesn't matter if `sdb` becomes `sdc` after a reboot. Disks on the system disk are never offered.
 
+**System disk.** The disk Debian runs from is shown at the top of the Pool tab with its free space and what uses it
+(Docker in `/var/lib/docker` and the app data folder, measured with `du` and cached for ten minutes). It is never formatted
+or offered as a pool disk, but **Use in pool** lends its free space to the pool: Procyon adds the folder `/mnt/disk0` on
+the system disk as a mergerfs branch with its own free-space floor (`/mnt/disk0=RW,50G`, default 50 GB, at least
+20 GB), so new pool files stop going there before Debian and Docker run short. This makes a one-disk server useful, and
+on a bigger server it's spare room. Without parity those files aren't protected. With parity, the system disk is also
+SnapRAID data disk `d0`, and parity disks must be at least as big as it. Taking it out keeps its files in `/mnt/disk0`.
+Folders on the system disk can also be shared directly from the Shares page.
+
+![System disk on a one-disk server](screenshots/13-storage-system-disk.png)
+
+When there's nothing to add, the Add disk dialog and the empty state say why: the system disk can't be a pool disk (with
+a link to use its space instead), which disks still need formatting, and which are in use elsewhere.
+
 **Removing a disk.** The disk leaves `/mnt/user` and is unmounted. Its files stay on it. When parity exists, the removed
 disk's slot is pointed at an empty folder (SnapRAID's documented way to drop a disk) and the next sync runs with `-E`.
 Parity levels are removed from the top (parity2 before parity1). Pool disks can't be unmounted or mounted elsewhere
@@ -120,13 +134,14 @@ The **Mounts** tab lists real filesystems (disks, mergerfs, NFS, SMB, ...) with 
 | POST | `/api/storage/pool/disks` | `{"partition":"sdb1","role":"data"\|"parity"}` |
 | DELETE | `/api/storage/pool/disks/{name}` | `disk2`, `parity1`, ... |
 | PUT | `/api/storage/pool/settings` | the settings above |
+| PUT | `/api/storage/pool/system` | `{"inPool":true,"reserveGB":50}` |
 | POST | `/api/storage/parity/{sync\|scrub}` | starts a background job |
 | GET | `/api/storage/parity/status` | `snapraid status` output |
 | POST | `/api/storage/tools/install` | `apt-get install mergerfs snapraid` |
 
 AI tools: `storage_disks`, `storage_smart`, `storage_mounts`, `storage_pool`, `storage_parity_status` (read-only), and
 `storage_selftest`, `storage_mount`, `storage_unmount`, `storage_format`, `storage_pool_add_disk`,
-`storage_pool_remove_disk`, `storage_pool_settings`, `storage_parity_run` (each needs approval).
+`storage_pool_remove_disk`, `storage_pool_settings`, `storage_pool_system_disk`, `storage_parity_run` (each needs approval).
 
 For development, `PROCYON_FSTAB`, `PROCYON_MOUNT_ROOT`, `PROCYON_DISK_ROOT`, `PROCYON_POOL_PATH`, `PROCYON_SNAPRAID_CONF` and
 `PROCYON_MOUNTS_FILE` point the system files and folders somewhere harmless.

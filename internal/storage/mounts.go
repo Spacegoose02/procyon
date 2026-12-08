@@ -122,7 +122,13 @@ func FstabSet(content, target, uuid string) string {
 // in fstabTag), or removes it when line is empty.
 func FstabSetLine(content, target, line string) string {
 	var lines []string
+	if strings.TrimSpace(content) == "" {
+		content = ""
+	}
 	for _, l := range strings.Split(strings.TrimRight(content, "\n"), "\n") {
+		if content == "" {
+			break
+		}
 		if strings.HasSuffix(strings.TrimSpace(l), fstabTag) {
 			f := strings.Fields(l)
 			if len(f) > 1 && unescapeMount(f[1]) == target {
