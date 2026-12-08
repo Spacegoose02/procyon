@@ -13,12 +13,12 @@ hunt for in Settings, in six steps. Every step is optional, **Skip setup** at th
 | Apps | The Procyon Community apps as a checklist. Picked apps are installed with their template defaults. |
 | Done | Installs the picked apps one at a time and shows each result. Failed apps can be retried from the App Store. |
 
-![Server step](screenshots/34-welcome-server.png)
+![Server step](screenshots/50-welcome-server.png)
 
 | | |
 |---|---|
-| ![Network](screenshots/35-welcome-network.png) | ![Storage](screenshots/36-welcome-storage.png) |
-| ![Assistant](screenshots/37-welcome-assistant.png) | ![Apps](screenshots/38-welcome-apps.png) |
+| ![Network](screenshots/51-welcome-network.png) | ![Storage](screenshots/52-welcome-storage.png) |
+| ![Assistant](screenshots/53-welcome-assistant.png) | ![Apps](screenshots/54-welcome-apps.png) |
 
 ## Who sees it
 
