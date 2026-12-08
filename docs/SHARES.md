@@ -3,7 +3,7 @@
 The **Shares** page shares folders on your network over SMB (Samba), the way Unraid does.
 Windows, macOS, Linux, phones and TVs can all open them.
 
-![Shares](screenshots/09-shares.png)
+![Shares](screenshots/11-shares.png)
 
 ## Concepts
 
@@ -21,7 +21,7 @@ Windows, macOS, Linux, phones and TVs can all open them.
 
 - **User access** (per user, per share): *No access*, *Read-only* or *Read/Write*.
 
-![Share access](screenshots/10-share-access.png)
+![Share access](screenshots/20-share-access.png)
 
 ## How it works
 
