@@ -21,6 +21,7 @@ func (m *Module) Routes(mux *http.ServeMux, authed func(http.HandlerFunc) http.H
 	mux.Handle("POST /api/storage/pool/disks", authed(m.hAddDisk))
 	mux.Handle("DELETE /api/storage/pool/disks/{name}", authed(m.hRemoveDisk))
 	mux.Handle("PUT /api/storage/pool/settings", authed(m.hPoolSettings))
+	mux.Handle("PUT /api/storage/pool/system", authed(m.hPoolSystem))
 	mux.Handle("POST /api/storage/parity/{kind}", authed(m.hParity))
 	mux.Handle("GET /api/storage/parity/status", authed(m.hParityStatus))
 	mux.Handle("POST /api/storage/tools/install", authed(m.hInstallTools))
@@ -61,6 +62,21 @@ func (m *Module) hPoolSettings(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	out, err := m.SetPoolSettings(ctx, s)
 	reply(w, out, err)
+}
+
+func (m *Module) hPoolSystem(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		InPool    bool `json:"inPool"`
+		ReserveGB int  `json:"reserveGB"`
+	}
+	if err := readJSON(r, &body); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	ctx, cancel := opCtx(r, time.Minute)
+	defer cancel()
+	_, err := m.SetSystemInPool(ctx, body.InPool, body.ReserveGB)
+	reply(w, map[string]bool{"ok": true}, err)
 }
 
 func (m *Module) hParity(w http.ResponseWriter, r *http.Request) {

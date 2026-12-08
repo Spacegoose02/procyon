@@ -486,7 +486,9 @@ func TestParityNeedsDisks(t *testing.T) {
 
 func TestPoolStatus(t *testing.T) {
 	m, f := parityPool(t)
-	f.lsblk = lsblkJSON(part{"sdb1", "xfs", "uuid-a", tb8, filepath.Join(m.DiskRoot, "disk1")}, part{"sdx1", "xfs", "uuid-spare", tb8, ""})
+	f.lsblk = lsblkJSON(part{"sdb1", "xfs", "uuid-a", tb8, filepath.Join(m.DiskRoot, "disk1")}, part{"sdx1", "xfs", "uuid-spare", tb8, ""},
+		part{"sdy1", "", "", tb8, ""}, part{"sdz1", "ext4", "uuid-z", tb8, "/srv/media"})
+	m.AppData = func() string { return "/srv/appdata" }
 	p, err := m.GetPool(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -502,6 +504,12 @@ func TestPoolStatus(t *testing.T) {
 	}
 	if len(p.Candidates) != 1 || p.Candidates[0].Name != "sdx1" {
 		t.Errorf("candidates = %+v", p.Candidates)
+	}
+	if p.System == nil || p.System.Name != "nvme0n1" || p.System.AppData != "/srv/appdata" {
+		t.Errorf("system disk = %+v", p.System)
+	}
+	if !slices.Equal(p.Unformatted, []string{"sdy"}) || len(p.Busy) != 1 || !strings.HasPrefix(p.Busy[0], "sdz: Mounted at /srv/media") {
+		t.Errorf("unformatted = %v, busy = %v", p.Unformatted, p.Busy)
 	}
 	ov, _ := m.Disks(context.Background())
 	for _, d := range ov.Disks {
@@ -525,4 +533,91 @@ func waitJob(t *testing.T, m *Module) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatal(fmt.Sprint("job still running: ", m.currentJob()))
+}
+
+func TestSystemDiskInPool(t *testing.T) {
+	m, f := newPoolModule(t, part{"sdb1", "xfs", "uuid-b", tb8, ""}, part{"sdc1", "xfs", "uuid-c", 1e9, ""})
+	m.SystemRoot = t.TempDir()
+	ctx := context.Background()
+	if _, err := m.SetSystemInPool(ctx, true, 5); err == nil || !strings.Contains(err.Error(), "at least 20 GB") {
+		t.Errorf("tiny reserve: %v", err)
+	}
+	// One-disk server: the pool is just the system disk folder.
+	if _, err := m.SetSystemInPool(ctx, true, 50); err != nil {
+		t.Fatal(err)
+	}
+	disk0 := filepath.Join(m.DiskRoot, "disk0")
+	if fi, err := os.Stat(disk0); err != nil || !fi.IsDir() {
+		t.Fatal("disk0 folder not created")
+	}
+	fs, _ := os.ReadFile(m.Fstab)
+	if !strings.Contains(string(fs), disk0+"=RW,50G "+m.PoolPath+" fuse.mergerfs") || !slices.Contains(f.calls, "mount "+m.PoolPath) {
+		t.Fatalf("fstab:\n%s\ncalls %v", fs, f.calls)
+	}
+	// A real disk joins alongside it.
+	if _, err := m.AddDisk(ctx, "sdb1", "data"); err != nil {
+		t.Fatal(err)
+	}
+	disk1 := filepath.Join(m.DiskRoot, "disk1")
+	if f.xattrs["user.mergerfs.branches"] != disk1+":"+disk0+"=RW,50G" {
+		t.Errorf("branches = %q", f.xattrs["user.mergerfs.branches"])
+	}
+	if m.poolRoleOfTarget(disk0) != "disk0" {
+		t.Error("disk0 not recognised as a pool folder")
+	}
+	// Parity must cover the system disk too; a 1 GB disk can't.
+	if _, err := m.AddDisk(ctx, "sdc1", "parity"); err == nil || !strings.Contains(err.Error(), "system disk") && !strings.Contains(err.Error(), "at least as big") {
+		t.Errorf("tiny parity: %v", err)
+	}
+	// Leaving keeps the folder and its files.
+	os.WriteFile(filepath.Join(disk0, "keep.txt"), []byte("x"), 0o644)
+	if _, err := m.SetSystemInPool(ctx, false, 50); err != nil {
+		t.Fatal(err)
+	}
+	if f.xattrs["user.mergerfs.branches"] != disk1 {
+		t.Errorf("branches after leaving = %q", f.xattrs["user.mergerfs.branches"])
+	}
+	if _, err := os.Stat(filepath.Join(disk0, "keep.txt")); err != nil {
+		t.Error("files in disk0 were removed")
+	}
+	p, err := m.GetPool(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.System == nil || p.System.InPool || p.System.ReserveGB != 50 || p.System.Path != disk0 {
+		t.Errorf("system = %+v", p.System)
+	}
+}
+
+func TestSystemDiskSnapraid(t *testing.T) {
+	m, _ := newPoolModule(t, part{"sdb1", "xfs", "uuid-b", tb8, ""})
+	m.SystemRoot = t.TempDir() // small: a temp folder's filesystem
+	ctx := context.Background()
+	if _, err := m.SetSystemInPool(ctx, true, 50); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.AddDisk(ctx, "sdb1", "parity"); err != nil {
+		t.Fatal(err)
+	}
+	conf, _ := os.ReadFile(m.SnapraidConf)
+	if !strings.Contains(string(conf), "data d0 "+filepath.Join(m.DiskRoot, "disk0")+"/\n") {
+		t.Fatalf("snapraid.conf:\n%s", conf)
+	}
+	if err := m.parityReady(); err != nil && !strings.Contains(err.Error(), "SnapRAID") {
+		t.Errorf("parityReady: %v", err)
+	}
+	if _, err := m.SetSystemInPool(ctx, false, 50); err != nil {
+		t.Fatal(err)
+	}
+	st, _ := m.loadPool()
+	if !st.ForceEmpty || !slices.Equal(st.Retired, []int{0}) {
+		t.Errorf("state after leaving with parity: %+v", st)
+	}
+	// Coming back un-retires d0.
+	if _, err := m.SetSystemInPool(ctx, true, 50); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ = m.loadPool(); len(st.Retired) != 0 {
+		t.Errorf("retired = %v", st.Retired)
+	}
 }

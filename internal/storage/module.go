@@ -65,6 +65,11 @@ type Module struct {
 	SnapraidConf string // /etc/snapraid.conf
 	Now          func() time.Time
 	SetXattr     func(path, name, value string) error // tests replace it
+	AppData      func() string                        // the app data folder, shown with the system disk
+	SystemRoot   string                               // the system disk's root, "/"; tests point it elsewhere
+	DockerRoot   string                               // /var/lib/docker
+	smu          sync.Mutex
+	breakdown    *cachedBreakdown
 
 	mu     sync.Mutex // serializes format, mount, unmount and pool changes
 	jmu    sync.Mutex
@@ -81,7 +86,8 @@ type cachedHealth struct {
 // New returns a Module with the real system paths.
 func New(dir string) *Module {
 	return &Module{MountRoot: "/mnt/disks", Fstab: "/etc/fstab", MountsFile: "/proc/self/mounts",
-		Dir: dir, DiskRoot: "/mnt", PoolPath: "/mnt/user", SnapraidConf: "/etc/snapraid.conf"}
+		Dir: dir, DiskRoot: "/mnt", PoolPath: "/mnt/user", SnapraidConf: "/etc/snapraid.conf",
+		SystemRoot: "/", DockerRoot: "/var/lib/docker"}
 }
 
 func (m *Module) run(ctx context.Context, stdin, name string, args ...string) ([]byte, error) {

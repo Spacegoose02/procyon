@@ -466,3 +466,9 @@ func TestAITools(t *testing.T) {
 		}
 	}
 }
+
+func TestFstabFromEmpty(t *testing.T) {
+	if got := FstabSet("", "/mnt/disks/a", "u-1"); strings.HasPrefix(got, "\n") || strings.Count(got, "\n") != 1 {
+		t.Errorf("got %q", got)
+	}
+}

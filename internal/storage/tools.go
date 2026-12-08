@@ -211,6 +211,33 @@ func (m *Module) AITools() []ai.Tool {
 			},
 		},
 		{
+			Name: "storage_pool_system_disk",
+			Description: "Add the system disk's free space to the pool as disk0 (a folder on the OS disk), or take it out. Useful on " +
+				"servers with one disk. New files stop going there when its free space drops to reserve_gb, so Debian and Docker keep room. " +
+				"Files already there stay on the system disk when it leaves.",
+			Schema: obj(map[string]any{
+				"in_pool":    map[string]any{"type": "boolean"},
+				"reserve_gb": map[string]any{"type": "integer", "description": fmt.Sprintf("Free space to keep for the system, at least %d GB (50 is a good default).", MinSystemReserveGB)},
+			}, "in_pool", "reserve_gb"),
+			Confirm: true,
+			Run: func(ctx context.Context, input json.RawMessage) (any, error) {
+				var in struct {
+					InPool    bool `json:"in_pool"`
+					ReserveGB int  `json:"reserve_gb"`
+				}
+				if err := decode(input, &in); err != nil {
+					return nil, err
+				}
+				if _, err := m.SetSystemInPool(ctx, in.InPool, in.ReserveGB); err != nil {
+					return nil, err
+				}
+				if in.InPool {
+					return fmt.Sprintf("The system disk's free space is in the pool, keeping %d GB free for the system.", in.ReserveGB), nil
+				}
+				return "The system disk left the pool. Files on it stay in disk0.", nil
+			},
+		},
+		{
 			Name:        "storage_parity_run",
 			Description: "Start a SnapRAID sync (update parity with recent changes) or scrub (check part of the array for silent errors) now. It runs in the background; check storage_pool for the result.",
 			Schema:      obj(map[string]any{"kind": map[string]any{"type": "string", "enum": []string{"sync", "scrub"}}}, "kind"),
