@@ -374,6 +374,15 @@
         field("Scrub after the sync on", sel("scrubDay", [[-1, "Never"], ...DAYS.map((d, i) => [i, d])])),
         field("Scrub checks (% of data)", num("scrubPercent", 1, 100)),
         field("Skip sync if more files deleted than", num("deleteThreshold", 0, 1e9))),
+      pool.cache ? h("div", { class: "k", style: "margin-top:4px" }, "Cache and mover") : null,
+      pool.cache ? h("div", { class: "st-kv", style: "grid-template-columns:repeat(auto-fill,minmax(220px,1fr))" },
+        field("Daily mover run", sel("moverHour", [[-1, "Off"], ...Array.from({ length: 24 }, (_, i) => [i, `${String(i).padStart(2, "0")}:00`])])),
+        field("Only when the cache is at least (% full)", num("moverThreshold", 0, 100)),
+        field("Only move files older than (hours)", num("moverMinAgeHours", 0, 8760)),
+        field("Keep free on the cache (GB)", num("cacheReserveGB", 1, 100000)),
+        field("Folders that stay on the cache", h("input", { value: (s.keepOnCache || []).join(", "), placeholder: "appdata, system",
+          oninput: (e) => (s.keepOnCache = e.target.value.split(",").map((x) => x.trim()).filter(Boolean)) }),
+          "Top-level folders in the pool. The mover never touches them, so apps stay fast.")) : null,
       h("div", { class: "foot" }, h("button", { class: "btn primary", onclick: async (e) => {
         e.target.disabled = true;
         try { await P.api("PUT", "/storage/pool/settings", s); P.toast("Pool settings saved"); reload(); } catch (ex) { P.toast(ex.message, true); }
@@ -381,17 +390,76 @@
       } }, "Save settings")));
   }
 
+  function cacheDialog(pool, reload) {
+    const h = P.h;
+    const sd = pool.system;
+    const opts = pool.candidates.map((c) => [c.name, `${c.name} · ${c.label || "no label"} · ${c.fstype} · ${size(c.size)}`]);
+    if (sd && !sd.inPool) opts.push(["system", `Free space on ${sd.name}, the system disk${sd.usage ? " · " + size(sd.usage.avail) + " free" : ""}`]);
+    if (!opts.length) {
+      dialog("Add a cache", () => [h("p", { style: "margin:0" }, "There's no disk ready to be the cache. Format a fast disk (an SSD is best) on the ",
+        h("a", { href: "#/storage/disks" }, "Disks tab"), ", then come back.")], null);
+      return;
+    }
+    const req = { partition: opts[0][0] };
+    dialog("Add a cache", () => [
+      h("p", { style: "margin:0" }, `New files written to ${pool.path} land on the cache first, so writes run at SSD speed and the data disks can sleep. The mover takes them to the data disks on the schedule in Settings.`),
+      field("Cache", h("select", { onchange: (e) => (req.partition = e.target.value) }, opts.map(([v, l]) => h("option", { value: v }, l))),
+        "It must be empty. A partition is mounted at /mnt/cache."),
+      h("div", { class: "st-banner", style: "margin:0" }, "Files on the cache aren't covered by parity until the mover takes them to the data disks."),
+    ], async () => {
+      await P.api("PUT", "/storage/pool/cache", req);
+      P.toast("Cache added"); reload();
+    }, "Add cache");
+  }
+
+  function cacheSection(pool, reload, parts) {
+    const h = P.h;
+    const c = pool.cache;
+    const canAdd = pool.mergerfs && pool.data.length + (pool.system && pool.system.inPool ? 1 : 0) > 0;
+    const moving = pool.job && pool.job.kind === "move";
+    parts.push(h("div", { class: "head" }, h("h3", { style: "margin:0" }, "Cache"),
+      c ? h("button", { class: "btn sm", disabled: !!pool.job || !pool.rsync, onclick: async (e) => {
+        e.target.disabled = true;
+        try { await P.api("POST", "/storage/mover"); P.toast("Mover started"); } catch (ex) { P.toast(ex.message, true); }
+        reload();
+      } }, moving ? "Moving…" : "Move now")
+        : h("button", { class: "btn", disabled: !canAdd, title: canAdd ? "" : "Add a data disk first", onclick: () => cacheDialog(pool, reload) }, "Add cache")));
+    if (!c) {
+      parts.push(h("div", { class: "empty", style: "padding:16px;margin-bottom:20px;text-align:left" },
+        "No cache. Add a fast disk, or the system disk's free space, and new files land there first. A mover takes them to the data disks every night."));
+      return;
+    }
+    const cu = c.usage, hl = c.health;
+    const lm = pool.lastMove;
+    parts.push(h("table", { class: "st-table", style: "margin-bottom:20px" }, h("tbody", {}, h("tr", {},
+      h("td", {}, h("b", {}, "cache"), h("div", { class: "sub" }, c.path)),
+      h("td", { class: "hide-sm" }, c.system ? h("div", {}, `Folder on ${pool.system ? pool.system.name : "the system disk"}`) : c.missing ? h("span", { class: "muted" }, "UUID " + c.uuid) : h("div", {}, `${c.device || ""} · ${c.model || c.label || ""}`),
+        h("div", { class: "hint" }, moving ? "Mover running…" : lm ? `Mover ${lm.ok ? "ran" : lm.skipped ? "skipped" : "failed"} ${ago(lm.started)}${lm.summary ? " · " + lm.summary : ""}` : "Mover hasn't run yet")),
+      h("td", { style: "min-width:170px" }, cu ? h("div", {}, h("div", { class: "hint" }, `${size(cu.used)} of ${size(cu.size)}`),
+        h("div", { class: "bar" }, h("i", { style: `width:${(cu.used / cu.size * 100).toFixed(1)}%` }))) : null),
+      h("td", {}, h("div", { class: "st-chips", style: "margin:0" },
+        c.missing ? h("span", { class: "st-chip bad" }, "Missing") : !c.mounted ? h("span", { class: "st-chip warn" }, "Not mounted") : h("span", { class: "st-chip good" }, "Writes land here"),
+        hl && hl.temp ? h("span", { class: "st-chip " + tempClass(hl.temp, "ssd") }, `${hl.temp} °C`) : null,
+        hl ? h("span", { class: "st-chip " + (HEALTH[hl.status] || HEALTH.unknown)[1] }, (HEALTH[hl.status] || HEALTH.unknown)[0]) : null)),
+      h("td", { class: "act" }, h("button", { class: "btn sm danger", disabled: !!pool.job, onclick: async (e) => {
+        if (!confirm("Remove the cache? It must be empty: run the mover first. New files then go straight to the data disks.")) return;
+        e.target.disabled = true;
+        try { await P.api("DELETE", "/storage/pool/cache"); P.toast("Cache removed"); } catch (ex) { P.toast(ex.message, true); }
+        reload();
+      } }, "Remove"))))));
+  }
+
   async function poolTab(body, reload) {
     const h = P.h;
     const pool = await P.api("GET", "/storage/pool");
     const parts = [];
-    if (!pool.mergerfs || !pool.snapraid) {
-      const missing = [!pool.mergerfs && "mergerfs", !pool.snapraid && "SnapRAID"].filter(Boolean).join(" and ");
+    if (!pool.mergerfs || !pool.snapraid || (pool.cache && !pool.rsync)) {
+      const missing = [!pool.mergerfs && "mergerfs", !pool.snapraid && "SnapRAID", pool.cache && !pool.rsync && "rsync"].filter(Boolean).join(" and ");
       parts.push(h("div", { class: "st-banner", style: "display:flex;gap:12px;align-items:center;justify-content:space-between" },
         h("span", {}, `The pool needs ${missing}, which aren't installed.`),
         h("button", { class: "btn sm", onclick: async (e) => {
           e.target.disabled = true; e.target.textContent = "Installing…";
-          try { await P.api("POST", "/storage/tools/install"); P.toast("mergerfs and SnapRAID installed"); } catch (ex) { P.toast(ex.message, true); }
+          try { await P.api("POST", "/storage/tools/install"); P.toast("Pool tools installed"); } catch (ex) { P.toast(ex.message, true); }
           reload();
         } }, "Install them")));
     }
@@ -405,8 +473,8 @@
         h("div", { class: "hint" }, u ? `${size(u.used)} used of ${size(u.size)} · ` : "", h("code", {}, pool.path)),
         u ? h("div", { class: "bar" }, h("i", { style: `width:${(u.used / u.size * 100).toFixed(1)}%` })) : null),
       stat("Protection", prot, pool.parity.length ? "SnapRAID: one disk per parity can fail and be rebuilt" : "Add a parity disk to survive a disk failure"),
-      stat("Last parity sync", pool.job ? `${pool.job.kind === "sync" ? "Syncing" : "Scrubbing"}…` : ls ? runText(ls) : "Never",
-        pool.job ? "started " + ago(pool.job.started) : ls ? `${ago(ls.started)}${ls.summary ? " · " + ls.summary : ""}` : (pool.parity.length ? "Runs on the schedule below" : ""))));
+      stat("Last parity sync", pool.job && pool.job.kind !== "move" ? `${pool.job.kind === "sync" ? "Syncing" : "Scrubbing"}…` : ls ? runText(ls) : "Never",
+        pool.job && pool.job.kind !== "move" ? "started " + ago(pool.job.started) : ls ? `${ago(ls.started)}${ls.summary ? " · " + ls.summary : ""}` : (pool.parity.length ? "Runs on the schedule below" : ""))));
     if (pool.forceEmpty) parts.push(h("div", { class: "st-banner" }, "A data disk was removed, so the next sync rebuilds parity for it. Run Sync now to get protected again sooner."));
 
     const memberRow = (ms) => {
@@ -468,6 +536,8 @@
         h("div", { style: "color:var(--text)" }, "No data disks yet. Add disks of any size and they join into one folder, ", h("code", {}, pool.path), "."),
         pool.candidates.length ? h("div", {}, `${pool.candidates.length} partition${pool.candidates.length > 1 ? "s are" : " is"} ready: press Add disk.`) : nextSteps(pool)));
 
+    cacheSection(pool, reload, parts);
+
     const job = (kind, label) => h("button", { class: "btn sm", disabled: !!pool.job || !pool.snapraid || !pool.parity.length || !(pool.data.length || (pool.system && pool.system.inPool)), onclick: async (e) => {
       e.target.disabled = true;
       try { await P.api("POST", "/storage/parity/" + kind); P.toast(`Parity ${kind} started`); } catch (ex) { P.toast(ex.message, true); }
@@ -482,7 +552,7 @@
         } }, "Status report"))));
     parts.push(table(pool.parity.map(memberRow), "No parity disk. Without one, a failed disk loses the files on it (the other disks are fine)."));
 
-    const runs = [["Last sync", pool.lastSync], ["Last scrub", pool.lastScrub]].filter(([, r]) => r);
+    const runs = [["Last sync", pool.lastSync], ["Last scrub", pool.lastScrub], ["Last move", pool.lastMove]].filter(([, r]) => r);
     if (runs.length) parts.push(h("div", { style: "display:grid;gap:8px;margin-bottom:20px" }, runs.map(([k, r]) => h("details", { class: "stat" },
       h("summary", { style: "cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, h("b", {}, k), h("span", { class: "st-chip " + runClass(r) }, runText(r)),
         h("span", { class: "hint" }, `${new Date(r.started).toLocaleString()}${r.auto ? " · scheduled" : ""}${r.summary ? " · " + r.summary : ""}`)),
