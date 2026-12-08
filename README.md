@@ -78,8 +78,8 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
 ## Install
 
 Two ways, same result:
-- **Procyon ISO** for a blank machine: download `procyon-<version>-amd64.iso` from the
-  [latest release](https://github.com/Spacegoose02/procyon/releases/latest), write it to a USB stick and boot it.
+- **Procyon ISO** for a blank machine: download the newest installer ISO (`iso-v…` releases on the
+  [releases page](https://github.com/Spacegoose02/procyon/releases)), write it to a USB stick and boot it.
   Debian installs with only a few questions (disk, user, name), then first boot sets up Docker and Procyon,
   and the NVIDIA driver if you have an NVIDIA card. See [docs/ISO.md](docs/ISO.md).
 - **One line** on a machine that already runs Debian 12+ or Ubuntu 22.04+:

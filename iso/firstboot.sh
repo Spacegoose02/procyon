@@ -3,14 +3,17 @@
 # system installed from the Procyon ISO.
 #
 #  1. Wait for the internet.
-#  2. Run Procyon's normal installer with the Procyon binary from the ISO
-#     (installs Docker, Samba and the procyon service).
+#  2. Run Procyon's normal installer for the latest Procyon release
+#     (installs Docker, Samba and the procyon service). The ISO is versioned
+#     separately and may be a few releases behind, so first boot fetches the
+#     newest; if GitHub can't be reached it installs the binary on the ISO.
 #  3. NVIDIA card and no driver: install Debian's NVIDIA driver, reboot,
 #     then re-run the installer so it adds nvidia-container-toolkit.
 #  4. Print the web address, then disable itself.
 #
 # Settings in /etc/default/procyon-firstboot (optional):
 #   PROCYON_NVIDIA=0   don't install the NVIDIA driver
+#   PROCYON_FIRSTBOOT_SOURCE=bundled   install the Procyon on the ISO, not the latest
 # Progress: journalctl -fu procyon-firstboot (also on the screen).
 set -uo pipefail
 
@@ -29,7 +32,7 @@ mkdir -p /etc/apt/apt.conf.d
 echo 'DPkg::Lock::Timeout "600";' > /etc/apt/apt.conf.d/90procyon-firstboot
 trap 'rm -f /etc/apt/apt.conf.d/90procyon-firstboot' EXIT
 
-say "SGIU Procyon $(cat "$DIR/VERSION" 2>/dev/null) first-boot setup"
+say "SGIU Procyon installer $(cat "$DIR/ISO_VERSION" 2>/dev/null) first-boot setup"
 
 # --- 1. Network ---------------------------------------------------------
 for i in $(seq 1 60); do
@@ -40,7 +43,22 @@ done
 curl -fsS -o /dev/null --max-time 10 https://deb.debian.org/debian/ || fail "No internet connection."
 
 # --- 2. Procyon ---------------------------------------------------------
+REPO=Spacegoose02/procyon
+# fetch_latest downloads the newest release's install.sh and checks it
+# against that release's checksums.txt.
+fetch_latest() {
+  local d="$STATE/latest"
+  rm -rf "$d"; mkdir -p "$d"
+  curl -fsSL --max-time 60 "https://github.com/$REPO/releases/latest/download/install.sh" -o "$d/install.sh" &&
+  curl -fsSL --max-time 60 "https://github.com/$REPO/releases/latest/download/checksums.txt" -o "$d/checksums.txt" &&
+  (cd "$d" && grep ' install.sh$' checksums.txt | sha256sum -c --quiet -)
+}
 run_installer() {
+  if [ ! -f "$DIR/prefer-bundled" ] && [ "${PROCYON_FIRSTBOOT_SOURCE:-latest}" != bundled ] && fetch_latest; then
+    say "Installing the latest Procyon release"
+    bash "$STATE/latest/install.sh" && return 0
+    say "The latest release didn't install; using Procyon $(cat "$DIR/VERSION") from the ISO instead"
+  fi
   bash "$DIR/install.sh" --binary "$DIR/procyon"
 }
 if [ ! -f "$STATE/installed" ]; then

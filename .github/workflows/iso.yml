@@ -1,17 +1,29 @@
 name: ISO
-# Builds the SGIU Procyon installer ISO and test-installs it in a VM (BIOS
-# and UEFI): Debian installs unattended, first boot sets up Docker and
-# Procyon, then setup, login and a config backup are checked over HTTP.
-# Runs on pull requests that touch the ISO or the installer, and on demand.
-# The tested ISO is kept as a workflow artifact for 7 days, so it can be
-# tried on real hardware before a release.
+# The SGIU Procyon installer ISO is versioned and released separately from
+# Procyon itself (tags iso-vYYYY.N, e.g. iso-v2026.1). First boot installs
+# the latest Procyon release, so the ISO only needs a new version when the
+# ISO itself changes (Debian point release, preseed, first-boot setup).
+#
+# Every run builds the ISO and test-installs it in a VM (BIOS and UEFI):
+# Debian installs unattended, first boot sets up Docker and Procyon, then
+# setup, login and a config backup are checked over HTTP.
+#  - Pull requests that touch iso/ (or this file): Procyon built from the PR,
+#    installed from the ISO. The ISO is kept as an artifact for 7 days.
+#  - An iso-v* tag: bundles the latest Procyon release, tests the real
+#    "download the latest Procyon" first boot, then publishes a release that
+#    is never marked latest (install.sh and the updater use releases/latest).
+#  - Run it by hand from the Actions tab to rebuild on a newer Debian.
 on:
   pull_request:
-    paths: ["iso/**", "scripts/install.sh", ".github/workflows/iso.yml", "internal/configbackup/**"]
+    paths: ["iso/**", ".github/workflows/iso.yml"]
+  push:
+    tags: ["iso-v*"]
   workflow_dispatch:
 concurrency:
   group: iso-${{ github.ref }}
   cancel-in-progress: true
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,28 +33,42 @@ jobs:
         with:
           go-version-file: go.mod
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq xorriso cpio
-      - name: Build Procyon
+      - name: Get Procyon
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          VERSION="ci-$(git rev-parse --short HEAD)"
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o dist/procyon-linux-amd64 ./cmd/procyon
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          if [ "${{ startsWith(github.ref, 'refs/tags/iso-v') }}" = true ]; then
+            # A release ISO bundles the latest Procyon release as its offline fallback.
+            gh release download --repo "$GITHUB_REPOSITORY" -p procyon-linux-amd64 -p checksums.txt -D dist \
+              "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+            (cd dist && grep ' procyon-linux-amd64$' checksums.txt | sha256sum -c -)
+            chmod +x dist/procyon-linux-amd64
+            echo "VERSION=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+            echo "TESTFLAGS=" >> "$GITHUB_ENV"
+          else
+            # A pull request tests the Procyon built from this commit.
+            VERSION="ci-$(git rev-parse --short HEAD)"
+            CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o dist/procyon-linux-amd64 ./cmd/procyon
+            echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+            echo "TESTFLAGS=--prefer-bundled" >> "$GITHUB_ENV"
+          fi
       - uses: actions/cache@v4
         with:
           path: iso/.cache
           key: debian-netinst-${{ github.run_id }}
           restore-keys: debian-netinst-
       - name: Build the ISO
-        run: iso/build.sh --binary dist/procyon-linux-amd64 --version "$VERSION" --out dist/procyon-amd64.iso
+        run: iso/build.sh --binary dist/procyon-linux-amd64 --version "$VERSION" --out "dist/procyon-installer-$VERSION-amd64.iso"
       - name: Build the test ISO (unattended answers, serial console)
         run: |
-          iso/build.sh --binary dist/procyon-linux-amd64 --version "$VERSION" --out dist/procyon-test.iso \
+          iso/build.sh --binary dist/procyon-linux-amd64 --version "$VERSION" --out dist/procyon-test.iso $TESTFLAGS \
             --extra-preseed iso/test/autoinstall.cfg --kernel-args "console=ttyS0,115200n8"
       - name: Keep only the newest netinst in the cache
         run: ls -t iso/.cache/*.iso | tail -n +2 | xargs -r rm -f
       - uses: actions/upload-artifact@v4
         with:
           name: procyon-iso
-          path: dist/procyon-amd64.iso*
+          path: dist/procyon-installer-*.iso*
           retention-days: 7
           compression-level: 0
       - uses: actions/upload-artifact@v4
@@ -76,3 +102,26 @@ jobs:
           name: qemu-logs-${{ matrix.firmware }}
           path: qemu-${{ matrix.firmware }}/*.log
           retention-days: 7
+  publish:
+    if: startsWith(github.ref, 'refs/tags/iso-v')
+    needs: install-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: procyon-iso
+          path: dist
+      - name: Publish the ISO release (never marked latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          app=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          notes="SGIU Procyon installer ISO ${TAG}. Write it to a USB stick and boot it; see docs/ISO.md.
+          First boot installs the latest Procyon release (bundled fallback: ${app})."
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --latest=false \
+              --title "SGIU Procyon installer ISO $TAG" --notes "$notes"
+          fi

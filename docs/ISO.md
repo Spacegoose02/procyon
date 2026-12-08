@@ -11,8 +11,8 @@ There are two ways to install SGIU Procyon, and both end up the same: Debian, Do
 
 ## Using the ISO
 
-1. Download `procyon-<version>-amd64.iso` from the [latest release](https://github.com/Spacegoose02/procyon/releases/latest)
-   and check it against `procyon-<version>-amd64.iso.sha256`.
+1. Download `procyon-installer-iso-v<YYYY.N>-amd64.iso` from the newest **installer ISO** release on the
+   [releases page](https://github.com/Spacegoose02/procyon/releases) (they are tagged `iso-v…`), and check it against its `.sha256`.
 2. Write it to a USB stick with [balenaEtcher](https://etcher.balena.io/), Rufus (DD mode) or
    `sudo dd if=procyon-….iso of=/dev/sdX bs=4M status=progress conv=fsync`. It also boots as a VM CD (Proxmox, VirtualBox).
 3. Boot it. BIOS and UEFI both work; turn Secure Boot off if you want the NVIDIA driver installed for you.
@@ -32,7 +32,8 @@ SSH is on from the start: `ssh <your user>@<server>`.
 It is the official Debian netinst image, unchanged except for:
 - `preseed.cfg` in the installer's initrd (`iso/preseed.cfg`): mirror `deb.debian.org`, `contrib`, `non-free` and `non-free-firmware`
   enabled, standard system plus SSH server, GRUB also installed to the removable-media EFI path, no root login.
-- `/procyon/` on the medium: the Procyon binary of that release, `install.sh`, and the first-boot files.
+- `/procyon/` on the medium: a Procyon binary and `install.sh` (the latest Procyon release when the ISO was built, used
+  only as an offline fallback), and the first-boot files.
 - Boot menus (`isolinux.cfg`, `grub.cfg`) with Procyon entries, and updated checksum lists.
 
 At the end of the install, `iso/late.sh` copies `/procyon` to `/opt/procyon-setup` and enables `procyon-firstboot.service`.
@@ -40,7 +41,10 @@ At the end of the install, `iso/late.sh` copies `/procyon` to `/opt/procyon-setu
 ## First boot (`iso/firstboot.sh`)
 
 1. Waits for the internet (retries every 30 s until it has it).
-2. Runs Procyon's normal `install.sh --binary /opt/procyon-setup/procyon`, so ISO installs and one-line installs are identical.
+2. Downloads the **latest Procyon release's** `install.sh` (checked against that release's `checksums.txt`) and runs it,
+   so ISO installs and one-line installs are identical and a months-old ISO still installs today's Procyon. If GitHub
+   can't be reached, or that install fails, it installs the Procyon on the ISO instead (`install.sh --binary`).
+   To always use the ISO's copy, set `PROCYON_FIRSTBOOT_SOURCE=bundled` in `/etc/default/procyon-firstboot`.
 3. **NVIDIA:** if an NVIDIA card is present and has no driver, it installs Debian's `nvidia-driver` (DKMS) and reboots,
    then runs the installer again, which adds `nvidia-container-toolkit`. With Secure Boot on it skips this and prints
    what to do instead (the DKMS module would need a MOK key enrolled at the console). To skip the driver, create
@@ -62,12 +66,21 @@ iso/build.sh --binary bin/procyon --out dist/procyon-amd64.iso
 to use another release, or `--netinst` to use a local file). `xorriso -boot_image any replay` keeps Debian's
 BIOS, UEFI and USB-hybrid boot setup as it is.
 
-**CI.** `.github/workflows/iso.yml` runs on pull requests that touch `iso/`, `scripts/install.sh` or config backup.
-It builds the ISO plus a test ISO with `iso/test/autoinstall.cfg` (unattended answers that wipe the first disk:
-never ship it), installs it in QEMU/KVM with both BIOS and UEFI firmware, boots the result and checks over HTTP that
-first boot brought up Procyon and Docker, that setup and login work, that a config backup downloads, and that SSH listens.
-The ISO is kept as a workflow artifact for 7 days, for trying a PR on real hardware.
-The Release workflow's `iso` job builds `procyon-<tag>-amd64.iso` from the published binary and attaches it with its `.sha256`.
+**Versions and releases.** The ISO is versioned separately from Procyon, with tags like `iso-v2026.1` (year and a
+counter). Because first boot installs the latest Procyon, the ISO can lag several Procyon releases; cut a new one only
+when the ISO itself changes (a Debian point release, the preseed, first-boot setup). To release: push an `iso-v…` tag,
+or run the ISO workflow by hand. ISO releases are never marked "latest", because `install.sh` and the in-app updater
+use GitHub's latest release to find Procyon.
+
+**CI.** `.github/workflows/iso.yml` runs only on pull requests that touch `iso/` (or the workflow), on `iso-v*` tags
+and by hand, so ordinary Procyon PRs don't wait on it. It builds the ISO plus a test ISO with `iso/test/autoinstall.cfg`
+(unattended answers that wipe the first disk: never ship it), installs it in QEMU/KVM with both BIOS and UEFI firmware,
+boots the result and checks over HTTP that first boot brought up Procyon and Docker, that setup and login work, that a
+config backup downloads, and that SSH listens. On a pull request the test ISO installs the Procyon built from that PR
+(`--prefer-bundled`); on a tag it installs the latest release the way users get it, and the release is published only
+if both installs pass. A PR's ISO is kept as a workflow artifact for 7 days, for trying it on real hardware.
+If a Procyon change could break a fresh install (for example `scripts/install.sh`), run the ISO workflow by hand on
+that branch from the Actions tab.
 
 Only amd64 for now. An arm64 ISO would work the same way (Debian publishes an arm64 netinst), but most arm64
 boards boot their own images rather than a UEFI ISO, so the one-line installer is the better fit there.

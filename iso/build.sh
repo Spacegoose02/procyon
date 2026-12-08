@@ -8,7 +8,10 @@
 # Options:
 #   --binary PATH         Procyon linux/amd64 binary to put on the ISO (required)
 #   --out PATH            output ISO (required)
-#   --version TAG         version shown in the boot menu (default: from the binary)
+#   --version TAG         ISO version shown in the boot menu, e.g. iso-v2026.1
+#                         (default: the bundled binary's version)
+#   --prefer-bundled      first boot installs the bundled binary instead of the
+#                         latest Procyon release (the CI test of a PR uses this)
 #   --netinst PATH        use this Debian netinst ISO instead of downloading one
 #   --extra-preseed PATH  append more answers (the CI install test uses this)
 #   --kernel-args ARGS    extra kernel arguments, e.g. console=ttyS0 (testing)
@@ -23,7 +26,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(dirname "$HERE")"
-BIN="" OUT="" VERSION="" NETINST="" EXTRA="" KARGS=""
+BIN="" OUT="" VERSION="" NETINST="" EXTRA="" KARGS="" BUNDLED=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --binary) BIN="$2"; shift 2 ;;
@@ -32,6 +35,7 @@ while [ $# -gt 0 ]; do
     --netinst) NETINST="$2"; shift 2 ;;
     --extra-preseed) EXTRA="$2"; shift 2 ;;
     --kernel-args) KARGS="$2"; shift 2 ;;
+    --prefer-bundled) BUNDLED=1; shift ;;
     -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
@@ -40,7 +44,8 @@ done
 for t in xorriso cpio gzip curl sha256sum md5sum; do
   command -v "$t" >/dev/null || { echo "missing $t (apt install xorriso cpio)" >&2; exit 1; }
 done
-[ -n "$VERSION" ] || VERSION="$("$BIN" version 2>/dev/null || echo dev)"
+APPVER="$("$BIN" version 2>/dev/null || echo dev)"
+[ -n "$VERSION" ] || VERSION="$APPVER"
 case "$VERSION" in *[!A-Za-z0-9._+-]*) echo "bad version $VERSION" >&2; exit 2 ;; esac
 
 say() { echo "==> $*"; }
@@ -89,10 +94,12 @@ install -m 0755 "$BIN" "$P/procyon"
 install -m 0755 "$ROOT/scripts/install.sh" "$P/install.sh"
 install -m 0755 "$HERE/firstboot.sh" "$P/firstboot.sh"
 install -m 0644 "$HERE/late.sh" "$HERE/procyon-firstboot.service" "$HERE/setup.issue" "$P/"
-echo "$VERSION" > "$P/VERSION"
+echo "$APPVER" > "$P/VERSION"
+echo "$VERSION" > "$P/ISO_VERSION"
+if [ "$BUNDLED" = 1 ]; then touch "$P/prefer-bundled"; fi
 
 # --- Boot menus (BIOS: isolinux, UEFI: GRUB) --------------------------------
-TITLE="SGIU Procyon $VERSION installer (Debian $DEBIAN)"
+TITLE="SGIU Procyon installer $VERSION (Debian $DEBIAN)"
 # Arguments after --- are also given to the installed system.
 APPEND="vga=788 $KARGS --- quiet $KARGS"
 cat > "$W/isolinux.cfg" <<EOF
@@ -114,7 +121,7 @@ cat > "$W/grub.cfg" <<EOF
 set default=0
 set timeout=5
 insmod all_video
-menuentry 'Install SGIU Procyon $VERSION (Debian $DEBIAN)' {
+menuentry 'Install SGIU Procyon (installer $VERSION, Debian $DEBIAN)' {
   linux /install.amd/vmlinuz $APPEND
   initrd /install.amd/initrd.gz
 }
@@ -158,4 +165,4 @@ xorriso -indev "$NETINST" -outdev "$OUT" \
   -map "$P" /procyon \
   -boot_image any replay >"$W/xorriso.log" 2>&1 || { cat "$W/xorriso.log" >&2; rm -f "$OUT"; exit 1; }
 (cd "$(dirname "$OUT")" && sha256sum "$(basename "$OUT")" > "$(basename "$OUT").sha256")
-say "Done: $OUT ($(du -h "$OUT" | cut -f1)), Debian $DEBIAN, Procyon $VERSION"
+say "Done: $OUT ($(du -h "$OUT" | cut -f1)), installer $VERSION, Debian $DEBIAN, bundled Procyon $APPVER"

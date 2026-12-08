@@ -5,8 +5,8 @@ set -e
 T=/target
 S=/cdrom/procyon
 mkdir -p "$T/opt/procyon-setup" "$T/etc/issue.d"
-for f in procyon install.sh firstboot.sh VERSION; do
-  cp "$S/$f" "$T/opt/procyon-setup/$f"
+for f in procyon install.sh firstboot.sh VERSION ISO_VERSION prefer-bundled; do
+  if [ -f "$S/$f" ]; then cp "$S/$f" "$T/opt/procyon-setup/$f"; fi
 done
 chmod 0755 "$T/opt/procyon-setup/procyon" "$T/opt/procyon-setup/install.sh" "$T/opt/procyon-setup/firstboot.sh"
 cp "$S/procyon-firstboot.service" "$T/etc/systemd/system/procyon-firstboot.service"
