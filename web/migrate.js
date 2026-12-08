@@ -3,7 +3,7 @@
 // Uses the helpers app.js puts on window.Procyon; all text via h().
 (() => {
   const P = window.Procyon;
-  P.nav.push({ page: "migrate", label: "Migrate" });
+  P.nav.push({ page: "migrate", label: "Migrate", order: 70 });
 
   const stateText = { running: "running", partial: "partly running", stopped: "stopped", none: "no container" };
   const pillClass = { running: "running", partial: "created", stopped: "exited", none: "missing" };

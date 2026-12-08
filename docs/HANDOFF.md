@@ -1,67 +1,86 @@
 # Handoff
 
-_Last updated: 2026-12-07 (v0.2 in progress)_
+_Last updated: 2026-12-07 (v0.2.1 released)_
 
-## v0.2 status (parallel threads, one PR each into main)
-
-| Piece | Status |
-|---|---|
-| Groundwork: modules, stack apps, Unraid parser (PR 3) | merged |
-| Compose and CasaOS parser (PR 4) | merged |
-| Widgets (PR 5) | merged. Endpoints inside the Spacegoose02 apps are still to do |
-| Migrate from CasaOS (PR 6) | merged |
-| Web terminal and SSH hosts (PR 7) | merged |
-| Store sources, Procyon Community with 19 Spacegoose02 apps, CasaOS store, import, multi-container form, Windows build | this PR |
-| Files page, Docker networking, AI assistant | open in their own threads |
-| SMB shares, share users and per-user read/write access (docs/SHARES.md) | its own PR. Verified against real Samba 4 with smbclient; not yet on a real Debian VM |
-| Monitoring: CPU, memory, network, disk I/O and space, GPU and per-container history (hour, 24 hours, 30 days), events, threshold alerts, AI tools (docs/MONITORING.md) | its own PR. Verified in a dev container with Docker 29 and live containers; NVIDIA and AMD GPU readers are unit-tested only |
-
-Verified for the store PR in a dev container: 162 of 162 CasaOS store apps parse and validate. The 19 community templates
-validate, and their ghcr.io images exist. Install from the Procyon index works, and so does a two-container stack.
-Import from a GitHub blob URL of an Unraid XML works. Every page loads with no JavaScript errors.
-The sandbox can't pull from ghcr.io's blob CDN, so pulling the Spacegoose02 images was not tested here.
-
----
-
+Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next.
 
 ## Status
 
-Step 1 (Docker app manager) is complete and tested locally. No release has been tagged yet.
+**Released:** v0.2.1 (tag on `0f174fd`) with `procyon-linux-amd64`, `procyon-linux-arm64`, `install.sh` and
+`checksums.txt`. Servers update from **Settings → Updates**, `sudo procyon upgrade`, or by re-running the installer.
 
-**Verified in a dev container (Docker 29, Compose v5):**
-- `go vet` and `go test ./...` pass (validation, compose rendering, GPU blocks, version compare).
-- First-run setup, login, and logout work.
-- Installing an app pulls the image, starts it, and serves it on the mapped port.
-- Stop, start, logs and the generated compose output all work.
-- A failed install (bad image) rolls back cleanly.
-- Write requests without the `X-Procyon` header are rejected.
-- UI screenshots were taken with headless Chrome. The pages logged no JavaScript errors.
+**On main since v0.2.1** (ships in the next release):
+- AI setup moved into Settings, with a Test connection button (PR 18).
+- Trailmark in the store, as an NVIDIA version and a no-GPU version (PRs 15 and 16). Store templates reach servers
+  without a release, because each server downloads `store/index.json` from main.
+- A stable sidebar order (modules set `order` in `Procyon.nav`), and `make run` uses absolute paths.
+- Monitoring page: resource and per-container history, events and threshold alerts (PR 24).
+
+| Feature | Docs | Notes |
+|---|---|---|
+| Docker app manager, GPU picker, installer, self-upgrade | [ARCHITECTURE](ARCHITECTURE.md), [TEMPLATES](TEMPLATES.md) | v0.1 |
+| App Store and sources | [STORE](STORE.md) | 21 Procyon Community templates, about 450 apps across the sources |
+| Multi-container (compose) apps | [TEMPLATES](TEMPLATES.md) | No `build:`. Images must be published |
+| Terminal, app consoles, SSH hosts | [TERMINAL](TERMINAL.md) | SSH needs `openssh-client` on the server |
+| Files | [FILES](FILES.md) | |
+| Logs and Problems | [LOGS](LOGS.md) | The journal needs systemd |
+| Networks | [NETWORKING](NETWORKING.md) | |
+| SMB shares and users | [SHARES](SHARES.md) | Tested against Samba 4 with smbclient |
+| Dashboard widgets | [WIDGETS](WIDGETS.md) | No Spacegoose02 app serves widget JSON yet |
+| Migrate from CasaOS | [MIGRATE](MIGRATE.md) | |
+| AI assistant | [AI](AI.md) | Ollama or Claude. Every module registers tools |
+| Monitoring, events and alerts | [MONITORING](MONITORING.md) | NVIDIA and AMD GPU readers are unit-tested only. No outside notifications yet |
+
+**Verified:** `make test`, `GOOS=windows go vet`, `storegen -check`, and `node --check` on every web file. The install
+and upgrade path works on a real Debian 12 VM (procyonh1). Every page loads in headless Chrome with no JavaScript
+errors (the only console errors are icon downloads the sandbox blocks). All 19 ghcr.io images of the Spacegoose02 apps
+download anonymously.
 
 **Not yet verified:**
-- `scripts/install.sh` on a real Debian VM with systemd. It passes `bash -n`, and the release-asset parsing was tested against sample JSON.
-- Self-upgrade end to end. This needs a published release.
-- GPU passthrough on real NVIDIA, Intel or AMD hardware. The compose output is unit-tested.
-- App icons from the CDN. They didn't load in the sandbox, so the screenshots show blank icon tiles.
+- GPU passthrough on real NVIDIA, Intel or AMD hardware. An NVIDIA server is being set up next.
+- The Racky image (`git.sgiu.net/underwood02/racky`), which the sandbox can't reach.
+- Migrating a real CasaOS box end to end.
 
 ## Next actions
 
-1. **Releases:** push a `v*` tag, or create the release in the GitHub UI. The Release workflow builds `procyon-linux-{amd64,arm64}` and `checksums.txt` and attaches them, including to a release that already exists. To rebuild a tag, run the Release workflow manually (Actions → Release → Run workflow) and enter the tag.
-2. **Test the installer on a fresh Debian 12 VM.** Not the CasaOS VM, because both use port 80 and that VM is the Step 2 migration test bed.
-   While the repo is private, pass a token:
-   `curl -fsSL -H "Authorization: Bearer $TOKEN" https://raw.githubusercontent.com/Spacegoose02/procyon/main/scripts/install.sh | sudo PROCYON_GITHUB_TOKEN=$TOKEN bash`
-   Alternatively, build locally (`make build`) and run `sudo ./scripts/install.sh --binary bin/procyon`.
-3. Make the repo public when ready. After that, the plain one-liner works and no token is needed.
-4. Start v0.2 (see ROADMAP.md).
+1. Help set up the NVIDIA server: install Procyon, check that the dashboard detects the GPU, and install
+   Trailmark (NVIDIA) and an app using the NVIDIA option in the GPU picker.
+2. Cut v0.2.2 when the AI-in-Settings change should reach servers (publish a release on main in the GitHub UI).
+3. Widget endpoints inside the Spacegoose02 apps, then add `widget` blocks to their store templates.
+4. v0.3 storage (see [ROADMAP](ROADMAP.md)).
+
+## Adding an app to the Procyon Community store
+
+1. The app needs a public image. If the repo only builds from source, add a workflow that pushes
+   `ghcr.io/spacegoose02/<app>` (see Spacegoose02/trailmark `.github/workflows/image.yml`), then make the package
+   public once (GitHub → Packages → the package → Package settings → Change visibility).
+2. Add `store/apps/<name>.json`. `go run ./cmd/storegen -convert <unraid.xml|compose.yml|URL>` gives you a start.
+3. Run `go run ./cmd/storegen` and commit the regenerated `store/index.json`. CI runs `-check`.
+
+Servers see the app within 6 hours of the merge, or right away with **Refresh** in the App Store.
 
 ## Known limitations and decisions
 
-- Sessions are in memory, so restarting the service logs you out.
-- Image pulls run synchronously, and the UI shows a spinner without progress.
+- The Unraid Community Applications feed is not used, because it has no license (see [STORE](STORE.md)).
+- Sessions are in memory, so restarting the service logs you out. Only one admin user.
 - No HTTPS yet. Keep Procyon on the LAN, or put it behind a VPN or reverse proxy.
-- Only one admin user.
-- No license has been chosen yet. Pick one before making the repo public.
+- Image pulls run synchronously, and the UI shows a spinner without progress.
+- The GPU picker covers single-container apps. Multi-container apps set GPUs in their compose text.
+- No license has been chosen for Procyon itself yet.
 
 ## Retaking screenshots
 
-Run the dev server (`make run`), install a few apps, then use Playwright with headless Chrome to capture
-`docs/screenshots/0N-*.png` at a 1360×860 viewport: setup, dashboard, store, the install form for jellyfin (full page), logs, and settings.
+Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a change affects.
+
+1. Start Docker, then `rm -rf .dev && make run VERSION=vX.Y.Z` (the version shows in the sidebar).
+2. Set a password with `POST /api/setup`. Then, through the API, install a single-container app, a multi-container
+   app and an app with a data folder, and create one custom network, so the pages have content.
+3. To show every store source offline, copy the source zips into `.dev/data/store-cache/` under their cache names.
+4. Capture with Playwright and headless Chromium at a 1360×860 viewport. Use full-page captures for the install form,
+   the multi-container form and Settings.
+
+| File | Page |
+|---|---|
+| 01–06 | first-run setup, dashboard, App Store, install form, multi-container form, import |
+| 07–14 | terminal, files, logs, networks, shares, assistant, migrate, settings |
+| 15–20 | widgets, add widget, app network section, file editor, logs Problems, share access |

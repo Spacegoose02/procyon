@@ -1,0 +1,11 @@
+{
+  "name": "trailmark-cpu",
+  "title": "Trailmark (no GPU)",
+  "category": "Productivity",
+  "icon": "https://raw.githubusercontent.com/Spacegoose02/trailmark/main/server/app/static/icon.svg",
+  "description": "Trailmark for servers without an NVIDIA GPU. The AI model runs on the CPU, which is slower. To use Claude instead, set TRAILMARK_AI to claude and add ANTHROPIC_API_KEY. The access token is printed in the app's logs on first start.",
+  "project": "https://github.com/Spacegoose02/trailmark",
+  "webuiPort": 8092,
+  "webuiPath": "/app/",
+  "compose": "services:\n  trailmark:\n    image: ghcr.io/spacegoose02/trailmark:latest\n    container_name: trailmark-cpu\n    restart: unless-stopped\n    depends_on: [ollama]\n    ports:\n      - \"8092:8080\"\n    environment:\n      TZ: \"{{TZ}}\"\n      TRAILMARK_TOKEN: \"\"\n      TRAILMARK_PUBLIC_URL: \"\"\n      TRAILMARK_AI: ollama\n      OLLAMA_URL: http://ollama:11434\n      OLLAMA_MODEL: gemma4:e4b\n      TRAILMARK_AI_VISION: \"true\"\n      ANTHROPIC_API_KEY: \"\"\n      CLAUDE_MODEL: claude-sonnet-5-5\n      RACKY_URL: \"\"\n      RACKY_TOKEN: \"\"\n      RACKY_NOTEBOOK: guides\n      RACKY_VISIBILITY: private\n      RACKY_TAGS: trailmark\n      RACKY_AUTO_SYNC: \"true\"\n    volumes:\n      - \"{{APPDATA}}/trailmark-cpu/data:/data\"\n  ollama:\n    image: ollama/ollama:latest\n    container_name: trailmark-cpu-ollama\n    restart: unless-stopped\n    environment:\n      OLLAMA_KEEP_ALIVE: 10m\n      OLLAMA_NUM_PARALLEL: \"1\"\n    volumes:\n      - \"{{APPDATA}}/trailmark-cpu/ollama:/root/.ollama\"\n  ollama-pull:\n    image: ollama/ollama:latest\n    container_name: trailmark-cpu-ollama-pull\n    restart: \"no\"\n    depends_on: [ollama]\n    environment:\n      OLLAMA_HOST: http://ollama:11434\n    entrypoint: [\"/bin/sh\", \"-c\", \"sleep 5 && ollama pull gemma4:e4b\"]\n"
+}

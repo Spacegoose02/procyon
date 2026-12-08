@@ -2,6 +2,8 @@
 
 The **Terminal** page gives you a shell in the browser, like Unraid's web terminal.
 
+![Terminal](screenshots/07-terminal.png)
+
 - **Host shell.** A root login shell on the Procyon server. It uses root's shell from `/etc/passwd`, falling back to bash and then sh.
 - **App consoles.** The **Console** button on a running app card, or the App consoles list, opens
   `docker exec -it <container>` with bash, falling back to sh. Stack apps list each container separately.

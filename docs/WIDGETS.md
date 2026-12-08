@@ -4,6 +4,10 @@ A widget is a live tile on the dashboard. Any app (or any server on your network
 serving a small JSON document. Procyon fetches it **server-side**, cleans it up and caches it, so apps
 don't need CORS headers and can't inject markup into the dashboard.
 
+![Widgets on the dashboard](screenshots/15-widgets.png)
+
+![Add widget](screenshots/16-add-widget.png)
+
 There are three ways to get a tile:
 
 1. **App widget.** Add a `widget` block to the app (in `app.json` or a store template). Procyon fetches

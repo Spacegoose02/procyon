@@ -3,7 +3,7 @@
 // usage, events and threshold alerts. Backend: internal/monitor.
 (() => {
   const P = window.Procyon;
-  P.nav.push({ page: "monitor", label: "Monitoring" });
+  P.nav.push({ page: "monitor", label: "Monitoring", order: 65 });
 
   // Series colors, validated for CVD separation on the panel surface.
   const C1 = "#6366f1", C2 = "#11ad9d";
