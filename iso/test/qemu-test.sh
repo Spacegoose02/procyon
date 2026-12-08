@@ -33,14 +33,24 @@ start=$(date +%s)
 qemu-system-x86_64 "${common[@]}" -cdrom "$ISO" -boot order=d \
   -netdev user,id=n0 -device virtio-net-pci,netdev=n0 -serial "file:install.log" &
 qpid=$!
-# Print progress every minute; a stuck question shows up as an unchanged screen.
-for i in $(seq 1 50); do
+# The installer runs inside GNU screen on the serial port. clean() strips the
+# terminal codes and screen's clock bar, so the text only grows while the
+# install moves on; when it stops growing, a question is waiting.
+clean() { sed -e 's/\x1b\[[0-9;?]*[A-Za-z]//g' -e 's/\x1b[()][A-Z0-9]//g' install.log 2>/dev/null \
+  | tr -cd '[:print:]\n' | sed -E 's/\[ *\(1\*installer\) *2 shell *3 shell *4- log *\]\[ *[A-Za-z]{3} [0-9]{2} *[0-9:]+ *\]//g'; }
+last=0 still=0
+for i in $(seq 1 60); do
   kill -0 "$qpid" 2>/dev/null || break
   sleep 60
-  say "install, minute $i: $(tail -c 300 install.log 2>/dev/null | tr -cd '[:print:]' | tail -c 160)"
+  size=$(clean | wc -c)
+  if [ "$size" = "$last" ]; then still=$((still + 1)); else still=0; fi
+  last=$size
+  say "install, minute $i: $(clean | tail -c 200 | tr '\n' ' ')"
+  [ "$still" -ge 10 ] && break
 done
 if kill -0 "$qpid" 2>/dev/null; then
-  kill "$qpid"; say "install did not finish in 50 minutes"; tail -c 6000 install.log | tr -cd '[:print:]\n'; exit 1
+  kill "$qpid"; say "install stopped making progress; the installer's screen was:"
+  clean | tail -c 5000; echo; exit 1
 fi
 wait "$qpid" || { say "QEMU failed"; tail -c 4000 install.log; exit 1; }
 say "Installed in $(( ($(date +%s) - start) / 60 )) min"
