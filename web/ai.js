@@ -101,52 +101,74 @@
     send(view, msgs);
   }
 
-  async function settingsPanel(view) {
+  // AI setup lives on the Settings page.
+  async function settingsSection() {
     const { h, api, toast } = P;
     const s = await api("GET", "/ai/settings");
-    const side = h("div", { class: "ai-side" });
-    const models = h("select", {}, s.ollamaModel ? h("option", { value: s.ollamaModel }, s.ollamaModel) : h("option", { value: "" }, "(load models)"));
+    const row = (l, el, hint) => h("div", { class: "row" }, h("label", {}, l), h("div", {}, el, hint ? h("div", { class: "hint" }, hint) : null));
+    const models = h("select", {}, s.ollamaModel ? h("option", { value: s.ollamaModel }, s.ollamaModel) : h("option", { value: "" }, "(load models first)"));
     const url = h("input", { value: s.ollamaUrl || "", placeholder: "http://127.0.0.1:11434" });
     const cModel = h("input", { value: s.anthropicModel || "", placeholder: "claude-opus-5-5" });
-    const key = h("input", { type: "password", autocomplete: "off", placeholder: s.hasKey ? "Saved (leave blank to keep)" : "sk-ant-…" });
-    const radio = (val, label) => h("label", { class: "radio" }, h("input", { type: "radio", name: "ai-prov", value: val, checked: (s.provider || "") === val, onchange: () => { s.provider = val; show(); } }), label);
-    const ollamaBox = h("div", { style: "display:grid;gap:10px" }, h("label", {}, "Ollama URL", url),
-      h("label", {}, "Model", models), h("button", { class: "btn sm", onclick: async () => {
-        try {
-          const list = await api("GET", "/ai/ollama/models?url=" + encodeURIComponent(url.value));
-          models.replaceChildren(...list.map((m) => h("option", { value: m, selected: m === s.ollamaModel }, m)));
-          if (!list.length) toast("Ollama has no models yet. Pull one, e.g. qwen3 or llama3.1 (tool-capable models work best).", true);
-        } catch (e) { toast(e.message, true); }
-      } }, "Load models"),
-      h("div", { class: "hint" }, "Runs privately on your server. Install Ollama from the App Store, then pull a model that supports tools."));
-    const claudeBox = h("div", { style: "display:grid;gap:10px" }, h("label", {}, "Claude API key", key), h("label", {}, "Model", cModel),
-      h("div", { class: "hint" }, "Uses your own key from console.anthropic.com. Conversations are sent to Anthropic."),
-      s.hasKey ? h("button", { class: "btn sm danger", onclick: async () => { await api("PUT", "/ai/settings", { ...s, clearKey: true }); toast("Key removed"); P.route(); } }, "Remove key") : null);
-    const show = () => { ollamaBox.classList.toggle("hidden", s.provider !== "ollama"); claudeBox.classList.toggle("hidden", s.provider !== "anthropic"); };
+    const key = h("input", { type: "password", autocomplete: "off", placeholder: s.hasKey ? "Saved. Leave blank to keep it." : "sk-ant-…" });
+    const result = h("div", { class: "hint" });
+    const prov = h("div", { class: "gpu-opts" }, [["", "Off"], ["ollama", "Local model (Ollama)"], ["anthropic", "Claude (your API key)"]].map(([val, label]) =>
+      h("label", {}, h("input", { type: "radio", name: "ai-prov", value: val, checked: (s.provider || "") === val, onchange: () => { s.provider = val; show(); } }), label)));
+    const loadModels = async () => {
+      try {
+        const list = await api("GET", "/ai/ollama/models?url=" + encodeURIComponent(url.value.trim()));
+        models.replaceChildren(...list.map((m) => h("option", { value: m, selected: m === s.ollamaModel }, m)));
+        if (!list.length) toast("Ollama has no models yet. Pull one that supports tools, such as qwen3 or llama3.1.", true);
+      } catch (e) { toast(e.message, true); }
+    };
+    const ollamaBox = h("div", { class: "multi" },
+      row("Ollama URL", url, "Install Ollama from the App Store. It runs privately on this server."),
+      row("Model", h("div", { style: "display:flex;gap:8px" }, models, h("button", { class: "btn sm", type: "button", style: "white-space:nowrap", onclick: loadModels }, "Load models")),
+        "Pick a model that supports tool calling."));
+    const claudeBox = h("div", { class: "multi" },
+      row("API key", h("div", { style: "display:flex;gap:8px" }, key,
+        s.hasKey ? h("button", { class: "btn sm danger", type: "button", onclick: async () => {
+          try { await api("PUT", "/ai/settings", { ...current(), anthropicKey: "", clearKey: true }); toast("API key removed"); P.route(); } catch (e) { toast(e.message, true); } } }, "Remove") : null),
+        h("span", {}, "Create one at ", h("a", { href: "https://console.anthropic.com/settings/keys", target: "_blank", rel: "noopener" }, "console.anthropic.com"), ". Chats are sent to Anthropic.")),
+      row("Model", cModel, "Leave blank for claude-opus-5-5."));
+    const show = () => { ollamaBox.classList.toggle("hidden", s.provider !== "ollama"); claudeBox.classList.toggle("hidden", s.provider !== "anthropic"); testBtn.disabled = !s.provider; };
+    const current = () => ({ provider: s.provider || "", ollamaUrl: url.value.trim(), ollamaModel: models.value, anthropicModel: cModel.value.trim(), anthropicKey: key.value.trim() });
+    const testBtn = h("button", { class: "btn", type: "button", onclick: async () => {
+      testBtn.disabled = true; result.className = "hint"; result.textContent = "Testing…";
+      try { const r = await api("POST", "/ai/test", current()); result.textContent = `Connected in ${r.seconds}s: “${r.reply}”`; }
+      catch (e) { result.className = "err"; result.textContent = e.message; }
+      testBtn.disabled = false;
+    } }, "Test connection");
     show();
-    side.append(h("h3", {}, "Assistant settings"), radio("", "Off"), radio("ollama", "Local model (Ollama)"), radio("anthropic", "Claude (your API key)"), ollamaBox, claudeBox,
-      h("button", { class: "btn primary", onclick: async () => {
-        try {
-          await api("PUT", "/ai/settings", { provider: s.provider, ollamaUrl: url.value.trim(), ollamaModel: models.value, anthropicModel: cModel.value.trim(), anthropicKey: key.value.trim() });
-          key.value = ""; toast("Assistant settings saved");
-        } catch (e) { toast(e.message, true); }
-      } }, "Save"));
-    return side;
+    return h("div", { class: "section", id: "ai-settings" }, h("h3", {}, "AI assistant"), h("div", { class: "multi" },
+      row("Model provider", prov, "Choose where the AI model runs, or turn the assistant off."),
+      ollamaBox, claudeBox, result,
+      h("div", { class: "foot" }, testBtn, h("button", { class: "btn primary", type: "button", onclick: async () => {
+        try { await api("PUT", "/ai/settings", current()); key.value = ""; toast("AI settings saved"); } catch (e) { toast(e.message, true); } } }, "Save"))));
   }
+  // settingsSections are synchronous: return a placeholder and fill it in.
+  P.settingsSections.push(() => {
+    const box = P.h("div", { class: "section", id: "ai-settings" }, P.h("h3", {}, "AI assistant"), P.h("p", { class: "muted" }, "Loading…"));
+    settingsSection().then((n) => box.replaceWith(n)).catch((e) => box.append(P.h("p", { class: "err" }, e.message)));
+    return box;
+  });
 
   P.pages.assistant = async (view, arg) => {
     const { h } = P;
+    const st = await P.api("GET", "/ai/settings");
+    const setup = st.provider
+      ? h("div", { class: "hint" }, "Using ", st.provider === "ollama" ? `Ollama (${st.ollamaModel || "no model chosen"})` : `Claude (${st.anthropicModel || "claude-opus-5-5"})`, ". ", h("a", { href: "#/settings" }, "Change in Settings"))
+      : h("div", {}, h("p", {}, "The assistant isn't set up yet."), h("a", { class: "btn primary", href: "#/settings" }, "Set up in Settings"));
     const input = h("textarea", { placeholder: "Ask anything about your server…", onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(view, input.value); input.value = ""; } } });
     view.replaceChildren(
       h("div", { class: "head" }, h("h2", {}, "Assistant"), h("button", { class: "btn", onclick: () => { save([]); draw(view, []); } }, "New chat")),
       h("div", { class: "ai" },
         h("div", { class: "ai-chat" }, h("div", { class: "ai-log" }),
           h("div", { class: "ai-input" }, input, h("button", { class: "btn primary", onclick: () => { ask(view, input.value); input.value = ""; } }, "Send"))),
-        await settingsPanel(view)));
+        h("div", { class: "ai-side" }, h("h3", {}, "Setup"), setup)));
     draw(view, load());
     if (arg) { history.replaceState(null, "", "#/assistant"); ask(view, arg); }
   };
-  P.nav.push({ page: "assistant", label: "Assistant" });
+  P.nav.push({ page: "assistant", label: "Assistant", order: 10 });
 
   // "Ask AI" on each app card: diagnose with logs.
   P.appActions.push((a) => P.h("button", { class: "btn sm", title: "Ask the assistant about this app", onclick: () => {

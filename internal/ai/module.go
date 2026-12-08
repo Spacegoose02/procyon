@@ -63,6 +63,7 @@ func (mod *Module) Routes(mux *http.ServeMux, authed func(http.HandlerFunc) http
 	mux.Handle("GET /api/ai/tools", authed(mod.listTools))
 	mux.Handle("GET /api/ai/ollama/models", authed(mod.ollamaModels))
 	mux.Handle("POST /api/ai/chat", authed(mod.chat))
+	mux.Handle("POST /api/ai/test", authed(mod.test))
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
@@ -132,6 +133,40 @@ func (mod *Module) ollamaModels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, names)
+}
+
+// test checks a provider setup without saving it. An empty key means the
+// saved key.
+func (mod *Module) test(w http.ResponseWriter, r *http.Request) {
+	var s Settings
+	if err := readJSON(r, &s); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	if s.AnthropicKey == "" {
+		s.AnthropicKey = mod.settings.get().AnthropicKey
+	}
+	if s.OllamaURL != "" {
+		if err := mod.settings.validateURL(s.OllamaURL); err != nil {
+			writeErr(w, 400, err)
+			return
+		}
+	}
+	p := mod.newProvider(s)
+	if p == nil {
+		writeErr(w, 400, errors.New("choose Ollama or Claude first"))
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
+	defer cancel()
+	start := time.Now()
+	reply, err := p.Chat(ctx, "You are a connection test. Reply with one short sentence.", nil,
+		[]Message{{Role: "user", Text: "Say hello and name the model you are."}})
+	if err != nil {
+		writeErr(w, 502, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"reply": reply.Text, "seconds": time.Since(start).Round(100 * time.Millisecond).Seconds()})
 }
 
 // ChatResponse is what POST /api/ai/chat returns.

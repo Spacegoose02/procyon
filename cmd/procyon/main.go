@@ -75,7 +75,7 @@ func serve() {
 		log.Fatalf("loading config: %v", err)
 	}
 	mgr := &apps.Manager{Dir: filepath.Join(*data, "apps")}
-	netMod := &network.Module{Apps: mgr}
+	netMod := &network.Module{Apps: mgr, Dir: *data}
 	go netMod.RestoreAtBoot() // rebuild macvlan host access after a reboot
 	srv := &server.Server{
 		Modules: []server.Module{&widgets.Module{Dir: *data, Apps: mgr}, terminal.New(*data), netMod, logs.New(), sharesModule(*data)},

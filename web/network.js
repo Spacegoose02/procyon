@@ -3,11 +3,13 @@
 // the app install/edit form. Talks to /api/network/*. See docs/NETWORKING.md.
 (() => {
   const P = window.Procyon;
-  P.nav.push({ page: "network", label: "Networks" });
+  P.nav.push({ page: "network", label: "Networks", order: 40 });
   document.head.append(Object.assign(document.createElement("style"), { textContent:
     ".net-table{width:100%;border-collapse:collapse;font-size:13px}.net-table th{text-align:left;color:var(--muted);font-weight:500;padding:6px 8px;border-bottom:1px solid var(--line)}" +
     ".net-table td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}.net-help{margin:0 0 10px;padding-left:18px;line-height:1.6}" +
-    ".net-table input[type=checkbox]{width:auto}.net-inline{display:flex;gap:6px;align-items:center}.net-inline input{flex:1}.net-inline select{flex:1}.section h3 a.btn{text-transform:none;letter-spacing:0}@media(max-width:760px){.net-table{display:block;overflow-x:auto}}" }));
+    ".net-table input[type=checkbox]{width:auto}.net-facts{display:flex;gap:28px;flex-wrap:wrap;margin:4px 0 10px}" +
+    ".net-pending{border:1px solid var(--amber,#d29922);border-radius:10px;padding:12px 16px;margin:8px 0 14px;background:rgba(210,153,34,.08)}.net-pending p{margin:0 0 8px}" +
+    ".net-inline{display:flex;gap:6px;align-items:center}.net-inline input{flex:1}.net-inline select{flex:1}.section h3 a.btn{text-transform:none;letter-spacing:0}@media(max-width:760px){.net-table{display:block;overflow-x:auto}}" }));
 
   const TYPES = {
     bridge: { label: "Bridge", blurb: "A private network on this server. Apps on the same bridge reach each other by name (http://appname:port). Publish ports to reach them from your LAN." },
@@ -28,7 +30,8 @@
   // ---------------- Networks page ----------------
   P.pages.network = async (view) => {
     const { h, api, toast } = P;
-    const [nets, ifaces] = await Promise.all([load(), api("GET", "/network/interfaces").catch(() => [])]);
+    const [nets, ifaces, host] = await Promise.all([load(), api("GET", "/network/interfaces").catch(() => []),
+      api("GET", "/network/host").catch((e) => ({ error: e.message }))]);
 
     const builtin = nets.filter((n) => n.builtin);
     const custom = nets.filter((n) => !n.builtin && !n.appDefault);
@@ -65,7 +68,9 @@
 
     const formBox = h("div", { class: "hidden" }, createForm(ifaces, nets, () => P.route()));
     view.replaceChildren(
-      h("div", { class: "head" }, h("h2", {}, "Networks"),
+      h("div", { class: "head" }, h("h2", {}, "Networks")),
+      hostSection(host),
+      h("div", { class: "head", style: "margin-top:28px" }, h("h2", { style: "font-size:18px" }, "Docker networks"),
         h("div", { class: "actions" },
           broken.length ? h("button", { class: "btn", onclick: async (e) => {
             e.target.disabled = true;
@@ -87,6 +92,112 @@
       perApp.length ? h("details", { class: "section" }, h("summary", { class: "muted", style: "cursor:pointer" }, `App bridge networks (${perApp.length})`),
         h("p", { class: "muted" }, "Created and removed with each app that uses the default bridge."), table(perApp, false)) : null);
   };
+
+  // ---------------- server (host) network ----------------
+  const DNS_PRESETS = [["Cloudflare", "1.1.1.1, 1.0.0.1"], ["Quad9", "9.9.9.9, 149.112.112.112"], ["Google", "8.8.8.8, 8.8.4.4"]];
+  let tick = null;
+
+  function hostSection(host) {
+    const { h, api, toast } = P;
+    const box = h("div", { class: "section" }, h("h3", {}, "Server network"));
+    if (host.error) { box.append(h("p", { class: "err" }, "Couldn't read the server's network settings: " + host.error)); return box; }
+    const st = host.state;
+    clearInterval(tick);
+
+    if (st.pending) box.append(pendingBanner(st.pending));
+    if (host.lastRevert) box.append(h("p", { class: "err" }, "Note: " + host.lastRevert + "."));
+
+    box.append(h("div", { class: "net-facts" },
+      h("div", {}, h("span", { class: "muted" }, "Hostname "), h("b", {}, st.hostname)),
+      h("div", {}, h("span", { class: "muted" }, "DNS servers "), h("b", {}, st.dns.length ? st.dns.join(", ") : "none"),
+        h("span", { class: "muted" }, st.dnsSource === "systemd-resolved" ? " (via systemd-resolved)" : ""))));
+
+    const rows = st.interfaces.map((i) => {
+      const edit = h("div", { class: "hidden" });
+      return [h("tr", {},
+        h("td", {}, h("b", {}, i.name), i.current ? h("div", { class: "pill running", style: "display:inline-block;margin-left:6px" }, "this connection") : null,
+          h("div", { class: "muted", style: "font-size:12px" }, i.mac || "")),
+        h("td", {}, h("span", { class: "pill " + (i.state === "up" ? "running" : "exited") }, i.state), i.speedMbps ? h("span", { class: "muted" }, " " + (i.speedMbps >= 1000 ? i.speedMbps / 1000 + " Gb/s" : i.speedMbps + " Mb/s")) : null),
+        h("td", {}, i.ipv4.length ? i.ipv4.map((a) => h("div", {}, a)) : h("span", { class: "muted" }, "no IPv4"),
+          i.ipv6.length ? h("div", { class: "muted", style: "font-size:12px" }, i.ipv6.join(", ")) : null),
+        h("td", {}, i.method ? i.method.toUpperCase() : h("span", { class: "muted" }, "–"), i.gateway ? h("div", { class: "muted", style: "font-size:12px" }, "gw " + i.gateway) : null),
+        h("td", {}, i.backend ? h("span", {}, { networkmanager: "NetworkManager", netplan: "netplan", ifupdown: "/etc/network/interfaces" }[i.backend])
+          : h("span", { class: "muted", title: i.backendReason }, "read-only")),
+        h("td", {}, i.backend && !st.pending ? h("button", { class: "btn sm", onclick: () => { edit.classList.toggle("hidden"); if (!edit.firstChild) edit.append(hostForm(i, st)); } }, "Edit") : null)),
+        h("tr", {}, h("td", { colspan: 6, style: "padding:0;border:0" }, edit))];
+    });
+    box.append(h("table", { class: "net-table" },
+      h("thead", {}, h("tr", {}, ["Interface", "Link", "Addresses", "IPv4", "Managed by", ""].map((t) => h("th", {}, t)))),
+      h("tbody", {}, rows.flat())));
+    return box;
+  }
+
+  function pendingBanner(p) {
+    const { h, api, toast } = P;
+    const left = h("b", {}, String(p.secondsLeft));
+    let secs = p.secondsLeft;
+    tick = setInterval(() => { secs = Math.max(0, secs - 1); left.textContent = String(secs); if (!secs) { clearInterval(tick); setTimeout(() => P.route(), 4000); } }, 1000);
+    const newHost = p.newAddress ? p.newAddress.split("/")[0] : "";
+    const here = newHost && newHost === location.hostname;
+    const keep = h("button", { class: "btn primary", onclick: async () => {
+      try { await api("POST", "/network/host/confirm", { token: p.token }); toast("New network settings kept"); P.route(); } catch (e) { toast(e.message, true); }
+    } }, "Keep new settings");
+    const undo = h("button", { class: "btn", onclick: async () => {
+      try { await api("POST", "/network/host/revert"); toast("Previous settings restored"); P.route(); } catch (e) { toast(e.message, true); }
+    } }, "Undo now");
+    return h("div", { class: "net-pending" },
+      h("p", {}, `The new settings for ${p.interface} are undone in `, left, " seconds unless you keep them."),
+      p.error ? h("p", { class: "err" }, p.error) : null,
+      newHost && !here ? h("p", {}, "The server should now answer at ", h("b", {}, newHost), ". Open it to check it works, then keep the change from there: ",
+        h("a", { class: "btn sm primary", href: p.confirmUrl, target: "_blank", rel: "noopener" }, "Open " + newHost)) :
+      !newHost ? h("p", { class: "muted" }, "The server asked DHCP for an address. Find it in your router's client list, open http://<that address>, log in and click Keep on this page.") : null,
+      h("div", { class: "actions" }, keep, undo));
+  }
+
+  function hostForm(i, st) {
+    const { h, api, toast } = P;
+    const cur4 = i.ipv4[0] || "";
+    const s = { method: i.method || "dhcp", address: cur4, gateway: i.gateway || "", dnsMode: "keep", dns: st.dns.filter((d) => !d.startsWith("127.")).join(", ") };
+    const field = (label, node, hint) => h("div", { class: "row" }, h("label", {}, label), h("div", {}, node, hint ? h("div", { class: "hint" }, hint) : null));
+    const inp = (k, ph) => h("input", { value: s[k], placeholder: ph, oninput: (e) => (s[k] = e.target.value.trim()) });
+    const staticRows = h("div", { class: "multi" },
+      field("Address", inp("address", "192.168.1.10/24"), "IP and prefix. /24 means 255.255.255.0. Pick an address outside your router's DHCP pool, or reserve it in the router."),
+      field("Gateway", inp("gateway", "192.168.1.1"), "Your router."));
+    const dnsInput = inp("dns", "1.1.1.1, 9.9.9.9");
+    const dnsRow = h("div", { class: "multi" }, field("DNS servers", h("div", {}, dnsInput,
+      h("div", { class: "actions", style: "margin-top:6px" }, DNS_PRESETS.map(([n, v]) => h("button", { class: "btn sm", type: "button", onclick: () => { dnsInput.value = s.dns = v; } }, n)))), "Up to 3, comma separated."));
+    const radio = (name, key, val, label, onchange) => h("label", {}, h("input", { type: "radio", name, checked: s[key] === val, onchange: () => { s[key] = val; onchange(); } }), label);
+    const uid = "n" + Math.random().toString(36).slice(2);
+    const sync = () => { staticRows.classList.toggle("hidden", s.method !== "static"); dnsRow.classList.toggle("hidden", s.dnsMode !== "custom"); };
+    const err = h("p", { class: "err" });
+    const save = h("button", { class: "btn primary", type: "submit" }, "Apply");
+    const form = h("form", { class: "form", style: "margin:8px 0 16px", onsubmit: async (e) => {
+        e.preventDefault(); err.textContent = "";
+        const body = { interface: i.name };
+        const ipChanged = s.method !== (i.method || "") || (s.method === "static" && (s.address !== cur4 || s.gateway !== (i.gateway || "")));
+        if (ipChanged) body.ipv4 = s.method === "static" ? { method: "static", address: s.address, gateway: s.gateway } : { method: "dhcp" };
+        if (s.dnsMode === "auto") body.dns = [];
+        if (s.dnsMode === "custom") body.dns = s.dns.split(/[\s,]+/).filter(Boolean);
+        if (!body.ipv4 && !body.dns) { err.textContent = "Nothing changed."; return; }
+        if (body.ipv4 && !confirm(`Change ${i.name} to ${s.method === "static" ? s.address : "DHCP"}?\n\n` +
+          (i.current ? "You are connected through this interface, so this page may stop responding. " : "") +
+          "If you don't confirm the change within 3 minutes, Procyon puts the old settings back automatically.")) return;
+        save.disabled = true; save.textContent = "Applying…";
+        try {
+          const r = await api("PUT", "/network/host", body);
+          toast(r.pending ? "Applying… confirm within 3 minutes" : "DNS servers updated"); P.route();
+        } catch (ex) { err.textContent = ex.message; save.disabled = false; save.textContent = "Apply"; }
+      } },
+      h("div", { class: "multi" },
+        field("IPv4", h("div", { class: "gpu-opts" }, radio(uid + "m", "method", "dhcp", "DHCP (automatic)", sync), radio(uid + "m", "method", "static", "Static", sync)),
+          i.backend === "netplan" ? "Saved in /etc/netplan; the previous file is restored if you don't confirm." : i.backend === "ifupdown" ? "Saved in /etc/network/interfaces." : "Saved in the NetworkManager connection.")),
+      staticRows,
+      h("div", { class: "multi" }, field("DNS", h("div", { class: "gpu-opts" }, radio(uid + "d", "dnsMode", "keep", "Don't change", sync),
+        radio(uid + "d", "dnsMode", "auto", "From DHCP", sync), radio(uid + "d", "dnsMode", "custom", "Custom", sync)))),
+      dnsRow, err, h("div", { class: "foot" }, save));
+    sync();
+    return form;
+  }
 
   function createForm(ifaces, nets, done) {
     const { h, api, toast } = P;

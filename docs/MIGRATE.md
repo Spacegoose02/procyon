@@ -3,6 +3,8 @@
 Install Procyon on the machine that runs CasaOS, then open **Settings → Migrate from CasaOS**. The dashboard also shows a
 "CasaOS detected" banner while there are apps left to move.
 
+![Migrate](screenshots/13-migrate-casaos.png)
+
 ## What it does
 
 Procyon reads every installed CasaOS app from `/var/lib/casaos/apps/<name>/docker-compose.yml` and lists it with its

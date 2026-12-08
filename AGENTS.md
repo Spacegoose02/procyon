@@ -24,7 +24,7 @@ internal/upgrade/     GitHub Releases check, download, checksum verification, bi
 internal/server/      HTTP routes, auth middleware, /proc readers
 web/                  static UI: app.js core plus one <module>.js per feature (auto-loaded), embedded with go:embed
 scripts/install.sh    installer and upgrader (Debian/Ubuntu, systemd)
-docs/                 architecture, templates, roadmap, handoff, screenshots
+docs/                 one doc per feature (STORE, TERMINAL, FILES, ...), plus architecture, templates, roadmap, handoff, screenshots
 ```
 
 ## Commands
@@ -51,8 +51,12 @@ The dev server needs a running Docker daemon. Without one, the UI loads and show
 6. **Keep dependencies minimal.** The allowed Go dependencies are `yaml.v3`, `x/crypto/bcrypt`, `creack/pty` and `x/net/websocket`.
    Ask before adding anything else. The UI has no build step, and browser libraries are vendored under `web/vendor/`.
 7. **Keep the installer idempotent.** Re-running it is the upgrade path, and it must keep `/etc/procyon/procyon.env`.
-8. Add or adjust tests in `internal/*/..._test.go` for logic changes, and update the docs when behavior changes.
-9. Retake the screenshots in `docs/screenshots/` when the UI changes visibly (see docs/HANDOFF.md).
+8. Add or adjust tests in `internal/*/..._test.go` for logic changes.
+9. **Every feature PR updates the docs and screenshots in the same PR.** That means the feature's `docs/<MODULE>.md`
+   (create it for a new module, and link it from README's feature list and Docs section), README when what users see
+   changes, `docs/HANDOFF.md` (status table and next actions), and `docs/ROADMAP.md` when an item is done. Retake the
+   screenshots in `docs/screenshots/` that the change affects, and add one for a new page (see "Retaking screenshots"
+   in docs/HANDOFF.md). A PR that changes behavior without updating the docs is not finished.
 10. **Every feature exposes AI tools.** The assistant (`internal/ai`, see [docs/AI.md](docs/AI.md)) can only use what is
     registered with it. When you add a module, implement `AITools() []ai.Tool` on it (main.go collects them
     automatically). Expose read-only lookups freely; set `Confirm: true` on anything that changes state so the user
@@ -63,7 +67,8 @@ The dev server needs a running Docker daemon. Without one, the UI loads and show
 New features are modules, so they don't collide with each other:
 - **Go:** a package under `internal/<module>/` implementing `server.Module` (`Routes(mux, authed)`), with API paths under `/api/<module>/`,
   wired into `Modules:` in `cmd/procyon/main.go`.
-- **Web:** `web/<module>.js` registers on `window.Procyon` (`pages`, `nav`, `appActions`, `dashboardSections`, `appFormSections`).
+- **Web:** `web/<module>.js` registers on `window.Procyon` (`pages`, `nav`, `appActions`, `dashboardSections`, `appFormSections`, `settingsSections`).
+  Give your `nav` entry an `order` (lower is higher in the menu; existing ones use 10 to 70) so the menu stays stable.
   The server lists every `web/*.js` except `app.js` in `/api/status`, and `app.js` loads them, so you never need to edit `index.html`.
 
 ## Conventions

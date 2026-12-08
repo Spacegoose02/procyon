@@ -3,6 +3,10 @@
 Each app picks one network in its install/edit form, plus optional extra networks. The **Networks** page
 (`/#/network`) lists every Docker network, shows which apps and IPs are on it, and creates or removes custom networks.
 
+![Networks](screenshots/10-networks.png)
+
+![Network section of the app form](screenshots/17-app-network.png)
+
 ## Network types
 
 | Choice | What the app gets | Use it for |
@@ -79,3 +83,72 @@ Checked in a dev container with Docker 29.9 and Compose 5.7:
 
 Ipvlan creation works, but that sandbox kernel lacks the ipvlan module, so attaching to ipvlan is not yet verified.
 Macvlan on a physical LAN with a real router is also not yet verified.
+
+## Server network settings
+
+The top of the Networks page shows the server's own network: hostname, DNS servers, and every interface with its link
+state and speed, IPv4 and IPv6 addresses, DHCP or static, gateway, and the network stack that manages it. The
+interface your browser is connected through is marked **this connection**. **Edit** switches an interface between
+DHCP and a static address, and sets the DNS servers (Don't change, From DHCP, or Custom, with Cloudflare, Quad9 and Google presets).
+
+![Server network](screenshots/12-server-network.png)
+
+### Which files Procyon edits
+
+Procyon finds the stack that owns the interface and edits only that:
+
+| Stack | Detected by | Change | Applied with |
+|---|---|---|---|
+| NetworkManager | `nmcli device status` shows the interface connected | `nmcli connection modify` (ipv4.method/addresses/gateway/dns, ignore-auto-dns) | `nmcli connection up` |
+| netplan | a file in `/etc/netplan/` defines the interface | edits that file in place (dhcp4, addresses, default route, nameservers, `dhcp4-overrides.use-dns`). IPv6 addresses and other routes are kept. The file is written with mode 0600. For `50-cloud-init.yaml` it also writes `/etc/cloud/cloud.cfg.d/99-procyon-disable-network-config.cfg`, so cloud-init doesn't undo the change at boot | `netplan generate && netplan apply` |
+| ifupdown | an `iface <name> inet` stanza in `/etc/network/interfaces` or `interfaces.d/` | rewrites just that stanza (`address`, `gateway`), keeping options such as `mtu`, `metric` and `bridge_ports` | `ifdown --force`, then `ifup` |
+
+DNS with ifupdown follows `/etc/resolv.conf`:
+- If it's a systemd-resolved link, Procyon writes `/etc/systemd/resolved.conf.d/90-procyon-dns.conf` and restarts resolved.
+- If `resolvconf` is installed, Procyon sets `dns-nameservers` in the stanza.
+- Otherwise Procyon rewrites the nameserver lines and adds `supersede domain-name-servers` to `/etc/dhcp/dhclient.conf`, so DHCP renewals don't overwrite them.
+
+Interfaces no stack claims are shown read-only. Only the programs `nmcli`, `netplan`, `ifup`, `ifdown` and `systemctl` are ever run.
+
+### Confirm or revert
+
+Changing the IP can cut off the browser, so every IPv4 change is provisional:
+
+1. Procyon backs up every file it will touch (or the old NetworkManager values) to `/var/lib/procyon/network-pending.json`.
+2. It answers the browser, then applies the change a second later.
+3. The page shows a countdown with **Keep new settings** and **Undo now**, plus an **Open <new address>** button. That opens
+   `http://<new ip>/api/network/host/confirm?token=…`, a small page with a Keep button that works without logging in again.
+   The one-time token authorizes it, and it still needs the `X-Procyon` header.
+4. If nobody keeps the change within **3 minutes**, Procyon restores the backups and re-applies the old settings. If Procyon
+   restarts in the meantime, it reverts at startup.
+
+If applying fails, for example because `ifup` errors, Procyon restores the old settings at once. DNS-only changes apply
+immediately without a countdown, because they can't cut off the browser. Switching to DHCP gives an address Procyon can't know in advance.
+Look it up in your router, open it, log in and click Keep.
+
+Changing the server's subnet doesn't move macvlan networks. Recreate those with the new subnet.
+
+## AI tools
+
+`network_list` and `network_host_get` (read-only), plus `network_create`, `network_remove`, `network_host_set_dns` and
+`network_host_set_ipv4`, which need approval in the chat. `network_host_set_ipv4` uses the same confirm-or-revert.
+
+## API
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | /api/network/host | `{state: {hostname, interfaces, dns, dnsSource, pending}, lastRevert}` |
+| PUT | /api/network/host | `{interface, ipv4?: {method: dhcp\|static, address, gateway}, dns?: [..]}`. `dns: []` means from DHCP. Returns `{pending}` for IP changes |
+| POST | /api/network/host/revert | undo the pending change now |
+| GET/POST | /api/network/host/confirm | no session needed. The page, then `{token}` with `X-Procyon: 1` |
+
+## Verified
+
+Checked in a dev container with real ifupdown on a veth interface:
+
+- static → static, kept from the new address with the token page
+- **Undo now**
+- DHCP with no DHCP server, reverted automatically by the 3-minute timer (dhclient was stopped)
+- DNS changing together with the IP, reverted with it
+
+NetworkManager and netplan are covered by unit tests against sample configs. Neither has been tried on a real machine yet.
