@@ -58,6 +58,10 @@ Each step ships something usable on its own.
   before powering off. Next: telling the UPS to cut its output after the shutdown, so the server comes back on
   when power returns.
 
+## Plugins (done)
+- Plugin sources, review before install, SHA-256 checked install and update, settings, a container service and
+  assistant tools (see [PLUGINS](PLUGINS.md)). Next: signed plugins, and letting services call the Procyon API.
+
 ## Later
 - Notifications, and container resource limits and health in the UI.
 - Reverse proxy follow-ups: wildcard certificates, more DNS providers than Cloudflare, and an optional Procyon login

@@ -20,6 +20,7 @@ internal/store/       templates: built-in set, Catalog (remote sources + cache),
 internal/<module>/    feature modules (terminal, files, widgets, migrate, network, ai, ...) implementing server.Module
 cmd/storegen/         builds and validates store/index.json from store/apps/*.json
 store/                the Procyon Community store: apps/<name>.json + generated index.json
+plugins/              the Procyon Plugins source: index.json + one folder per plugin (docs/PLUGINS.md)
 internal/upgrade/     GitHub Releases check, download, checksum verification, binary swap
 internal/server/      HTTP routes, auth middleware, /proc readers
 web/                  static UI: app.js core plus one <module>.js per feature (auto-loaded), embedded with go:embed
@@ -84,3 +85,5 @@ New features are modules, so they don't collide with each other:
 - Stack apps (`App.Compose` set) are raw compose. Procyon pins `name: procyon-<app>` and labels every service.
 - Pages must work on a phone: check them at 390 × 844 as well as on a desktop, with no sideways scrolling (see docs/MOBILE.md).
 - Store templates: add `store/apps/<name>.json`, then run `go run ./cmd/storegen` (CI runs `-check`).
+- Plugins in `plugins/`: after editing, run `go test ./internal/plugins -run TestRepoIndex -update` to refresh hashes.
+- Use `Procyon.onLogin` hooks for anything that must wait for a session; plugin scripts load there, and the menu is rebuilt after.

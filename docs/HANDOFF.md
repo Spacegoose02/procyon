@@ -31,6 +31,9 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 - VMs page (KVM/libvirt): ISO library, noVNC console, GPU/PCI/USB passthrough, System Devices with IOMMU groups and
   vfio-pci at boot, CPU pinning. QEMU and libvirt install on demand from the page. Plus `scripts/proxmox.sh` for running
   Procyon in a Proxmox LXC (GPU shared) or VM.
+- Plugins: a Plugins page with sources (default: `plugins/index.json` on main), review of permissions, SHA-256
+  checked install and update, enable/disable, settings, a container service proxied under `/api/plugins/<id>/api/`,
+  plugin assistant tools, and `?safemode`.
 - User Scripts: scripts written in the browser, run by hand, on a schedule, at server start or at pool start, with
   live output and logs of the last 10 runs.
 
@@ -48,6 +51,7 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 | Users (root admin, two-factor sign-in, share users) | [USERS](USERS.md) | Share users tested against Samba 4 with smbclient. Two-factor tested with RFC 6238 vectors and a browser sign-in; not yet with a real phone app |
 | Scheduled backups (restic) | [BACKUPS](BACKUPS.md) | Tested to a local disk and a real Samba share via rclone. Cloud remotes, SFTP, S3 and B2 not tested |
 | Installer ISO, configuration backup and restore | [ISO](ISO.md) | ISO install-tested in CI (QEMU, BIOS and UEFI); not yet on real hardware or with an NVIDIA card |
+| Plugins: sources, review, install, update, settings, service proxy, AI tools | [PLUGINS](PLUGINS.md) | Quick Links example plugin in `plugins/`. Service plugins tested with a fake runner and a local HTTP service, not yet with a real image |
 | Dashboard widgets | [WIDGETS](WIDGETS.md) | No Spacegoose02 app serves widget JSON yet |
 | Migrate from CasaOS | [MIGRATE](MIGRATE.md) | |
 | AI assistant | [AI](AI.md) | Ollama or Claude. Every module registers tools |
@@ -84,6 +88,7 @@ download anonymously.
 6. Try the UPS page with a real USB UPS (check the driver starts and `upsc ups@localhost` reads it) and a Synology
    NUT server. Pull the plug once with a short "time on battery" rule to watch the whole shutdown.
 7. v0.3 storage: try the Storage page on real disks (format, pool, a parity sync, a cache with Move now), then per-share cache settings (see [ROADMAP](ROADMAP.md)).
+8. Publish a first plugin with a service (a small image on ghcr.io) to try the plugin service path on a real server.
 
 ## Adding an app to the Procyon Community store
 
@@ -128,6 +133,7 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 34–35 | UPS page, dashboard on battery (seed `.dev/data/ups/history.json.gz` and run a fake NUT server, see [UPS](UPS.md#development)) |
 | 40–42 | User Scripts list, script editor, live script output |
 | 50–55 `welcome-*` | welcome wizard: server, network, storage, assistant, apps, done (log in on a fresh `.dev` and the wizard opens) |
+| 43–45 | Plugins (installed), plugin review before install, Quick Links plugin on the dashboard |
 | 56–58 `phone-*` | dashboard, open menu and install form at 390×844 (deviceScaleFactor 2, `isMobile: true`) |
 
 For the VM screenshots, run the dev server with `PROCYON_VM_SYS`, `PROCYON_VM_ETC` and `PROCYON_VM_DEV` pointing at a

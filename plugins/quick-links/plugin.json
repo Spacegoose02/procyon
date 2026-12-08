@@ -1,0 +1,16 @@
+{
+  "id": "quick-links",
+  "name": "Quick Links",
+  "version": "1.0.0",
+  "description": "Bookmarks to your other services on the dashboard, with a page to edit them. An example plugin with no service.",
+  "author": "SGIU",
+  "homepage": "https://github.com/Spacegoose02/procyon/tree/main/plugins/quick-links",
+  "files": {
+    "quick-links.js": "1a7a9157d6618dac7a86b7964a148b8f682129ad0b353439bc1ec41a4b59b09e"
+  },
+  "web": ["quick-links.js"],
+  "settings": [
+    { "key": "title", "label": "Dashboard section title", "default": "Quick links" },
+    { "key": "new_tab", "label": "Open links in a new tab", "type": "bool", "default": "true" }
+  ]
+}

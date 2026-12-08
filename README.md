@@ -42,6 +42,8 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
   shared for Docker apps) or a Procyon VM. See [docs/PROXMOX.md](docs/PROXMOX.md).
 - **User Scripts.** Write shell scripts in the browser and run them by hand, on a schedule, at server start or
   when the storage pool starts, with live output and the last runs' logs. See [docs/SCRIPTS.md](docs/SCRIPTS.md).
+- **Plugins.** Add pages, dashboard sections, settings, a backend container and assistant tools from plugin
+  sources, with a review of what each plugin can do before it installs. See [docs/PLUGINS.md](docs/PLUGINS.md).
 - **Works on your phone.** Every page fits a phone screen with a slide-out menu, and you can add Procyon to your
   home screen as an app. See [docs/MOBILE.md](docs/MOBILE.md).
 - **Your data stays put.** Removing an app never deletes its data folders.
@@ -146,6 +148,8 @@ See [docs/ISO.md](docs/ISO.md#configuration-backup-and-restore).
 | ![VMs](docs/screenshots/28-vms.png) | ![System devices](docs/screenshots/33-system-devices.png) |
 | **User Scripts** | **Live script output** |
 | ![User Scripts](docs/screenshots/40-user-scripts.png) | ![Script output](docs/screenshots/42-script-output.png) |
+| **Plugins** | **Review before install** |
+| ![Plugins](docs/screenshots/43-plugins.png) | ![Plugin review](docs/screenshots/44-plugin-review.png) |
 
 More in [docs/screenshots](docs/screenshots).
 
@@ -162,6 +166,7 @@ More in [docs/screenshots](docs/screenshots).
 | `/var/lib/procyon/proxy/` | Reverse proxy settings, hostnames and certificates |
 | `/var/lib/procyon/ups/settings.json` | UPS connection and shutdown rules |
 | `/var/lib/procyon/scripts/` | User Scripts and their run logs |
+| `/var/lib/procyon/plugins/` | Installed plugins (`plugins.json` holds sources and settings) |
 | `/srv/appdata/<name>/` | Default app data |
 | `/var/lib/procyon/vms/<name>.json` | VM definition (source of truth for the libvirt domain) |
 | `/srv/vms/<name>/`, `/srv/isos/` | Default VM disks and ISO library |
