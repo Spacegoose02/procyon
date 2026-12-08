@@ -53,7 +53,8 @@ The dev server needs a running Docker daemon. Without one, the UI loads and show
 6. **Keep dependencies minimal.** The allowed Go dependencies are `yaml.v3`, `x/crypto/bcrypt`, `creack/pty` and `x/net/websocket`.
    Ask before adding anything else. The UI has no build step, and browser libraries are vendored under `web/vendor/`.
 7. **Keep the installer idempotent.** Re-running it is the upgrade path, and it must keep `/etc/procyon/procyon.env`.
-   The ISO's first boot runs it too (`install.sh --binary`), so it must also work unattended on a fresh Debian.
+   The ISO's first boot runs the latest release's copy too, so it must also work unattended on a fresh Debian. The ISO
+   install test only runs automatically for `iso/` changes: run the ISO workflow by hand when you change `install.sh`.
    New state files in the Procyon state folder are included in configuration backups automatically; add
    transient ones to `excluded` in `internal/configbackup/archive.go`.
 8. Add or adjust tests in `internal/*/..._test.go` for logic changes.

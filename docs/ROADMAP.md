@@ -40,7 +40,7 @@ Each step ships something usable on its own.
   trying passthrough on real NVIDIA, AMD and Intel cards.
 
 ## Installer ISO and config backup (in progress, PR 22)
-- Procyon ISO (Debian netinst + preseed + first-boot setup, NVIDIA driver when present), built and install-tested in CI, attached to releases.
+- Procyon ISO (Debian netinst + preseed + first-boot setup, NVIDIA driver when present), built and install-tested in CI, released separately as `iso-v…` (first boot installs the latest Procyon).
 - One-click configuration backup and restore (Unraid flash backup equivalent), also from the first-run screen.
 - Later, after v0.3 storage: a USB-boot, run-from-RAM live image with config on the stick (see docs/ISO.md).
 

@@ -67,6 +67,8 @@ download anonymously.
 
 ## Next actions
 
+- **Installer ISO:** it is released separately from Procyon. Push a tag like `iso-v2026.1` to build, VM-test and publish
+  the first one (see docs/ISO.md); later ones only when the ISO itself changes.
 1. Help set up the NVIDIA server: install Procyon, check that the dashboard detects the GPU, and install
    Trailmark (NVIDIA) and an app using the NVIDIA option in the GPU picker.
 2. Cut v0.2.2 when the AI-in-Settings change should reach servers (publish a release on main in the GitHub UI).
