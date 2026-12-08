@@ -101,6 +101,7 @@ func serve() {
 	go backupsMod.Scheduler(context.Background())
 	srv.Modules = append(srv.Modules, backupsMod)
 	stor := storageModule(*data)
+	stor.AppData = func() string { return cfg.Get().AppDataRoot }
 	go stor.RunSchedule(context.Background()) // SnapRAID sync and scrub
 	srv.Modules = append(srv.Modules, stor)
 	srv.Modules = append(srv.Modules, files.New(*data, func() string { return cfg.Get().AppDataRoot }))

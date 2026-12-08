@@ -57,6 +57,9 @@ func (m *Module) RenderSnapraid(st PoolState) string {
 		}
 		fmt.Fprintf(&b, "content %s\n", filepath.Join(m.memberPath(d), ".snapraid.content"))
 	}
+	if st.UseSystem {
+		fmt.Fprintf(&b, "data d0 %s/\n", m.systemPath())
+	}
 	for _, d := range data {
 		fmt.Fprintf(&b, "data d%d %s/\n", d.Index, m.memberPath(d))
 	}
@@ -73,7 +76,7 @@ func (m *Module) RenderSnapraid(st PoolState) string {
 // writeSnapraidConf writes snapraid.conf when the pool has parity. A
 // config Procyon didn't write is kept once as snapraid.conf.pre-procyon.
 func (m *Module) writeSnapraidConf(st PoolState) error {
-	if len(st.members("parity")) == 0 || len(st.members("data")) == 0 {
+	if len(st.members("parity")) == 0 || st.dataCount() == 0 {
 		return nil
 	}
 	for _, i := range st.Retired {
@@ -129,7 +132,7 @@ func (m *Module) parityReady() error {
 	if err != nil {
 		return err
 	}
-	if len(st.members("parity")) == 0 || len(st.members("data")) == 0 {
+	if len(st.members("parity")) == 0 || st.dataCount() == 0 {
 		return errors.New("add at least one data disk and one parity disk first")
 	}
 	return nil
