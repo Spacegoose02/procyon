@@ -2,7 +2,10 @@ package monitor
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os/exec"
+	"strings"
 	"sync"
 	"time"
 )
@@ -28,6 +31,14 @@ func dockerStats(ctx context.Context) ([]containerRow, error) {
 	}
 	out, err := exec.CommandContext(ctx, "docker", "stats", "--no-stream", "--format", statsFormat).Output()
 	if err != nil {
+		var ee *exec.ExitError
+		if errors.As(err, &ee) && len(ee.Stderr) > 0 {
+			msg := strings.TrimSpace(string(ee.Stderr))
+			if i := strings.LastIndex(msg, "\n"); i >= 0 {
+				msg = msg[i+1:]
+			}
+			return nil, fmt.Errorf("docker stats: %s", msg)
+		}
 		return nil, err
 	}
 	return parseStats(string(out)), nil
