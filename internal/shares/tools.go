@@ -123,55 +123,5 @@ func (m *Module) AITools() []ai.Tool {
 				return fmt.Sprintf("%s now has %s access on %s.", in.User, in.Access, in.Share), nil
 			},
 		},
-		{
-			Name: "shares_add_user",
-			Description: "Add an SMB share user (a Samba user with a no-login Linux account). Ask the user for the password; " +
-				"never invent one. An empty password adopts an existing Samba user as is.",
-			Schema: obj(map[string]any{
-				"name":        str("Lowercase user name."),
-				"description": str("Optional, e.g. whose device it is."),
-				"password":    str("At least 8 characters."),
-			}, "name"),
-			Confirm: true,
-			Run: func(ctx context.Context, input json.RawMessage) (any, error) {
-				var in struct{ Name, Description, Password string }
-				if err := decode(input, &in); err != nil {
-					return nil, err
-				}
-				return m.AddUser(ctx, User{Name: in.Name, Description: in.Description}, in.Password)
-			},
-		},
-		{
-			Name:        "shares_set_password",
-			Description: "Change an SMB share user's password. Ask the user for the new password; never invent one.",
-			Schema:      obj(map[string]any{"name": str("Share user name."), "password": str("At least 8 characters.")}, "name", "password"),
-			Confirm:     true,
-			Run: func(ctx context.Context, input json.RawMessage) (any, error) {
-				var in struct{ Name, Password string }
-				if err := decode(input, &in); err != nil {
-					return nil, err
-				}
-				if err := m.SetUserPassword(ctx, in.Name, in.Password); err != nil {
-					return nil, err
-				}
-				return "Password changed for " + in.Name + ".", nil
-			},
-		},
-		{
-			Name:        "shares_delete_user",
-			Description: "Remove an SMB share user from every share and from Samba. Files are kept.",
-			Schema:      obj(map[string]any{"name": str("Share user name.")}, "name"),
-			Confirm:     true,
-			Run: func(ctx context.Context, input json.RawMessage) (any, error) {
-				var in struct{ Name string }
-				if err := decode(input, &in); err != nil {
-					return nil, err
-				}
-				if err := m.DeleteUser(ctx, in.Name); err != nil {
-					return nil, err
-				}
-				return "Share user " + in.Name + " removed.", nil
-			},
-		},
 	}
 }

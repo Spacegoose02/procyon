@@ -326,8 +326,10 @@ func TestAITools(t *testing.T) {
 		tools[tl.Name] = tl.Run
 	}
 	ctx := context.Background()
+	if _, err := m.AddUser(ctx, User{Name: "alice"}, "longpassword"); err != nil {
+		t.Fatal(err)
+	}
 	steps := []struct{ tool, in string }{
-		{"shares_add_user", `{"name":"alice","password":"longpassword"}`},
 		{"shares_create", `{"name":"Media","path":"/srv/media","access":{"alice":"read"}}`},
 		{"shares_set_access", `{"share":"Media","user":"alice","access":"write"}`},
 		{"shares_update", `{"current_name":"Media","share":{"name":"Movies","path":"/srv/media","security":"secure","access":{"alice":"write"}}}`},
@@ -357,5 +359,74 @@ func TestFilterSmbpasswd(t *testing.T) {
 	}))
 	if got != "alice:2001:XX:AAAA:[U          ]:LCT-1:\n" {
 		t.Fatalf("got %q", got)
+	}
+}
+
+func TestUpdateUser(t *testing.T) {
+	f, m := newModule(t)
+	ctx := context.Background()
+	for _, n := range []string{"alice", "bob"} {
+		if _, err := m.AddUser(ctx, User{Name: n}, "longpassword"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := m.SaveShare(ctx, "", Share{Name: "Media", Path: "/srv/media", Security: Secure, Access: map[string]string{"bob": Write}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.SaveShare(ctx, "", Share{Name: "Docs", Path: "/srv/docs", Access: map[string]string{"alice": Read}}); err != nil {
+		t.Fatal(err)
+	}
+	desc := " Alice's laptop "
+	u, err := m.UpdateUser(ctx, "alice", UserChange{Description: &desc, Password: "newpassword", Access: map[string]string{"Media": Write, "docs": None}})
+	if err != nil || u.Description != "Alice's laptop" {
+		t.Fatalf("update: %+v %v", u, err)
+	}
+	if c := f.calls[len(f.calls)-2]; c.argv != "smbpasswd -a -s alice" || c.stdin != "newpassword\nnewpassword\n" {
+		t.Errorf("password not changed: %+v", f.calls)
+	}
+	ov, _ := m.List(ctx)
+	acc := map[string]map[string]string{}
+	for _, s := range ov.Shares {
+		acc[s.Name] = s.Access
+	}
+	if acc["Media"]["alice"] != Write || acc["Media"]["bob"] != Write || len(acc["Docs"]) != 0 {
+		t.Fatalf("access: %+v", acc)
+	}
+	// Bad input changes nothing, not even the password.
+	f.calls = nil
+	if _, err := m.UpdateUser(ctx, "alice", UserChange{Password: "anotherpassword", Access: map[string]string{"Nope": Read}}); err == nil {
+		t.Fatal("unknown share accepted")
+	}
+	if _, err := m.UpdateUser(ctx, "alice", UserChange{Access: map[string]string{"Media": "admin"}}); err == nil {
+		t.Fatal("bad level accepted")
+	}
+	if f.ran("smbpasswd") != nil {
+		t.Error("password changed although the edit was refused")
+	}
+	if _, err := m.UpdateUser(ctx, "zed", UserChange{}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("want not found, got %v", err)
+	}
+}
+
+func TestAddUserDeniedOnSecureShares(t *testing.T) {
+	f, m := newModule(t)
+	ctx := context.Background()
+	if _, err := m.SaveShare(ctx, "", Share{Name: "Media", Path: "/srv/media", Security: Secure}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.AddUser(ctx, User{Name: "carol"}, "longpassword"); err != nil {
+		t.Fatal(err)
+	}
+	conf, _ := os.ReadFile(m.Samba.Conf)
+	if !strings.Contains(string(conf), "invalid users = carol") {
+		t.Fatalf("new user not denied on a secure share:\n%s", conf)
+	}
+	// If Samba rejects the config, the new Samba user is taken out again.
+	f.fail["testparm"] = errors.New("bad config")
+	if _, err := m.AddUser(ctx, User{Name: "dan"}, "longpassword"); err == nil {
+		t.Fatal("expected failure")
+	}
+	if f.ran("smbpasswd -x dan") == nil {
+		t.Error("samba user not rolled back")
 	}
 }

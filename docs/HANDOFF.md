@@ -19,6 +19,14 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 - UPS support: USB (NUT set up by Procyon), network NUT or apcupsd, status on the dashboard and in Monitoring,
   power alerts, and a safe shutdown on battery that stops VMs, containers and the pool first.
   The installer now installs `restic` and `rclone`.
+- Users page, Unraid style: root is the admin (login asks for a user name now), optional two-factor sign-in with
+  recovery codes and `procyon reset-2fa`, and file-sharing users with access to every share in one dialog. Share
+  users moved off the Shares page.
+- Reverse proxy with automatic HTTPS: a Proxy page, per-app hostnames in the install form, Let's Encrypt over the
+  HTTP, TLS-ALPN and Cloudflare DNS challenges, a local CA for LAN names, and Procyon itself over HTTPS.
+- VMs page (KVM/libvirt): ISO library, noVNC console, GPU/PCI/USB passthrough, System Devices with IOMMU groups and
+  vfio-pci at boot, CPU pinning. QEMU and libvirt install on demand from the page. Plus `scripts/proxmox.sh` for running
+  Procyon in a Proxmox LXC (GPU shared) or VM.
 
 | Feature | Docs | Notes |
 |---|---|---|
@@ -30,13 +38,17 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 | Logs and Problems | [LOGS](LOGS.md) | The journal needs systemd |
 | Networks | [NETWORKING](NETWORKING.md) | |
 | Storage: disks, S.M.A.R.T., format, mounts, pool (mergerfs, system disk optional), parity (SnapRAID), cache with a mover | [STORAGE](STORAGE.md) | Fixture-tested; not yet on real disks. Next: per-share cache choice, rebuild a failed disk from the UI |
-| SMB shares and users | [SHARES](SHARES.md) | Tested against Samba 4 with smbclient |
+| SMB shares | [SHARES](SHARES.md) | Tested against Samba 4 with smbclient |
+| Users (root admin, two-factor sign-in, share users) | [USERS](USERS.md) | Share users tested against Samba 4 with smbclient. Two-factor tested with RFC 6238 vectors and a browser sign-in; not yet with a real phone app |
 | Scheduled backups (restic) | [BACKUPS](BACKUPS.md) | Tested to a local disk and a real Samba share via rclone. Cloud remotes, SFTP, S3 and B2 not tested |
 | Installer ISO, configuration backup and restore | [ISO](ISO.md) | ISO install-tested in CI (QEMU, BIOS and UEFI); not yet on real hardware or with an NVIDIA card |
 | Dashboard widgets | [WIDGETS](WIDGETS.md) | No Spacegoose02 app serves widget JSON yet |
 | Migrate from CasaOS | [MIGRATE](MIGRATE.md) | |
 | AI assistant | [AI](AI.md) | Ollama or Claude. Every module registers tools |
 | Monitoring, events and alerts | [MONITORING](MONITORING.md) | NVIDIA and AMD GPU readers are unit-tested only. No outside notifications yet |
+| Reverse proxy and HTTPS | [PROXY](PROXY.md) | Routing, local CA and HTTPS tested end to end with real containers. Let's Encrypt tested against Pebble in CI (all three challenges); not yet against real Let's Encrypt or a real Cloudflare zone |
+| VMs, GPU passthrough, System Devices | [VMS](VMS.md) | VMs boot and the console works against real libvirt 10 (software emulation). Passthrough and vfio-at-boot are fixture-tested only |
+| Proxmox LXC or VM | [PROXMOX](PROXMOX.md) | Dry-run against stub `pct`/`qm`; not yet run on a real Proxmox host |
 | UPS (NUT, apcupsd) and safe shutdown | [UPS](UPS.md) | Tested against fake NUT and apcupsd servers only. Not yet with a real USB UPS |
 
 **Verified:** `make test`, `GOOS=windows go vet`, `storegen -check`, and `node --check` on every web file. The install
@@ -46,6 +58,7 @@ download anonymously.
 
 **Not yet verified:**
 - GPU passthrough on real NVIDIA, Intel or AMD hardware. An NVIDIA server is being set up next.
+- VM GPU passthrough (vfio-pci at boot, `update-grub` for the IOMMU) and `scripts/proxmox.sh` on a real Proxmox host.
 - The Racky image (`git.sgiu.net/underwood02/racky`), which the sandbox can't reach.
 - Migrating a real CasaOS box end to end.
 
@@ -55,9 +68,13 @@ download anonymously.
    Trailmark (NVIDIA) and an app using the NVIDIA option in the GPU picker.
 2. Cut v0.2.2 when the AI-in-Settings change should reach servers (publish a release on main in the GitHub UI).
 3. Widget endpoints inside the Spacegoose02 apps, then add `widget` blocks to their store templates.
-4. Try the UPS page with a real USB UPS (check the driver starts and `upsc ups@localhost` reads it) and a Synology
+4. Try the reverse proxy on a real server: a public name with the HTTP challenge (port 80 forwarded), a name with
+   the Cloudflare DNS challenge, and a `.lan` name with the CA trusted on a phone.
+5. On the NVIDIA server: install VM support, bind the card to vfio-pci at boot, and boot a Windows 11 VM with it
+   (see [VMS](VMS.md)). Try `scripts/proxmox.sh` on a Proxmox host, LXC with `--gpu` and `--vm`.
+6. Try the UPS page with a real USB UPS (check the driver starts and `upsc ups@localhost` reads it) and a Synology
    NUT server. Pull the plug once with a short "time on battery" rule to watch the whole shutdown.
-5. v0.3 storage: try the Storage page on real disks (format, pool, a parity sync, a cache with Move now), then per-share cache settings (see [ROADMAP](ROADMAP.md)).
+7. v0.3 storage: try the Storage page on real disks (format, pool, a parity sync, a cache with Move now), then per-share cache settings (see [ROADMAP](ROADMAP.md)).
 
 ## Adding an app to the Procyon Community store
 
@@ -72,8 +89,10 @@ Servers see the app within 6 hours of the merge, or right away with **Refresh** 
 ## Known limitations and decisions
 
 - The Unraid Community Applications feed is not used, because it has no license (see [STORE](STORE.md)).
-- Sessions are in memory, so restarting the service logs you out. Only one admin user.
-- No HTTPS yet. Keep Procyon on the LAN, or put it behind a VPN or reverse proxy.
+- Sessions are in memory, so restarting the service logs you out. Only root signs in to the web UI (by design, like
+  Unraid); other users are for file sharing.
+- HTTPS is off until turned on in the Proxy page. LAN names and IP access use a local CA that each device must
+  trust once. The DNS challenge supports Cloudflare only, and there are no wildcard certificates.
 - Image pulls run synchronously, and the UI shows a spinner without progress.
 - The GPU picker covers single-container apps. Multi-container apps set GPUs in their compose text.
 - No license has been chosen for Procyon itself yet.
@@ -94,4 +113,10 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 01–06 | first-run setup, dashboard, App Store, install form, multi-container form, import |
 | 07–14 | terminal, files, logs, networks, shares, assistant, migrate, settings |
 | 15–20 | widgets, add widget, app network section, file editor, logs Problems, share access |
-| 21–22 | UPS page, dashboard on battery (seed `.dev/data/ups/history.json.gz` and run a fake NUT server, see [UPS](UPS.md#development)) |
+| 21–22 | reverse proxy, add a hostname |
+| 23–27 | users, edit user, two-factor setup, recovery codes, sign-in with a code |
+| 28–33 | VMs, VM console, create VM, VM passthrough and pinning, ISO library, system devices |
+| 34–35 | UPS page, dashboard on battery (seed `.dev/data/ups/history.json.gz` and run a fake NUT server, see [UPS](UPS.md#development)) |
+
+For the VM screenshots, run the dev server with `PROCYON_VM_SYS`, `PROCYON_VM_ETC` and `PROCYON_VM_DEV` pointing at a
+fixture tree (fake PCI devices, IOMMU groups and CPU topology), and a stub `lspci` first on `PATH` for device names.

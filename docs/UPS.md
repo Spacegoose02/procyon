@@ -4,7 +4,7 @@ The **UPS** page watches a battery backup and shuts the server down safely befor
 Unraid's UPS settings. Battery, runtime and load show on the page, on the dashboard and in Monitoring, and power
 events go to the Monitoring event log and alerts. Backend: `internal/ups`. UI: `web/ups.js`.
 
-![UPS](screenshots/21-ups.png)
+![UPS](screenshots/34-ups.png)
 
 ## Connecting a UPS
 
@@ -72,7 +72,7 @@ is kept like Monitoring's: the last hour at 10 seconds, 24 hours at 5 minutes an
 When a UPS is set up, the dashboard shows its status, battery and load, and Monitoring → Resources has a
 **UPS battery and load** chart.
 
-![On battery](screenshots/22-ups-on-battery.png)
+![On battery](screenshots/35-ups-on-battery.png)
 
 Events (Monitoring → Events, and **Power events** on the UPS page) and alerts (shown with the other alerts on the
 dashboard and in Monitoring until resolved):
