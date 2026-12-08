@@ -35,5 +35,5 @@ Each step ships something usable on its own.
   passing `/dev/dri` or an NVIDIA GPU through to the LXC.
 
 ## Later
-- HTTPS (self-signed or ACME), multiple users, backups of appdata, notifications, and container
+- HTTPS (self-signed or ACME), multiple users, notifications, and container
   resource limits and health in the UI.

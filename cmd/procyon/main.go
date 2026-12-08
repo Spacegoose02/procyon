@@ -17,6 +17,7 @@ import (
 
 	"github.com/Spacegoose02/procyon/internal/ai"
 	"github.com/Spacegoose02/procyon/internal/apps"
+	"github.com/Spacegoose02/procyon/internal/backups"
 	"github.com/Spacegoose02/procyon/internal/config"
 	"github.com/Spacegoose02/procyon/internal/files"
 	"github.com/Spacegoose02/procyon/internal/logs"
@@ -88,6 +89,9 @@ func serve() {
 		Web:     web.Files,
 	}
 	srv.Modules = append(srv.Modules, &migrate.Module{Apps: srv.Apps, StateDir: filepath.Join(*data, "migrate")})
+	backupsMod := backups.New(*data, mgr)
+	go backupsMod.Scheduler(context.Background())
+	srv.Modules = append(srv.Modules, backupsMod)
 	srv.Modules = append(srv.Modules, storageModule())
 	srv.Modules = append(srv.Modules, files.New(*data, func() string { return cfg.Get().AppDataRoot }))
 	mon := monitor.New(*data, func() string { return cfg.Get().AppDataRoot })
