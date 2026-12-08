@@ -56,7 +56,7 @@
       h("div", { class: "multi" },
         h("p", {}, "One file with everything needed to set this server up again on new hardware: apps (",
           apps, "), settings and password, shares", info.shareUsers ? " and share users" : "",
-          info.networks ? `, ${info.networks} custom network(s)` : "", ", widgets, SSH hosts and AI settings."),
+          info.networks ? `, ${info.networks} custom network(s)` : "", ", backup jobs, alert rules, widgets, SSH hosts and AI settings."),
         h("p", { class: "hint" }, "App data folders are not included; back those up with Backups. Keep the file private: it holds password hashes and keys."),
         resultView(info.lastRestore),
         (info.saved || []).length ? h("p", { class: "hint" }, `${info.saved.length} backup(s) saved on this server in config-backups.`) : null,
