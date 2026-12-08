@@ -19,7 +19,11 @@ Browser ──HTTP──▶ procyon (Go, systemd, root)
 - **One compose project per app.** Apps are isolated, so a failed update can't take down others. Users
   can run `docker compose -p procyon-jellyfin -f /var/lib/procyon/apps/jellyfin/compose.yaml logs`.
 - **Running as root.** Procyon needs the Docker socket, host folders and later mergerfs, SnapRAID and libvirt.
-  Access is limited to the admin password, and the service should stay on the LAN or behind a VPN or reverse proxy.
+  Access is limited to the admin password. Keep the web UI on the LAN or a VPN; the built-in reverse proxy
+  ([PROXY](PROXY.md)) serves it over HTTPS, and only forwarded ports and routed hostnames are reachable from outside.
+- **A built-in reverse proxy instead of a proxy container.** Procyon already owns port 80, so routing by hostname
+  in the same process avoids a port handover and a second web server to configure. Certificates use
+  `golang.org/x/crypto/acme`, which is part of an allowed dependency.
 - **In-memory sessions.** Restarting the service logs everyone out. That's acceptable for a single-admin box and needs no session store.
 
 ## API

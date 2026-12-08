@@ -17,3 +17,24 @@ jobs:
       - run: go run ./cmd/storegen -check
       - run: GOOS=windows go vet ./...
       - run: CGO_ENABLED=0 go build -o /tmp/procyon ./cmd/procyon
+  acme:
+    # Gets real certificates for the reverse proxy from Pebble, Let's
+    # Encrypt's test CA, over the HTTP, TLS-ALPN and DNS challenges.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Start Pebble
+        run: |
+          go install github.com/letsencrypt/pebble/v2/cmd/pebble@v2.10.3 github.com/letsencrypt/pebble/v2/cmd/pebble-challtestsrv@v2.10.3
+          certs=$(go env GOMODCACHE)/github.com/letsencrypt/pebble/v2@v2.10.3/test/certs
+          printf '{"pebble":{"listenAddress":"127.0.0.1:14000","managementListenAddress":"127.0.0.1:15000","certificate":"%s/localhost/cert.pem","privateKey":"%s/localhost/key.pem","httpPort":5002,"tlsPort":5001,"ocspResponderURL":"","externalAccountBindingRequired":false}}' "$certs" "$certs" > /tmp/pebble.json
+          $(go env GOPATH)/bin/pebble-challtestsrv -defaultIPv4 127.0.0.1 -dnsserver 127.0.0.1:8053 -http01 "" -https01 "" -tlsalpn01 "" -doh "" -management 127.0.0.1:8055 &
+          PEBBLE_VA_NOSLEEP=1 $(go env GOPATH)/bin/pebble -config /tmp/pebble.json -dnsserver 127.0.0.1:8053 &
+          for i in $(seq 30); do curl -skf https://127.0.0.1:14000/dir >/dev/null && break; sleep 1; done
+      - run: go test -v -run Pebble ./internal/proxy
+        env:
+          PROCYON_TEST_ACME: https://127.0.0.1:14000/dir
+          PROCYON_TEST_CHALLTESTSRV: http://127.0.0.1:8055

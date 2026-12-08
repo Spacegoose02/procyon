@@ -26,6 +26,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/migrate"
 	"github.com/Spacegoose02/procyon/internal/monitor"
 	"github.com/Spacegoose02/procyon/internal/network"
+	"github.com/Spacegoose02/procyon/internal/proxy"
 	"github.com/Spacegoose02/procyon/internal/server"
 	"github.com/Spacegoose02/procyon/internal/shares"
 	"github.com/Spacegoose02/procyon/internal/storage"
@@ -109,6 +110,11 @@ func serve() {
 	mon := monitor.New(*data, func() string { return cfg.Get().AppDataRoot })
 	go mon.Run(context.Background())
 	srv.Modules = append(srv.Modules, mon)
+	prx, err := proxy.New(*data, mgr, *listen)
+	if err != nil {
+		log.Fatalf("loading proxy config: %v", err)
+	}
+	srv.Modules = append(srv.Modules, prx)
 	vmMod := vmsModule(*data)
 	go vmMod.RestoreAtBoot(context.Background()) // vfio-pci boot list, and VMs missing from libvirt
 	srv.Modules = append(srv.Modules, vmMod)
@@ -122,7 +128,11 @@ func serve() {
 	srv.Modules = append(srv.Modules, assistant)
 
 	log.Printf("SGIU Procyon %s listening on %s (data %s)", version, *listen, *data)
-	hs := &http.Server{Addr: *listen, Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	// The reverse proxy sits in front of everything: requests for a routed
+	// hostname go to that app, the rest to Procyon. It also opens the HTTPS
+	// port (and port 80, if Procyon itself is on another port).
+	hs := &http.Server{Addr: *listen, Handler: prx.Wrap(srv.Handler()), ReadHeaderTimeout: 10 * time.Second}
+	prx.Start(context.Background())
 	log.Fatal(hs.ListenAndServe())
 }
 

@@ -45,5 +45,10 @@ Each step ships something usable on its own.
 - Later, after v0.3 storage: a USB-boot, run-from-RAM live image with config on the stick (see docs/ISO.md).
 
 ## Later
-- HTTPS (self-signed or ACME), multiple users, notifications, and container
-  resource limits and health in the UI.
+- Multiple users, notifications, and container resource limits and health in the UI.
+- Reverse proxy follow-ups: wildcard certificates, more DNS providers than Cloudflare, and an optional Procyon login
+  in front of apps (forward auth).
+
+## Done
+- Reverse proxy with automatic HTTPS: per-app hostnames, Let's Encrypt (HTTP, TLS-ALPN and Cloudflare DNS
+  challenges), a local CA for LAN names, and Procyon served over HTTPS (see [PROXY](PROXY.md)).
