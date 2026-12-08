@@ -22,7 +22,7 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
   previous binary is kept for rollback.
 - **Storage like Unraid.** Every disk with S.M.A.R.T. health, temperature and serial; format new drives (ext4, XFS,
   Btrfs). Join mixed-size disks into one pool at `/mnt/user` (mergerfs), including spare room on the system disk, protected by one or two parity disks (SnapRAID)
-  with a scheduled sync and scrub. The system disk is never formatted. See [docs/STORAGE.md](docs/STORAGE.md).
+  with a scheduled sync and scrub, and an SSD (or the system disk) as a cache with a nightly mover. The system disk is never formatted. See [docs/STORAGE.md](docs/STORAGE.md).
 - **SMB shares with per-user access.** Share folders on your network, add users and set
   no access, read-only or read/write per share, with Unraid's private, secure and public modes.
   See [docs/SHARES.md](docs/SHARES.md).
