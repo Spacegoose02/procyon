@@ -20,6 +20,8 @@ Each step ships something usable on its own.
   lootden), streamed image-pull progress, and a GPU-picker option for multi-container apps.
 - **Since v0.2.1:** a Monitoring page with resource and per-container history, events and threshold alerts
   (see [MONITORING](MONITORING.md)). Alert notifications outside Procyon are still to do.
+- **User Scripts (done):** scripts run by hand, on a schedule, at server start or at pool start, with live output
+  (see [SCRIPTS](SCRIPTS.md)). Next: an "at pool stop" trigger once the pool has a stop action.
 
 ## v0.3: Storage like Unraid
 - Disks page: SMART health, temperatures, usage, and mount or format (ext4/xfs/btrfs) for new drives. **Done**, see [STORAGE.md](STORAGE.md).

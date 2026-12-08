@@ -29,6 +29,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/monitor"
 	"github.com/Spacegoose02/procyon/internal/network"
 	"github.com/Spacegoose02/procyon/internal/proxy"
+	"github.com/Spacegoose02/procyon/internal/scripts"
 	"github.com/Spacegoose02/procyon/internal/server"
 	"github.com/Spacegoose02/procyon/internal/shares"
 	"github.com/Spacegoose02/procyon/internal/storage"
@@ -121,6 +122,10 @@ func serve() {
 	stor.AppData = func() string { return cfg.Get().AppDataRoot }
 	go stor.RunSchedule(context.Background()) // SnapRAID sync and scrub
 	srv.Modules = append(srv.Modules, stor)
+	userScripts := scripts.New(*data)
+	userScripts.PoolPath, userScripts.MountsFile = stor.PoolPath, stor.MountsFile
+	go userScripts.Start(context.Background()) // schedules, at boot, at pool start
+	srv.Modules = append(srv.Modules, userScripts)
 	srv.Modules = append(srv.Modules, files.New(*data, func() string { return cfg.Get().AppDataRoot }))
 	mon := monitor.New(*data, func() string { return cfg.Get().AppDataRoot })
 	go mon.Run(context.Background())
