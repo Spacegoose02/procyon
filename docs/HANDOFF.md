@@ -30,6 +30,7 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 | Storage: disks, S.M.A.R.T., format, mounts, pool (mergerfs, system disk optional) and parity (SnapRAID) | [STORAGE](STORAGE.md) | Fixture-tested; not yet on real disks. Cache pools and mover next |
 | SMB shares and users | [SHARES](SHARES.md) | Tested against Samba 4 with smbclient |
 | Scheduled backups (restic) | [BACKUPS](BACKUPS.md) | Tested to a local disk and a real Samba share via rclone. Cloud remotes, SFTP, S3 and B2 not tested |
+| Installer ISO, configuration backup and restore | [ISO](ISO.md) | ISO install-tested in CI (QEMU, BIOS and UEFI); not yet on real hardware or with an NVIDIA card |
 | Dashboard widgets | [WIDGETS](WIDGETS.md) | No Spacegoose02 app serves widget JSON yet |
 | Migrate from CasaOS | [MIGRATE](MIGRATE.md) | |
 | AI assistant | [AI](AI.md) | Ollama or Claude. Every module registers tools |

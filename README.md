@@ -54,7 +54,12 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
 
 ## Install
 
-On a fresh Debian 12+ or Ubuntu 22.04+ machine, run:
+Two ways, same result:
+- **Procyon ISO** for a blank machine: download `procyon-<version>-amd64.iso` from the
+  [latest release](https://github.com/Spacegoose02/procyon/releases/latest), write it to a USB stick and boot it.
+  Debian installs with only a few questions (disk, user, name), then first boot sets up Docker and Procyon,
+  and the NVIDIA driver if you have an NVIDIA card. See [docs/ISO.md](docs/ISO.md).
+- **One line** on a machine that already runs Debian 12+ or Ubuntu 22.04+:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Spacegoose02/procyon/main/scripts/install.sh | sudo bash
@@ -91,6 +96,13 @@ Use whichever is easiest:
 - Re-run the install command. It keeps your settings.
 
 To roll back, use the previous binary saved at `/usr/local/bin/procyon.old`.
+
+## Move to new hardware
+
+**Settings → Configuration backup → Download backup** saves your apps, settings, shares, share users, networks and
+backup jobs in one small file. On the new server (ISO or one-line install), click **Restore a configuration backup**
+on the first screen, and copy your app data across (or restore it with Backups).
+See [docs/ISO.md](docs/ISO.md#configuration-backup-and-restore).
 
 ## Screenshots
 
@@ -154,6 +166,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/H
 - [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Widgets](docs/WIDGETS.md)
 - [Migrate from CasaOS](docs/MIGRATE.md), [AI assistant](docs/AI.md)
 - [Monitoring and alerts](docs/MONITORING.md)
+- [Installer ISO and configuration backup](docs/ISO.md)
 - [Handoff and status](docs/HANDOFF.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Guide for AI agents and contributors](AGENTS.md)

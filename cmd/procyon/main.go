@@ -19,6 +19,8 @@ import (
 	"github.com/Spacegoose02/procyon/internal/apps"
 	"github.com/Spacegoose02/procyon/internal/backups"
 	"github.com/Spacegoose02/procyon/internal/config"
+	"github.com/Spacegoose02/procyon/internal/configbackup"
+	"github.com/Spacegoose02/procyon/internal/docker"
 	"github.com/Spacegoose02/procyon/internal/files"
 	"github.com/Spacegoose02/procyon/internal/logs"
 	"github.com/Spacegoose02/procyon/internal/migrate"
@@ -80,8 +82,14 @@ func serve() {
 	mgr := &apps.Manager{Dir: filepath.Join(*data, "apps")}
 	netMod := &network.Module{Apps: mgr, Dir: *data}
 	go netMod.RestoreAtBoot() // rebuild macvlan host access after a reboot
+	sharesMod := sharesModule(*data)
+	backup := &configbackup.Module{
+		Dir: *data, EnvFile: env("PROCYON_ENV_FILE", "/etc/procyon/procyon.env"), Version: version,
+		Apps: mgr, Networks: netMod, Shares: sharesMod, NeedsSetup: cfg.NeedsSetup, DockerReady: docker.Available,
+	}
+	go backup.ResumeAtBoot(context.Background()) // finish a restore after the restart
 	srv := &server.Server{
-		Modules: []server.Module{&widgets.Module{Dir: *data, Apps: mgr}, terminal.New(*data), netMod, logs.New(), sharesModule(*data)},
+		Modules: []server.Module{&widgets.Module{Dir: *data, Apps: mgr}, terminal.New(*data), netMod, logs.New(), sharesMod, backup},
 		Version: version,
 		Apps:    mgr,
 		Config:  cfg,

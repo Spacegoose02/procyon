@@ -1,0 +1,19 @@
+[Unit]
+Description=SGIU Procyon first-boot setup
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=!/var/lib/procyon-setup/done
+
+[Service]
+# Not oneshot: setup takes minutes and must not hold up booting to a login.
+Type=simple
+EnvironmentFile=-/etc/default/procyon-firstboot
+ExecStart=/opt/procyon-setup/firstboot.sh
+StandardOutput=journal+console
+StandardError=journal+console
+# No network yet, or a mirror hiccup: try again.
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target
