@@ -17,6 +17,9 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 - Monitoring page: resource and per-container history, events and threshold alerts (PR 24).
 - Scheduled backups with restic: repositories, schedules, keep rules, stop apps, browse and restore (PR 23).
   The installer now installs `restic` and `rclone`.
+- VMs page (KVM/libvirt): ISO library, noVNC console, GPU/PCI/USB passthrough, System Devices with IOMMU groups and
+  vfio-pci at boot, CPU pinning. QEMU and libvirt install on demand from the page. Plus `scripts/proxmox.sh` for running
+  Procyon in a Proxmox LXC (GPU shared) or VM.
 
 | Feature | Docs | Notes |
 |---|---|---|
@@ -35,6 +38,8 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 | Migrate from CasaOS | [MIGRATE](MIGRATE.md) | |
 | AI assistant | [AI](AI.md) | Ollama or Claude. Every module registers tools |
 | Monitoring, events and alerts | [MONITORING](MONITORING.md) | NVIDIA and AMD GPU readers are unit-tested only. No outside notifications yet |
+| VMs, GPU passthrough, System Devices | [VMS](VMS.md) | VMs boot and the console works against real libvirt 10 (software emulation). Passthrough and vfio-at-boot are fixture-tested only |
+| Proxmox LXC or VM | [PROXMOX](PROXMOX.md) | Dry-run against stub `pct`/`qm`; not yet run on a real Proxmox host |
 
 **Verified:** `make test`, `GOOS=windows go vet`, `storegen -check`, and `node --check` on every web file. The install
 and upgrade path works on a real Debian 12 VM (procyonh1). Every page loads in headless Chrome with no JavaScript
@@ -43,6 +48,7 @@ download anonymously.
 
 **Not yet verified:**
 - GPU passthrough on real NVIDIA, Intel or AMD hardware. An NVIDIA server is being set up next.
+- VM GPU passthrough (vfio-pci at boot, `update-grub` for the IOMMU) and `scripts/proxmox.sh` on a real Proxmox host.
 - The Racky image (`git.sgiu.net/underwood02/racky`), which the sandbox can't reach.
 - Migrating a real CasaOS box end to end.
 
@@ -52,7 +58,9 @@ download anonymously.
    Trailmark (NVIDIA) and an app using the NVIDIA option in the GPU picker.
 2. Cut v0.2.2 when the AI-in-Settings change should reach servers (publish a release on main in the GitHub UI).
 3. Widget endpoints inside the Spacegoose02 apps, then add `widget` blocks to their store templates.
-4. v0.3 storage: try the Storage page on real disks (format, pool, a parity sync), then cache pools with a mover (see [ROADMAP](ROADMAP.md)).
+4. On the NVIDIA server: install VM support, bind the card to vfio-pci at boot, and boot a Windows 11 VM with it
+   (see [VMS](VMS.md)). Try `scripts/proxmox.sh` on a Proxmox host, LXC with `--gpu` and `--vm`.
+5. v0.3 storage: try the Storage page on real disks (format, pool, a parity sync), then cache pools with a mover (see [ROADMAP](ROADMAP.md)).
 
 ## Adding an app to the Procyon Community store
 
@@ -89,3 +97,7 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 01–06 | first-run setup, dashboard, App Store, install form, multi-container form, import |
 | 07–14 | terminal, files, logs, networks, shares, assistant, migrate, settings |
 | 15–20 | widgets, add widget, app network section, file editor, logs Problems, share access |
+| 21–26 | VMs, VM console, create VM, VM passthrough and pinning, ISO library, system devices |
+
+For the VM screenshots, run the dev server with `PROCYON_VM_SYS`, `PROCYON_VM_ETC` and `PROCYON_VM_DEV` pointing at a
+fixture tree (fake PCI devices, IOMMU groups and CPU topology), and a stub `lspci` first on `PATH` for device names.

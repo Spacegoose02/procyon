@@ -29,6 +29,11 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
 - **Scheduled, encrypted backups.** Back up app data and folders to a USB disk, a NAS share,
   Dropbox/Google Drive/OneDrive (rclone), SFTP, S3 or B2 with restic. Apps are stopped during the
   backup, old snapshots are pruned, and you can browse and restore files. See [docs/BACKUPS.md](docs/BACKUPS.md).
+- **VMs with GPU passthrough.** Create KVM virtual machines from an ISO library, use their screen in the browser
+  (noVNC), pass a GPU or any PCI or USB device through, pin vCPUs to cores, and bind devices to vfio-pci at boot from a
+  System Devices view with IOMMU groups, like Unraid. See [docs/VMS.md](docs/VMS.md).
+- **Proxmox friendly.** One script on the Proxmox host creates a Procyon LXC (with the host's Intel, AMD or NVIDIA GPU
+  shared for Docker apps) or a Procyon VM. See [docs/PROXMOX.md](docs/PROXMOX.md).
 - **Your data stays put.** Removing an app never deletes its data folders.
 - **Built-in AI assistant.** Ask "install Jellyfin with my GPU" or "why is Sonarr crashing?". It reads logs,
   fills in install forms and asks before changing anything. Use a private local model (Ollama, one click
@@ -117,6 +122,8 @@ See [docs/ISO.md](docs/ISO.md#configuration-backup-and-restore).
 | ![Shares](docs/screenshots/11-shares.png) | ![Assistant](docs/screenshots/12-assistant.png) |
 | **Multi-container apps** | **Settings** |
 | ![Stack](docs/screenshots/05-multi-container.png) | ![Settings](docs/screenshots/14-settings.png) |
+| **VMs** | **System devices (GPU passthrough)** |
+| ![VMs](docs/screenshots/21-vms.png) | ![System devices](docs/screenshots/26-system-devices.png) |
 
 More in [docs/screenshots](docs/screenshots).
 
@@ -131,6 +138,8 @@ More in [docs/screenshots](docs/screenshots).
 | `/var/lib/procyon/apps/<name>/app.json` | App definition (source of truth) |
 | `/var/lib/procyon/apps/<name>/compose.yaml` | Generated compose file |
 | `/srv/appdata/<name>/` | Default app data |
+| `/var/lib/procyon/vms/<name>.json` | VM definition (source of truth for the libvirt domain) |
+| `/srv/vms/<name>/`, `/srv/isos/` | Default VM disks and ISO library |
 
 Logs: `journalctl -u procyon -f`
 
@@ -153,7 +162,8 @@ Releases: publish a release (or push a tag) such as `v0.2.1`. The Release workfl
 - **v0.2 (released, now v0.2.1):** the App Store with sources, CasaOS migration, terminal and SSH, files, logs,
   networking, SMB shares, widgets and the AI assistant.
 - **v0.3:** Unraid-style storage: a mergerfs pool of mixed drives, SnapRAID parity, multiple cache pools with a mover.
-- **v0.4:** VMs (KVM/libvirt with a browser console and GPU passthrough) and a Proxmox helper script.
+- **v0.4:** VMs (KVM/libvirt with a browser console and GPU passthrough) and a Proxmox helper script. **Done on main**,
+  see [docs/VMS.md](docs/VMS.md) and [docs/PROXMOX.md](docs/PROXMOX.md).
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/HANDOFF.md) for current status.
 
@@ -166,6 +176,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/H
 - [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Widgets](docs/WIDGETS.md)
 - [Migrate from CasaOS](docs/MIGRATE.md), [AI assistant](docs/AI.md)
 - [Monitoring and alerts](docs/MONITORING.md)
+- [VMs and GPU passthrough](docs/VMS.md), [Proxmox](docs/PROXMOX.md)
 - [Installer ISO and configuration backup](docs/ISO.md)
 - [Handoff and status](docs/HANDOFF.md)
 - [Roadmap](docs/ROADMAP.md)
