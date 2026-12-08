@@ -14,6 +14,7 @@ _Last updated: 2026-12-07 (v0.2 in progress)_
 | Store sources, Procyon Community with 19 Spacegoose02 apps, CasaOS store, import, multi-container form, Windows build | this PR |
 | Files page, Docker networking, AI assistant | open in their own threads |
 | SMB shares, share users and per-user read/write access (docs/SHARES.md) | its own PR. Verified against real Samba 4 with smbclient; not yet on a real Debian VM |
+| Monitoring: CPU, memory, network, disk I/O and space, GPU and per-container history (hour, 24 hours, 30 days), events, threshold alerts, AI tools (docs/MONITORING.md) | its own PR. Verified in a dev container with Docker 29 and live containers; NVIDIA and AMD GPU readers are unit-tested only |
 
 Verified for the store PR in a dev container: 162 of 162 CasaOS store apps parse and validate. The 19 community templates
 validate, and their ghcr.io images exist. Install from the Procyon index works, and so does a two-container stack.

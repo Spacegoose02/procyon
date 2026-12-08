@@ -119,6 +119,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/H
 - [Architecture](docs/ARCHITECTURE.md)
 - [App template format](docs/TEMPLATES.md)
 - [App Store and sources](docs/STORE.md)
+- [Monitoring and alerts](docs/MONITORING.md)
 - [Handoff and status](docs/HANDOFF.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Guide for AI agents and contributors](AGENTS.md)
