@@ -41,5 +41,7 @@ Each step ships something usable on its own.
 - Later, after v0.3 storage: a USB-boot, run-from-RAM live image with config on the stick (see docs/ISO.md).
 
 ## Later
-- HTTPS (self-signed or ACME), multiple users, notifications, and container
+- **Users like Unraid** (root admin with optional two-factor sign-in, file-sharing users with per-share access).
+  **Done**, see [USERS.md](USERS.md).
+- HTTPS (self-signed or ACME), notifications, and container
   resource limits and health in the UI.
