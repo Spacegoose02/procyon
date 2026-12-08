@@ -48,6 +48,14 @@ type ToolProvider interface {
 	AITools() []Tool
 }
 
+// DynamicToolProvider is implemented by modules whose tools change while
+// Procyon runs, such as installed plugins. AIDynamicTools is called each
+// time the assistant lists or looks up tools, so keep it cheap. Names must
+// not clash with registered tools; a clashing dynamic tool is ignored.
+type DynamicToolProvider interface {
+	AIDynamicTools() []Tool
+}
+
 // Registry holds tools by name.
 type Registry struct {
 	mu    sync.RWMutex

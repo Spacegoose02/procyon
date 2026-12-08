@@ -224,3 +224,29 @@ func TestTestEndpointUsesSavedKey(t *testing.T) {
 		t.Fatalf("code %d body %s key %q", rec.Code, rec.Body.String(), gotKey)
 	}
 }
+
+type dynTools []Tool
+
+func (d dynTools) AIDynamicTools() []Tool { return d }
+
+func TestDynamicTools(t *testing.T) {
+	mod := &Module{reg: NewRegistry()}
+	run := func(context.Context, json.RawMessage) (any, error) { return "ok", nil }
+	mod.reg.Register(Tool{Name: "taken", Description: "x", Run: run})
+	mod.Collect(dynTools{{Name: "plugin_x_go", Description: "x", Run: run}, {Name: "taken", Description: "clash", Run: run}})
+	if _, ok := mod.tool("plugin_x_go"); !ok {
+		t.Fatal("dynamic tool not found")
+	}
+	if tl, _ := mod.tool("taken"); tl.Description != "x" {
+		t.Fatal("dynamic tool replaced a registered one")
+	}
+	n := 0
+	for _, tl := range mod.Tools() {
+		if tl.Name == "taken" {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("taken listed %d times", n)
+	}
+}

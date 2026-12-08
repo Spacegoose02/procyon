@@ -19,6 +19,7 @@ const maxSteps = 12
 // Module serves /api/ai/ and runs the assistant.
 type Module struct {
 	reg      *Registry
+	dynamic  []DynamicToolProvider
 	settings *settingsStore
 	// newProvider is swapped in tests.
 	newProvider func(Settings) Provider
@@ -41,19 +42,50 @@ func (mod *Module) Collect(modules ...any) {
 		if tp, ok := m.(ToolProvider); ok {
 			mod.reg.Register(tp.AITools()...)
 		}
+		if dp, ok := m.(DynamicToolProvider); ok {
+			mod.dynamic = append(mod.dynamic, dp)
+		}
 	}
 }
 
 // Tools returns every tool the assistant can use.
 func (mod *Module) Tools() []Tool {
-	return append(mod.reg.List(), global.List()...)
+	return append(append(mod.reg.List(), global.List()...), mod.dynamicTools()...)
+}
+
+// dynamicTools returns the tools of dynamic providers, without names that
+// clash with registered tools or each other.
+func (mod *Module) dynamicTools() []Tool {
+	var res []Tool
+	seen := map[string]bool{}
+	for _, dp := range mod.dynamic {
+		for _, t := range dp.AIDynamicTools() {
+			if _, taken := mod.reg.Get(t.Name); taken || seen[t.Name] || t.Name == "" || t.Run == nil {
+				continue
+			}
+			if _, taken := global.Get(t.Name); taken {
+				continue
+			}
+			seen[t.Name] = true
+			res = append(res, t)
+		}
+	}
+	return res
 }
 
 func (mod *Module) tool(name string) (Tool, bool) {
 	if t, ok := mod.reg.Get(name); ok {
 		return t, true
 	}
-	return global.Get(name)
+	if t, ok := global.Get(name); ok {
+		return t, true
+	}
+	for _, t := range mod.dynamicTools() {
+		if t.Name == name {
+			return t, true
+		}
+	}
+	return Tool{}, false
 }
 
 // Routes implements server.Module.

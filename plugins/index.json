@@ -1,0 +1,14 @@
+{
+  "name": "Procyon Plugins",
+  "plugins": [
+    {
+      "id": "quick-links",
+      "name": "Quick Links",
+      "version": "1.0.0",
+      "description": "Bookmarks to your other services on the dashboard, with a page to edit them.",
+      "author": "SGIU",
+      "manifest": "quick-links/plugin.json",
+      "sha256": "84c7758fc9709fdeb4826206e350c5f868a83db9145336b56fc8bce0d05b1ee9"
+    }
+  ]
+}
