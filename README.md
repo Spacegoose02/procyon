@@ -32,6 +32,9 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
 - **Scheduled, encrypted backups.** Back up app data and folders to a USB disk, a NAS share,
   Dropbox/Google Drive/OneDrive (rclone), SFTP, S3 or B2 with restic. Apps are stopped during the
   backup, old snapshots are pruned, and you can browse and restore files. See [docs/BACKUPS.md](docs/BACKUPS.md).
+- **A welcome wizard.** After you choose a password, a short wizard names the server, sets the timezone, checks
+  the network, picks where app data lives, turns on the assistant and installs a few starter apps. Skip any step.
+  See [docs/WELCOME.md](docs/WELCOME.md).
 - **VMs with GPU passthrough.** Create KVM virtual machines from an ISO library, use their screen in the browser
   (noVNC), pass a GPU or any PCI or USB device through, pin vCPUs to cores, and bind devices to vfio-pci at boot from a
   System Devices view with IOMMU groups, like Unraid. See [docs/VMS.md](docs/VMS.md).
@@ -81,7 +84,7 @@ Two ways, same result:
 curl -fsSL https://raw.githubusercontent.com/Spacegoose02/procyon/main/scripts/install.sh | sudo bash
 ```
 
-Then open the URL the installer prints and choose a password for `root`, the admin account.
+Then open the URL the installer prints, choose a password for `root`, the admin account, and follow the welcome wizard (or skip it).
 
 The installer:
 1. Installs Docker Engine and the compose plugin from docker.com, if they're missing.
@@ -187,6 +190,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/H
 ## Docs
 
 - [Architecture](docs/ARCHITECTURE.md)
+- [Welcome wizard](docs/WELCOME.md)
 - [App template format](docs/TEMPLATES.md)
 - [App Store and sources](docs/STORE.md)
 - [Terminal and SSH](docs/TERMINAL.md), [Files](docs/FILES.md), [Logs](docs/LOGS.md)

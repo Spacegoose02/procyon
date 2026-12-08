@@ -314,3 +314,8 @@ func (u *Unpacked) Install(dataDir string) error {
 	}
 	return nil
 }
+
+// RestoreFiles are the state-folder files a restore leaves behind (one while
+// it is being finished after the restart, one with the result). Their age
+// tells other modules when the server was last set up from a backup.
+var RestoreFiles = []string{pendingFile, resultFile}

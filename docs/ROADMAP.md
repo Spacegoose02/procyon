@@ -44,9 +44,11 @@ Each step ships something usable on its own.
 - One-click configuration backup and restore (Unraid flash backup equivalent), also from the first-run screen.
 - Later, after v0.3 storage: a USB-boot, run-from-RAM live image with config on the stick (see docs/ISO.md).
 
-## Phone layout
-- Every page works on a phone (a drawer menu, touch-sized controls), and Procyon installs as an app (web app
-  manifest and icons). **Done**, see [MOBILE](MOBILE.md).
+## Easier setup
+- **Welcome wizard** after the first password: server name, timezone, network check, storage, AI assistant and
+  starter apps. **Done**, see [WELCOME](WELCOME.md).
+- **Phone layout:** every page works on a phone (a drawer menu, touch-sized controls), and Procyon installs as an
+  app (web app manifest and icons). **Done**, see [MOBILE](MOBILE.md).
 
 ## Power
 - **UPS support (done, see [UPS](UPS.md)):** USB UPS through NUT, network NUT and apcupsd, status and history,
