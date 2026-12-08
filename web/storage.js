@@ -214,10 +214,11 @@
       const pct = p.usage ? (p.usage.used / p.usage.size) * 100 : 0;
       let act = null;
       if (m && ov.unmountable.has(m)) act = h("button", { class: "btn sm", onclick: (e) => unmount(m, reload, e) }, "Unmount");
-      else if (!m && !p.holder && p.fstype && !["swap", "LVM2_member", "linux_raid_member", "crypto_LUKS", "zfs_member"].includes(p.fstype))
+      else if (!m && !p.pool && !p.holder && p.fstype && !["swap", "LVM2_member", "linux_raid_member", "crypto_LUKS", "zfs_member"].includes(p.fstype))
         act = h("button", { class: "btn sm", onclick: () => mountDialog(p, ov, reload) }, "Mount");
       return h("div", { class: "st-part" },
-        h("div", {}, h("div", {}, p.label || p.name), h("div", { class: "mono" }, p.label ? p.name : "")),
+        h("div", {}, h("div", {}, p.label || p.name, p.pool ? h("span", { class: "st-chip sys", style: "margin-left:6px", title: "Part of the pool" }, p.pool) : null),
+          h("div", { class: "mono" }, p.label ? p.name : "")),
         h("div", { class: "use" },
           h("div", { class: "hint" }, [p.fstype || "no filesystem", size(p.size), m ? "mounted at " + p.mounts.join(", ") : p.holder ? "used by " + p.holder : "not mounted"].join(" · ")),
           p.usage ? h("div", { class: "bar", title: `${size(p.usage.used)} used of ${size(p.usage.size)}` }, h("i", { style: `width:${pct.toFixed(1)}%` })) : null),
@@ -268,7 +269,8 @@
       const u = m.usage;
       const pct = u ? (u.used / u.size) * 100 : 0;
       const flags = [m.system ? h("span", { class: "st-chip sys" }, "System") : null, m.atBoot ? h("span", { class: "st-chip good" }, "At boot") : null,
-        m.readOnly ? h("span", { class: "st-chip warn" }, "Read-only") : null].filter(Boolean);
+        m.readOnly ? h("span", { class: "st-chip warn" }, "Read-only") : null,
+        m.pool ? h("span", { class: "st-chip sys" }, m.pool === "the merged pool" ? "Pool" : m.pool) : null].filter(Boolean);
       return h("tr", {},
         h("td", {}, h("div", {}, m.target), h("div", { class: "sub" }, m.source)),
         h("td", { class: "hide-sm" }, m.fstype),
@@ -284,7 +286,142 @@
         : h("div", { class: "empty" }, "Nothing mounted."));
   }
 
-  const TABS = [["disks", "Disks", disksTab], ["mounts", "Mounts", mountsTab]];
+  // ---------- pool tab ----------
+  const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const ago = (t) => {
+    const s = (Date.now() - new Date(t)) / 1000;
+    return s < 90 ? "just now" : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 129600 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} days ago`;
+  };
+  const runText = (r) => !r ? "Never" : r.skipped ? "Skipped" : !r.finished ? "Running" : r.ok ? "OK" : "Failed";
+  const runClass = (r) => !r ? "" : r.skipped ? "warn" : r.ok ? "good" : "bad";
+
+  function addDiskDialog(pool, reload) {
+    const h = P.h;
+    const req = { partition: pool.candidates[0] ? pool.candidates[0].name : "", role: "data" };
+    const hint = h("div", { class: "hint" });
+    const drawHint = () => hint.replaceChildren(req.role === "data"
+      ? `Mounted at /mnt/diskN and joined into ${pool.path}. Files already on it stay and show up in the pool.`
+      : "Holds the SnapRAID parity file. It must be empty and at least as big as your biggest data disk. Format it first if it isn't.");
+    drawHint();
+    dialog("Add a disk to the pool", () => [
+      pool.candidates.length ? field("Partition", h("select", { onchange: (e) => (req.partition = e.target.value) }, pool.candidates.map((c) =>
+        h("option", { value: c.name }, `${c.name} · ${c.label || "no label"} · ${c.fstype} · ${size(c.size)}${c.mounts.length ? " · now at " + c.mounts[0] : ""}`))))
+        : h("p", { class: "muted" }, "No free partitions. Format a disk on the Disks tab first."),
+      field("Role", h("select", { onchange: (e) => { req.role = e.target.value; drawHint(); } },
+        h("option", { value: "data" }, "Data disk"), h("option", { value: "parity", disabled: pool.parity.length >= 2 }, "Parity disk"))),
+      hint,
+    ], async () => {
+      if (!req.partition) throw new Error("Pick a partition");
+      const mb = await P.api("POST", "/storage/pool/disks", req);
+      P.toast(`${req.partition} added as ${mb.role === "parity" ? "parity" + mb.index : "disk" + mb.index}`); reload();
+    }, "Add to pool");
+  }
+
+  function settingsBox(pool, reload) {
+    const h = P.h;
+    const s = { ...pool.settings };
+    const num = (k, min, max) => h("input", { type: "number", min, max, value: s[k], oninput: (e) => (s[k] = Number(e.target.value)) });
+    const sel = (k, opts) => h("select", { onchange: (e) => (s[k] = isNaN(e.target.value) ? e.target.value : Number(e.target.value)) },
+      opts.map(([v, l]) => h("option", { value: v, selected: s[k] === v }, l)));
+    return h("div", { class: "stat", style: "display:grid;gap:12px" },
+      h("div", { class: "k" }, "Settings"),
+      h("div", { class: "st-kv", style: "grid-template-columns:repeat(auto-fill,minmax(220px,1fr))" },
+        field("New files go to", sel("createPolicy", Object.entries(pool.policies))),
+        field("Keep free on each disk (GB)", num("minFreeGB", 0, 10000)),
+        field("Daily parity sync", sel("syncHour", [[-1, "Off"], ...Array.from({ length: 24 }, (_, i) => [i, `${String(i).padStart(2, "0")}:00`])])),
+        field("Scrub after the sync on", sel("scrubDay", [[-1, "Never"], ...DAYS.map((d, i) => [i, d])])),
+        field("Scrub checks (% of data)", num("scrubPercent", 1, 100)),
+        field("Skip sync if more files deleted than", num("deleteThreshold", 0, 1e9))),
+      h("div", { class: "foot" }, h("button", { class: "btn primary", onclick: async (e) => {
+        e.target.disabled = true;
+        try { await P.api("PUT", "/storage/pool/settings", s); P.toast("Pool settings saved"); reload(); } catch (ex) { P.toast(ex.message, true); }
+        e.target.disabled = false;
+      } }, "Save settings")));
+  }
+
+  async function poolTab(body, reload) {
+    const h = P.h;
+    const pool = await P.api("GET", "/storage/pool");
+    const parts = [];
+    if (!pool.mergerfs || !pool.snapraid) {
+      const missing = [!pool.mergerfs && "mergerfs", !pool.snapraid && "SnapRAID"].filter(Boolean).join(" and ");
+      parts.push(h("div", { class: "st-banner", style: "display:flex;gap:12px;align-items:center;justify-content:space-between" },
+        h("span", {}, `The pool needs ${missing}, which aren't installed.`),
+        h("button", { class: "btn sm", onclick: async (e) => {
+          e.target.disabled = true; e.target.textContent = "Installing…";
+          try { await P.api("POST", "/storage/tools/install"); P.toast("mergerfs and SnapRAID installed"); } catch (ex) { P.toast(ex.message, true); }
+          reload();
+        } }, "Install them")));
+    }
+    const u = pool.usage;
+    const prot = pool.parity.length ? `${pool.parity.length} parity disk${pool.parity.length > 1 ? "s" : ""}` : "None";
+    const stat = (k, v, sub, cls) => h("div", { class: "stat" }, h("div", { class: "k" }, k), h("div", { class: "v " + (cls || "") }, v), sub ? h("div", { class: "hint" }, sub) : null);
+    const ls = pool.lastSync;
+    parts.push(h("div", { class: "stats" },
+      h("div", { class: "stat" }, h("div", { class: "k" }, "Pool"),
+        h("div", { class: "v" }, u ? `${size(u.avail)} free` : pool.data.length ? "Not mounted" : "Empty"),
+        h("div", { class: "hint" }, u ? `${size(u.used)} used of ${size(u.size)} · ` : "", h("code", {}, pool.path)),
+        u ? h("div", { class: "bar" }, h("i", { style: `width:${(u.used / u.size * 100).toFixed(1)}%` })) : null),
+      stat("Protection", prot, pool.parity.length ? "SnapRAID: one disk per parity can fail and be rebuilt" : "Add a parity disk to survive a disk failure"),
+      stat("Last parity sync", pool.job ? `${pool.job.kind === "sync" ? "Syncing" : "Scrubbing"}…` : ls ? runText(ls) : "Never",
+        pool.job ? "started " + ago(pool.job.started) : ls ? `${ago(ls.started)}${ls.summary ? " · " + ls.summary : ""}` : (pool.parity.length ? "Runs on the schedule below" : ""))));
+    if (pool.forceEmpty) parts.push(h("div", { class: "st-banner" }, "A data disk was removed, so the next sync rebuilds parity for it. Run Sync now to get protected again sooner."));
+
+    const memberRow = (ms) => {
+      const health = ms.health;
+      const chips = [ms.missing ? h("span", { class: "st-chip bad" }, "Missing") : !ms.mounted ? h("span", { class: "st-chip warn" }, "Not mounted") : null,
+        health && health.temp ? h("span", { class: "st-chip " + tempClass(health.temp, "hdd") }, `${health.temp} °C`) : null,
+        health ? h("span", { class: "st-chip " + (HEALTH[health.status] || HEALTH.unknown)[1] }, (HEALTH[health.status] || HEALTH.unknown)[0]) : null].filter(Boolean);
+      const us = ms.usage;
+      return h("tr", {},
+        h("td", {}, h("b", {}, ms.name), h("div", { class: "sub" }, ms.path)),
+        h("td", { class: "hide-sm" }, ms.missing ? h("span", { class: "muted" }, "UUID " + ms.uuid) : h("div", {}, `${ms.device} · ${ms.model || ""}`, h("div", { class: "sub" }, ms.serial || ""))),
+        h("td", { style: "min-width:170px" }, us ? h("div", {}, h("div", { class: "hint" }, `${size(us.used)} of ${size(us.size)}`),
+          h("div", { class: "bar" }, h("i", { style: `width:${(us.used / us.size * 100).toFixed(1)}%` }))) : h("span", { class: "hint" }, size(ms.size))),
+        h("td", {}, h("div", { class: "st-chips", style: "margin:0" }, chips)),
+        h("td", { class: "act" }, h("button", { class: "btn sm danger", onclick: async (e) => {
+          const msg = ms.role === "parity"
+            ? `Remove ${ms.name}? The pool loses ${pool.parity.length > 1 ? "one level of" : "its"} parity protection.`
+            : `Remove ${ms.name} from the pool? Its files stay on the disk but disappear from ${pool.path}.${pool.parity.length ? " Parity is rebuilt at the next sync." : ""}`;
+          if (!confirm(msg)) return;
+          e.target.disabled = true;
+          try { await P.api("DELETE", "/storage/pool/disks/" + encodeURIComponent(ms.name)); P.toast(`${ms.name} removed from the pool`); } catch (ex) { P.toast(ex.message, true); }
+          reload();
+        } }, "Remove")));
+    };
+    const table = (rows, empty) => rows.length ? h("table", { class: "st-table", style: "margin-bottom:20px" },
+      h("thead", {}, h("tr", {}, [["Disk"], ["Device", "hide-sm"], ["Space"], [""], ["", "act"]].map(([c, cls]) => h("th", { class: cls || "" }, c)))), h("tbody", {}, rows))
+      : h("div", { class: "empty", style: "padding:20px;margin-bottom:20px" }, empty);
+
+    parts.push(h("div", { class: "head" }, h("h3", { style: "margin:0" }, "Data disks"),
+      h("button", { class: "btn primary", disabled: !pool.mergerfs, onclick: () => addDiskDialog(pool, reload) }, "Add disk")));
+    parts.push(table(pool.data.map(memberRow), "No data disks yet. Format disks on the Disks tab, then add them here. Mixed sizes are fine."));
+
+    const job = (kind, label) => h("button", { class: "btn sm", disabled: !!pool.job || !pool.snapraid || !pool.parity.length || !pool.data.length, onclick: async (e) => {
+      e.target.disabled = true;
+      try { await P.api("POST", "/storage/parity/" + kind); P.toast(`Parity ${kind} started`); } catch (ex) { P.toast(ex.message, true); }
+      reload();
+    } }, label);
+    parts.push(h("div", { class: "head" }, h("h3", { style: "margin:0" }, "Parity"),
+      h("div", { style: "display:flex;gap:6px;flex-wrap:wrap" }, job("sync", "Sync now"), job("scrub", "Scrub now"),
+        h("button", { class: "btn sm", disabled: !pool.snapraid || !pool.parity.length, onclick: async (e) => {
+          e.target.disabled = true;
+          try { const r = await P.api("GET", "/storage/parity/status"); P.modal("SnapRAID status", r.output); } catch (ex) { P.toast(ex.message, true); }
+          e.target.disabled = false;
+        } }, "Status report"))));
+    parts.push(table(pool.parity.map(memberRow), "No parity disk. Without one, a failed disk loses the files on it (the other disks are fine)."));
+
+    const runs = [["Last sync", pool.lastSync], ["Last scrub", pool.lastScrub]].filter(([, r]) => r);
+    if (runs.length) parts.push(h("div", { style: "display:grid;gap:8px;margin-bottom:20px" }, runs.map(([k, r]) => h("details", { class: "stat" },
+      h("summary", { style: "cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, h("b", {}, k), h("span", { class: "st-chip " + runClass(r) }, runText(r)),
+        h("span", { class: "hint" }, `${new Date(r.started).toLocaleString()}${r.auto ? " · scheduled" : ""}${r.summary ? " · " + r.summary : ""}`)),
+      r.output ? h("pre", { class: "mono", style: "white-space:pre-wrap;max-height:300px;overflow:auto;margin:10px 0 0" }, r.output) : null))));
+    parts.push(settingsBox(pool, reload));
+    body.replaceChildren(...parts);
+    if (pool.job) setTimeout(() => { if (body.isConnected && location.hash.startsWith("#/storage/pool")) reload(); }, 10000);
+  }
+
+  const TABS = [["disks", "Disks", disksTab], ["pool", "Pool", poolTab], ["mounts", "Mounts", mountsTab]];
 
   async function page(view, arg) {
     const h = P.h;

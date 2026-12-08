@@ -24,6 +24,8 @@ type Mount struct {
 	Device   string `json:"device"`  // partition name (sdb1) when it's a block device
 	// Unmountable is set for mounts under /mnt or /media that aren't system mounts.
 	Unmountable bool `json:"unmountable"`
+	// Pool names the pool role (disk1, parity1, the merged pool) if any.
+	Pool string `json:"pool,omitempty"`
 }
 
 // realFS are the filesystem types listed on the Mounts tab. Pseudo
@@ -109,6 +111,16 @@ func escapeFstab(s string) string {
 // FstabSet returns content with Procyon's line for target replaced (or
 // removed when uuid is empty). Lines not tagged by Procyon are kept as is.
 func FstabSet(content, target, uuid string) string {
+	line := ""
+	if uuid != "" {
+		line = fstabLine(uuid, target)
+	}
+	return FstabSetLine(content, target, line)
+}
+
+// FstabSetLine replaces Procyon's line for target with line (which must end
+// in fstabTag), or removes it when line is empty.
+func FstabSetLine(content, target, line string) string {
 	var lines []string
 	for _, l := range strings.Split(strings.TrimRight(content, "\n"), "\n") {
 		if strings.HasSuffix(strings.TrimSpace(l), fstabTag) {
@@ -119,8 +131,8 @@ func FstabSet(content, target, uuid string) string {
 		}
 		lines = append(lines, l)
 	}
-	if uuid != "" {
-		lines = append(lines, fstabLine(uuid, target))
+	if line != "" {
+		lines = append(lines, line)
 	}
 	out := strings.Join(lines, "\n")
 	if out != "" {

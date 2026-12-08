@@ -58,7 +58,17 @@ type Module struct {
 	LookPath   func(string) (string, error)
 	Sleep      func(time.Duration)
 
-	mu     sync.Mutex // serializes format, mount and unmount
+	// Pool (mergerfs + SnapRAID). See pool.go.
+	Dir          string // Procyon state folder; the pool goes in Dir/storage.json
+	DiskRoot     string // pool members mount at DiskRoot/disk1, DiskRoot/parity1 (/mnt)
+	PoolPath     string // the merged pool, /mnt/user
+	SnapraidConf string // /etc/snapraid.conf
+	Now          func() time.Time
+	SetXattr     func(path, name, value string) error // tests replace it
+
+	mu     sync.Mutex // serializes format, mount, unmount and pool changes
+	jmu    sync.Mutex
+	job    *ParityRun // the running parity job, if any
 	cmu    sync.Mutex
 	health map[string]cachedHealth
 }
@@ -69,8 +79,9 @@ type cachedHealth struct {
 }
 
 // New returns a Module with the real system paths.
-func New() *Module {
-	return &Module{MountRoot: "/mnt/disks", Fstab: "/etc/fstab", MountsFile: "/proc/self/mounts"}
+func New(dir string) *Module {
+	return &Module{MountRoot: "/mnt/disks", Fstab: "/etc/fstab", MountsFile: "/proc/self/mounts",
+		Dir: dir, DiskRoot: "/mnt", PoolPath: "/mnt/user", SnapraidConf: "/etc/snapraid.conf"}
 }
 
 func (m *Module) run(ctx context.Context, stdin, name string, args ...string) ([]byte, error) {
@@ -135,8 +146,10 @@ func (m *Module) Disks(ctx context.Context) (Overview, error) {
 	for _, bin := range Filesystems {
 		ov.Tools[bin] = m.has(bin)
 	}
+	roles := m.poolRoles()
 	for i := range disks {
 		for j, p := range disks[i].Partitions {
+			disks[i].Partitions[j].Pool = roles[p.UUID]
 			if len(p.Mounts) > 0 && strings.HasPrefix(p.Mounts[0], "/") {
 				disks[i].Partitions[j].Usage = usage(p.Mounts[0])
 			}
@@ -350,7 +363,7 @@ func (m *Module) Format(ctx context.Context, name string, req FormatRequest) (Pa
 	part.FSType, part.Label = req.Filesystem, req.Label
 	if req.Mount {
 		_, _ = m.run(ctx, "", "udevadm", "settle")
-		mounted, err := m.mount(ctx, part.Name, req.Label, true)
+		mounted, err := m.mount(ctx, part.Name, req.Label, true, "")
 		if err != nil {
 			return part, fmt.Errorf("formatted, but mounting failed: %w", err)
 		}
@@ -379,7 +392,8 @@ func (m *Module) Mounts(ctx context.Context) ([]Mount, error) {
 		mt := &mounts[i]
 		mt.Usage = usage(mt.Target)
 		mt.Managed = m.underRoot(mt.Target)
-		mt.Unmountable = m.unmountable(mt.Target)
+		mt.Pool = m.poolRoleOfTarget(mt.Target)
+		mt.Unmountable = m.unmountable(mt.Target) && mt.Pool == ""
 		mt.AtBoot = slices.Contains(atBoot, mt.Target)
 		if strings.HasPrefix(mt.Source, "/dev/") {
 			for _, d := range disks {
@@ -432,12 +446,16 @@ var noMount = []string{"", "swap", "LVM2_member", "linux_raid_member", "crypto_L
 func (m *Module) Mount(ctx context.Context, device, name string, atBoot bool) (Partition, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.mount(ctx, device, name, atBoot)
+	return m.mount(ctx, device, name, atBoot, "")
 }
 
-func (m *Module) mount(ctx context.Context, device, name string, atBoot bool) (Partition, error) {
-	if err := ValidMountName(name); err != nil {
-		return Partition{}, err
+// mount mounts device at MountRoot/name, or at target when it is set.
+func (m *Module) mount(ctx context.Context, device, name string, atBoot bool, target string) (Partition, error) {
+	if target == "" {
+		if err := ValidMountName(name); err != nil {
+			return Partition{}, err
+		}
+		target = filepath.Join(m.MountRoot, name)
 	}
 	if !reDevName.MatchString(device) {
 		return Partition{}, fmt.Errorf("partition %q: %w", device, ErrNotFound)
@@ -456,6 +474,9 @@ func (m *Module) mount(ctx context.Context, device, name string, atBoot bool) (P
 	if len(p.Mounts) > 0 {
 		return p, fmt.Errorf("%s is already mounted at %s", p.Name, strings.Join(p.Mounts, ", "))
 	}
+	if uuids := m.poolRoles(); uuids[p.UUID] != "" {
+		return p, fmt.Errorf("%s is pool disk %s; manage it on the Pool tab", p.Name, uuids[p.UUID])
+	}
 	if slices.Contains(noMount, p.FSType) {
 		if p.FSType == "" {
 			return p, fmt.Errorf("%s has no filesystem; format the disk first", p.Name)
@@ -465,7 +486,6 @@ func (m *Module) mount(ctx context.Context, device, name string, atBoot bool) (P
 	if atBoot && !reUUID.MatchString(p.UUID) {
 		return p, fmt.Errorf("%s has no filesystem UUID, so it can't be mounted at boot", p.Name)
 	}
-	target := filepath.Join(m.MountRoot, name)
 	if err := m.checkTarget(target); err != nil {
 		return p, err
 	}
@@ -491,11 +511,19 @@ func (m *Module) mount(ctx context.Context, device, name string, atBoot bool) (P
 }
 
 func (m *Module) setFstab(target, uuid string) error {
+	line := ""
+	if uuid != "" {
+		line = fstabLine(uuid, target)
+	}
+	return m.setFstabLine(target, line)
+}
+
+func (m *Module) setFstabLine(target, line string) error {
 	b, err := os.ReadFile(m.Fstab)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	next := FstabSet(string(b), target, uuid)
+	next := FstabSetLine(string(b), target, line)
 	if next == string(b) {
 		return nil
 	}
@@ -523,6 +551,9 @@ func (m *Module) Unmount(ctx context.Context, target string) error {
 	}
 	if !slices.ContainsFunc(mounts, func(mt Mount) bool { return mt.Target == target }) {
 		return fmt.Errorf("nothing is mounted at %s: %w", target, ErrNotFound)
+	}
+	if role := m.poolRoleOfTarget(target); role != "" {
+		return fmt.Errorf("%s is part of the pool (%s); remove it from the pool on the Pool tab instead", target, role)
 	}
 	if !m.unmountable(target) {
 		return fmt.Errorf("%s is part of the system; Procyon only unmounts disks under /mnt or /media", target)

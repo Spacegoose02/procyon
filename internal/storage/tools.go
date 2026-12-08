@@ -142,5 +142,94 @@ func (m *Module) AITools() []ai.Tool {
 				return m.Format(ctx, in.Disk, in.FormatRequest)
 			},
 		},
+		{
+			Name: "storage_pool",
+			Description: "Show the disk pool (mergerfs at /mnt/user plus SnapRAID parity): data and parity disks with space and health, " +
+				"settings, the parity schedule, the last sync and scrub, a running job, and partitions that could be added.",
+			Run: func(ctx context.Context, _ json.RawMessage) (any, error) {
+				p, err := m.GetPool(ctx)
+				if p.LastSync != nil {
+					p.LastSync.Output = ""
+				}
+				if p.LastScrub != nil {
+					p.LastScrub.Output = ""
+				}
+				return p, err
+			},
+		},
+		{
+			Name: "storage_pool_add_disk",
+			Description: "Add a formatted partition to the pool. data: its files stay and appear in /mnt/user. parity: must be empty " +
+				"and at least as big as the biggest data disk (max two). Use storage_pool to see candidates.",
+			Schema: obj(map[string]any{
+				"partition": str("Partition name, e.g. sdb1."),
+				"role":      map[string]any{"type": "string", "enum": []string{"data", "parity"}},
+			}, "partition", "role"),
+			Confirm: true,
+			Run: func(ctx context.Context, input json.RawMessage) (any, error) {
+				var in struct{ Partition, Role string }
+				if err := decode(input, &in); err != nil {
+					return nil, err
+				}
+				return m.AddDisk(ctx, in.Partition, in.Role)
+			},
+		},
+		{
+			Name:        "storage_pool_remove_disk",
+			Description: "Take a disk out of the pool (disk1, parity1, ...). Its files stay on it but leave /mnt/user. Removing a data disk while parity exists makes the next sync rebuild parity.",
+			Schema:      obj(map[string]any{"name": str("Pool disk name, e.g. disk2 or parity1.")}, "name"),
+			Confirm:     true,
+			Run: func(ctx context.Context, input json.RawMessage) (any, error) {
+				var in struct{ Name string }
+				if err := decode(input, &in); err != nil {
+					return nil, err
+				}
+				if err := m.RemoveDisk(ctx, in.Name); err != nil {
+					return nil, err
+				}
+				return in.Name + " left the pool. Its files were not touched.", nil
+			},
+		},
+		{
+			Name:        "storage_pool_settings",
+			Description: "Change pool settings. Send all fields as returned by storage_pool with your changes.",
+			Schema: obj(map[string]any{
+				"createPolicy":    map[string]any{"type": "string", "enum": []string{"pfrd", "mfs", "lfs", "epmfs"}, "description": "Where new files go."},
+				"minFreeGB":       map[string]any{"type": "integer", "description": "Skip disks with less free space than this for new files."},
+				"syncHour":        map[string]any{"type": "integer", "description": "Hour of the daily parity sync, 0-23, or -1 for off."},
+				"scrubDay":        map[string]any{"type": "integer", "description": "Weekday of the scrub after the sync, 0 = Sunday, or -1 for off."},
+				"scrubPercent":    map[string]any{"type": "integer", "description": "Percent of the array each scrub checks, 1-100."},
+				"deleteThreshold": map[string]any{"type": "integer", "description": "Skip a scheduled sync when more files than this were deleted."},
+			}, "createPolicy", "minFreeGB", "syncHour", "scrubDay", "scrubPercent", "deleteThreshold"),
+			Confirm: true,
+			Run: func(ctx context.Context, input json.RawMessage) (any, error) {
+				var s PoolSettings
+				if err := decode(input, &s); err != nil {
+					return nil, err
+				}
+				return m.SetPoolSettings(ctx, s)
+			},
+		},
+		{
+			Name:        "storage_parity_run",
+			Description: "Start a SnapRAID sync (update parity with recent changes) or scrub (check part of the array for silent errors) now. It runs in the background; check storage_pool for the result.",
+			Schema:      obj(map[string]any{"kind": map[string]any{"type": "string", "enum": []string{"sync", "scrub"}}}, "kind"),
+			Confirm:     true,
+			Run: func(ctx context.Context, input json.RawMessage) (any, error) {
+				var in struct{ Kind string }
+				if err := decode(input, &in); err != nil {
+					return nil, err
+				}
+				if err := m.StartParity(in.Kind); err != nil {
+					return nil, err
+				}
+				return "Started a parity " + in.Kind + ".", nil
+			},
+		},
+		{
+			Name:        "storage_parity_status",
+			Description: "Run `snapraid status`: array usage, how much is unsynced or unscrubbed, and any errors. May spin up disks.",
+			Run:         func(ctx context.Context, _ json.RawMessage) (any, error) { return m.ParityStatus(ctx) },
+		},
 	}
 }

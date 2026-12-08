@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -417,10 +418,10 @@ func TestDisksOverview(t *testing.T) {
 	f := &fakeSystem{lsblk: read(t, "lsblk.json")}
 	m := newTestModule(t, f)
 	smart := map[string]string{"/dev/sda": "smart-ata.json", "/dev/sdb": "smart-standby.json", "/dev/nvme0n1": "smart-nvme.json"}
-	n := 0
+	var n atomic.Int32
 	m.Run = func(ctx context.Context, stdin, name string, args ...string) ([]byte, error) {
 		if name == "smartctl" {
-			n++
+			n.Add(1)
 			if file, ok := smart[args[len(args)-1]]; ok {
 				return read(t, file), nil
 			}
@@ -442,9 +443,9 @@ func TestDisksOverview(t *testing.T) {
 	if !ov.Smartctl || !ov.Tools["mkfs.xfs"] {
 		t.Errorf("overview = %+v", ov)
 	}
-	before := n
+	before := n.Load()
 	m.Disks(context.Background())
-	if n != before {
+	if n.Load() != before {
 		t.Error("health wasn't cached")
 	}
 }
@@ -454,7 +455,7 @@ func TestAITools(t *testing.T) {
 	seen := map[string]bool{}
 	for _, tool := range m.AITools() {
 		seen[tool.Name] = true
-		readOnly := tool.Name == "storage_disks" || tool.Name == "storage_smart" || tool.Name == "storage_mounts"
+		readOnly := slices.Contains([]string{"storage_disks", "storage_smart", "storage_mounts", "storage_pool", "storage_parity_status"}, tool.Name)
 		if tool.Confirm == readOnly {
 			t.Errorf("%s: Confirm = %v", tool.Name, tool.Confirm)
 		}
