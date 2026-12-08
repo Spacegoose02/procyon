@@ -26,6 +26,9 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
 - **SMB shares with per-user access.** Share folders on your network, add users and set
   no access, read-only or read/write per share, with Unraid's private, secure and public modes.
   See [docs/SHARES.md](docs/SHARES.md).
+- **Scheduled, encrypted backups.** Back up app data and folders to a USB disk, a NAS share,
+  Dropbox/Google Drive/OneDrive (rclone), SFTP, S3 or B2 with restic. Apps are stopped during the
+  backup, old snapshots are pruned, and you can browse and restore files. See [docs/BACKUPS.md](docs/BACKUPS.md).
 - **Your data stays put.** Removing an app never deletes its data folders.
 - **Built-in AI assistant.** Ask "install Jellyfin with my GPU" or "why is Sonarr crashing?". It reads logs,
   fills in install forms and asks before changing anything. Use a private local model (Ollama, one click
@@ -39,6 +42,9 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
   See [docs/FILES.md](docs/FILES.md).
 - **Logs in one place.** The system journal, kernel, Procyon and every container, live, with search and a
   Problems view. See [docs/LOGS.md](docs/LOGS.md).
+- **Monitoring and alerts.** CPU, memory, network, disk and GPU history for the last hour, day or month, what each
+  container uses, an event log of crashes and restarts, and alerts when something stays too high.
+  See [docs/MONITORING.md](docs/MONITORING.md).
 - **Docker networking.** Custom bridge networks, macvlan and ipvlan for apps with their own LAN IP, and static IPs.
   See [docs/NETWORKING.md](docs/NETWORKING.md).
 - **Dashboard widgets.** Live tiles from your apps and servers (sports, weather, media and more).
@@ -70,6 +76,7 @@ The installer:
 | `PROCYON_VERSION` | `PROCYON_VERSION=v0.2.1` | Install a specific release |
 | `PROCYON_APPDATA` | `PROCYON_APPDATA=/mnt/pool/appdata` | Default folder for app data |
 | `PROCYON_SAMBA` | `PROCYON_SAMBA=0` | Don't install Samba (SMB shares) |
+| `PROCYON_BACKUPS` | `PROCYON_BACKUPS=0` | Don't install restic and rclone (Backups) |
 | `PROCYON_GITHUB_TOKEN` | a fine-grained read-only token | Needed only while the repo is private |
 | `--binary PATH` | `--binary ./bin/procyon` | Install a binary you built yourself |
 | `--uninstall` | | Remove the service and binary. Apps and data are kept |
@@ -146,6 +153,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/H
 - [Terminal and SSH](docs/TERMINAL.md), [Files](docs/FILES.md), [Logs](docs/LOGS.md)
 - [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Widgets](docs/WIDGETS.md)
 - [Migrate from CasaOS](docs/MIGRATE.md), [AI assistant](docs/AI.md)
+- [Monitoring and alerts](docs/MONITORING.md)
 - [Handoff and status](docs/HANDOFF.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Guide for AI agents and contributors](AGENTS.md)

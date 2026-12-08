@@ -14,6 +14,9 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 - Trailmark in the store, as an NVIDIA version and a no-GPU version (PRs 15 and 16). Store templates reach servers
   without a release, because each server downloads `store/index.json` from main.
 - A stable sidebar order (modules set `order` in `Procyon.nav`), and `make run` uses absolute paths.
+- Monitoring page: resource and per-container history, events and threshold alerts (PR 24).
+- Scheduled backups with restic: repositories, schedules, keep rules, stop apps, browse and restore (PR 23).
+  The installer now installs `restic` and `rclone`.
 
 | Feature | Docs | Notes |
 |---|---|---|
@@ -26,9 +29,11 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 | Networks | [NETWORKING](NETWORKING.md) | |
 | Storage: disks, S.M.A.R.T., format, mounts, pool (mergerfs) and parity (SnapRAID) | [STORAGE](STORAGE.md) | Fixture-tested; not yet on real disks. Cache pools and mover next |
 | SMB shares and users | [SHARES](SHARES.md) | Tested against Samba 4 with smbclient |
+| Scheduled backups (restic) | [BACKUPS](BACKUPS.md) | Tested to a local disk and a real Samba share via rclone. Cloud remotes, SFTP, S3 and B2 not tested |
 | Dashboard widgets | [WIDGETS](WIDGETS.md) | No Spacegoose02 app serves widget JSON yet |
 | Migrate from CasaOS | [MIGRATE](MIGRATE.md) | |
 | AI assistant | [AI](AI.md) | Ollama or Claude. Every module registers tools |
+| Monitoring, events and alerts | [MONITORING](MONITORING.md) | NVIDIA and AMD GPU readers are unit-tested only. No outside notifications yet |
 
 **Verified:** `make test`, `GOOS=windows go vet`, `storegen -check`, and `node --check` on every web file. The install
 and upgrade path works on a real Debian 12 VM (procyonh1). Every page loads in headless Chrome with no JavaScript
