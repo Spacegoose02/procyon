@@ -159,6 +159,7 @@ func storageModule(data string) *storage.Module {
 	m.MountRoot = env("PROCYON_MOUNT_ROOT", m.MountRoot)
 	m.DiskRoot = env("PROCYON_DISK_ROOT", m.DiskRoot)
 	m.PoolPath = env("PROCYON_POOL_PATH", m.PoolPath)
+	m.ArrayPath = env("PROCYON_ARRAY_PATH", m.ArrayPath)
 	m.SnapraidConf = env("PROCYON_SNAPRAID_CONF", m.SnapraidConf)
 	m.MountsFile = env("PROCYON_MOUNTS_FILE", m.MountsFile)
 	return m

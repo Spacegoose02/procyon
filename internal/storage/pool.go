@@ -47,6 +47,13 @@ type PoolSettings struct {
 	// deleted since the last one, so a dead or unmounted disk doesn't wipe
 	// the parity that could rebuild it.
 	DeleteThreshold int `json:"deleteThreshold"`
+
+	// Cache and mover (see cache.go).
+	CacheReserveGB   int      `json:"cacheReserveGB"`   // new files skip the cache below this much free space
+	MoverHour        int      `json:"moverHour"`        // daily mover hour (0-23), -1 = off
+	MoverMinAgeHours int      `json:"moverMinAgeHours"` // only move files not changed for this long
+	MoverThreshold   int      `json:"moverThreshold"`   // only run when the cache is at least this % full (0 = always)
+	KeepOnCache      []string `json:"keepOnCache"`      // top-level folders the mover leaves alone
 }
 
 // CreatePolicies are the mergerfs create policies offered in the UI.
@@ -58,7 +65,8 @@ var CreatePolicies = map[string]string{
 }
 
 func defaultSettings() PoolSettings {
-	return PoolSettings{CreatePolicy: "pfrd", MinFreeGB: 20, SyncHour: 3, ScrubDay: 0, ScrubPercent: 8, DeleteThreshold: 500}
+	return PoolSettings{CreatePolicy: "pfrd", MinFreeGB: 20, SyncHour: 3, ScrubDay: 0, ScrubPercent: 8, DeleteThreshold: 500,
+		CacheReserveGB: 20, MoverHour: 2, MoverMinAgeHours: 0, MoverThreshold: 0, KeepOnCache: []string{"appdata", "system", "domains"}}
 }
 
 // Validate checks settings from the UI or the assistant.
@@ -77,6 +85,21 @@ func (s PoolSettings) Validate() error {
 		return errors.New("scrubPercent must be 1-100")
 	case s.DeleteThreshold < 0:
 		return errors.New("deleteThreshold can't be negative")
+	case s.CacheReserveGB < 1 || s.CacheReserveGB > 100000:
+		return errors.New("cacheReserveGB must be 1-100000")
+	case s.MoverHour < -1 || s.MoverHour > 23:
+		return errors.New("moverHour must be 0-23, or -1 for off")
+	case s.MoverMinAgeHours < 0 || s.MoverMinAgeHours > 24*365:
+		return errors.New("moverMinAgeHours must be 0-8760")
+	case s.MoverThreshold < 0 || s.MoverThreshold > 99:
+		return errors.New("moverThreshold must be 0-99")
+	case len(s.KeepOnCache) > 50:
+		return errors.New("keepOnCache can list at most 50 folders")
+	}
+	for _, k := range s.KeepOnCache {
+		if err := ValidMountName(k); err != nil {
+			return fmt.Errorf("keep-on-cache folder %q: names are top-level folders in the pool, letters, digits, _ . -", k)
+		}
 	}
 	return nil
 }
@@ -97,6 +120,10 @@ type PoolState struct {
 	SystemReserveGB int        `json:"systemReserveGB,omitempty"`
 	LastSync        *ParityRun `json:"lastSync,omitempty"`
 	LastScrub       *ParityRun `json:"lastScrub,omitempty"`
+	// Cache sits in front of the data disks: new files land there first
+	// and the mover takes them to the array later. See cache.go.
+	Cache    *CacheDisk `json:"cache,omitempty"`
+	LastMove *ParityRun `json:"lastMove,omitempty"`
 }
 
 func (st PoolState) members(role string) []Member {
@@ -180,6 +207,12 @@ func (m *Module) poolRoleOfTarget(target string) string {
 	if m.PoolPath != "" && target == m.PoolPath {
 		return "the merged pool"
 	}
+	if m.ArrayPath != "" && target == m.ArrayPath {
+		return "the array without the cache"
+	}
+	if target == m.cachePath() {
+		return "cache"
+	}
 	if target == m.systemPath() {
 		return "disk0"
 	}
@@ -201,6 +234,9 @@ func (m *Module) poolRoles() map[string]string {
 	if st, err := m.loadPool(); err == nil {
 		for _, mb := range st.Members {
 			out[mb.UUID] = mb.Name()
+		}
+		if st.Cache != nil && st.Cache.UUID != "" {
+			out[st.Cache.UUID] = "cache"
 		}
 	}
 	return out
@@ -238,7 +274,11 @@ type Pool struct {
 	ForceEmpty bool              `json:"forceEmpty,omitempty"`
 	// Candidates are partitions that can be added: formatted, not on the
 	// system disk, not in use, and mounted nowhere or under MountRoot.
-	Candidates []Partition `json:"candidates"`
+	Candidates []Partition  `json:"candidates"`
+	Cache      *CacheStatus `json:"cache,omitempty"`
+	ArrayPath  string       `json:"arrayPath"`
+	Rsync      bool         `json:"rsync"`
+	LastMove   *ParityRun   `json:"lastMove,omitempty"`
 	// System is the disk Debian runs from. It never joins the pool, but the
 	// Pool tab shows it so it's clear where the OS, Docker and app data live.
 	System *SystemDisk `json:"system,omitempty"`
@@ -248,6 +288,18 @@ type Pool struct {
 	// Busy lists other disks that are in use outside the pool (mounted
 	// elsewhere, LVM, RAID), with the reason.
 	Busy []string `json:"busy"`
+}
+
+// CacheStatus is the cache as shown on the Pool tab.
+type CacheStatus struct {
+	CacheDisk
+	Path    string  `json:"path"`
+	Device  string  `json:"device,omitempty"`
+	Model   string  `json:"model,omitempty"`
+	Missing bool    `json:"missing"`
+	Mounted bool    `json:"mounted"`
+	Usage   *Usage  `json:"usage,omitempty"`
+	Health  *Health `json:"health,omitempty"`
 }
 
 // SystemDisk is the OS disk as shown on the Pool tab.
@@ -297,6 +349,29 @@ func (m *Module) GetPool(ctx context.Context) (Pool, error) {
 		p.Mounted, p.Usage = true, usage(m.PoolPath)
 	}
 	p.Job = m.currentJob()
+	p.ArrayPath, p.Rsync, p.LastMove = m.ArrayPath, m.has("rsync"), st.LastMove
+	if c := st.Cache; c != nil {
+		cs := &CacheStatus{CacheDisk: *c, Path: m.cachePath(), Mounted: c.System}
+		if !c.System {
+			cs.Missing = true
+			for _, d := range disks {
+				for _, part := range d.Partitions {
+					if part.UUID == c.UUID {
+						cs.Missing, cs.Device, cs.Model = false, part.Name, d.Model
+						cs.Mounted = slices.Contains(part.Mounts, cs.Path)
+						if m.has("smartctl") {
+							h := m.cachedHealth(ctx, d.Path)
+							cs.Health = &h
+						}
+					}
+				}
+			}
+		}
+		if cs.Mounted {
+			cs.Usage = usage(cs.Path)
+		}
+		p.Cache = cs
+	}
 	for _, mb := range st.Members {
 		ms := MemberStatus{Member: mb, Name: mb.Name(), Path: m.memberPath(mb), Missing: true}
 		for _, d := range disks {
@@ -428,7 +503,7 @@ func (m *Module) AddDisk(ctx context.Context, partition, role string) (Member, e
 	if err := m.candidateErr(p); err != nil {
 		return Member{}, err
 	}
-	if slices.ContainsFunc(st.Members, func(mb Member) bool { return mb.UUID == p.UUID }) {
+	if slices.ContainsFunc(st.Members, func(mb Member) bool { return mb.UUID == p.UUID }) || st.Cache != nil && st.Cache.UUID == p.UUID {
 		return Member{}, fmt.Errorf("%s is already in the pool", p.Name)
 	}
 	if role == "data" && !m.has("mergerfs") {
@@ -508,6 +583,9 @@ func (m *Module) RemoveDisk(ctx context.Context, name string) error {
 	}
 	mb := st.Members[i]
 	parity := st.members("parity")
+	if mb.Role == "data" && st.Cache != nil && len(m.arrayBranches(st)) == 1 {
+		return errors.New("this is the last data disk behind the cache; remove the cache first")
+	}
 	if mb.Role == "parity" && parity[len(parity)-1].Index != mb.Index {
 		return fmt.Errorf("remove %s first; SnapRAID parity levels go in order", parity[len(parity)-1].Name())
 	}
@@ -560,6 +638,17 @@ func (m *Module) SetPoolSettings(ctx context.Context, s PoolSettings) (PoolSetti
 }
 
 func (m *Module) branches(st PoolState) []string {
+	out := m.arrayBranches(st)
+	if st.Cache != nil && len(out) > 0 {
+		// The cache goes first and the create policy becomes ff (first
+		// found), so new files land on the cache until it reaches its floor.
+		out = append([]string{fmt.Sprintf("%s=RW,%dG", m.cachePath(), m.cacheReserve(st))}, out...)
+	}
+	return out
+}
+
+// arrayBranches are the data branches without the cache (/mnt/user0).
+func (m *Module) arrayBranches(st PoolState) []string {
 	var out []string
 	for _, mb := range st.members("data") {
 		out = append(out, m.memberPath(mb))
@@ -576,71 +665,92 @@ func (m *Module) branches(st PoolState) []string {
 // mergerfs docs' advice for media servers and Docker: no page cache
 // duplication, move a file to another disk when one fills up, and stable
 // inode numbers.
-func mergerfsOptions(s PoolSettings) string {
+func mergerfsOptions(policy string, minFreeGB int, fsname string) string {
 	return strings.Join([]string{
 		"defaults", "allow_other", "cache.files=off", "dropcacheonclose=true", "moveonenospc=true",
-		"category.create=" + s.CreatePolicy, fmt.Sprintf("minfreespace=%dG", s.MinFreeGB),
-		"fsname=procyon-pool", "nofail",
+		"category.create=" + policy, fmt.Sprintf("minfreespace=%dG", minFreeGB),
+		"fsname=" + fsname, "nofail",
 	}, ",")
 }
 
-func mergerfsLine(branches []string, target string, s PoolSettings) string {
+func mergerfsLine(branches []string, target, policy string, minFreeGB int, fsname string) string {
 	esc := make([]string, len(branches))
 	for i, b := range branches {
 		esc[i] = escapeFstab(b)
 	}
-	return fmt.Sprintf("%s %s fuse.mergerfs %s 0 0 %s", strings.Join(esc, ":"), escapeFstab(target), mergerfsOptions(s), fstabTag)
+	return fmt.Sprintf("%s %s fuse.mergerfs %s 0 0 %s", strings.Join(esc, ":"), escapeFstab(target), mergerfsOptions(policy, minFreeGB, fsname), fstabTag)
 }
 
 // applyPool brings fstab, the mergerfs mount and snapraid.conf in line
 // with st.
 func (m *Module) applyPool(ctx context.Context, st PoolState) error {
-	branches := m.branches(st)
-	fs, mounted := m.mountedAt(m.PoolPath)
-	mounted = mounted && fs == "fuse.mergerfs"
-	if len(branches) == 0 {
-		if mounted {
-			if _, err := m.run(ctx, "", "umount", m.PoolPath); err != nil {
-				return fmt.Errorf("unmounting the pool at %s: %w", m.PoolPath, err)
-			}
-		}
-		if err := m.setFstabLine(m.PoolPath, ""); err != nil {
+	policy := st.Settings.CreatePolicy
+	array := m.arrayBranches(st)
+	if st.Cache != nil && len(array) > 0 {
+		policy = "ff"
+	}
+	if err := m.applyMergerfs(ctx, m.PoolPath, m.branches(st), policy, st.Settings.MinFreeGB, "procyon-pool"); err != nil {
+		return err
+	}
+	// /mnt/user0 is the array without the cache: the mover writes there,
+	// and it places files with the user's create policy.
+	var user0 []string
+	if st.Cache != nil {
+		user0 = array
+	}
+	if m.ArrayPath != "" {
+		if err := m.applyMergerfs(ctx, m.ArrayPath, user0, st.Settings.CreatePolicy, st.Settings.MinFreeGB, "procyon-array"); err != nil {
 			return err
-		}
-	} else {
-		if err := m.setFstabLine(m.PoolPath, mergerfsLine(branches, m.PoolPath, st.Settings)); err != nil {
-			return err
-		}
-		if mounted {
-			// mergerfs takes new branches and policies at runtime, so apps
-			// using the pool keep running.
-			ctl := filepath.Join(m.PoolPath, ".mergerfs")
-			for k, v := range map[string]string{
-				"user.mergerfs.branches":        strings.Join(branches, ":"),
-				"user.mergerfs.category.create": st.Settings.CreatePolicy,
-				"user.mergerfs.minfreespace":    fmt.Sprintf("%dG", st.Settings.MinFreeGB),
-			} {
-				set := m.SetXattr
-				if set == nil {
-					set = setXattr
-				}
-				if err := set(ctl, k, v); err != nil {
-					return fmt.Errorf("updating the running pool (%s): %w. Restarting the server applies it", k, err)
-				}
-			}
-		} else {
-			if err := m.checkTarget(m.PoolPath); err != nil {
-				return err
-			}
-			if err := os.MkdirAll(m.PoolPath, 0o755); err != nil {
-				return err
-			}
-			if _, err := m.run(ctx, "", "mount", m.PoolPath); err != nil {
-				return fmt.Errorf("mounting the pool: %w", err)
-			}
 		}
 	}
 	return m.writeSnapraidConf(st)
+}
+
+// applyMergerfs makes the fstab line and the live mount at target match
+// branches (none = unmounted).
+func (m *Module) applyMergerfs(ctx context.Context, target string, branches []string, policy string, minFreeGB int, fsname string) error {
+	fs, mounted := m.mountedAt(target)
+	mounted = mounted && fs == "fuse.mergerfs"
+	if len(branches) == 0 {
+		if mounted {
+			if _, err := m.run(ctx, "", "umount", target); err != nil {
+				return fmt.Errorf("unmounting %s: %w", target, err)
+			}
+		}
+		return m.setFstabLine(target, "")
+	}
+	if err := m.setFstabLine(target, mergerfsLine(branches, target, policy, minFreeGB, fsname)); err != nil {
+		return err
+	}
+	if mounted {
+		// mergerfs takes new branches and policies at runtime, so apps
+		// using the pool keep running.
+		ctl := filepath.Join(target, ".mergerfs")
+		set := m.SetXattr
+		if set == nil {
+			set = setXattr
+		}
+		for _, kv := range [][2]string{
+			{"user.mergerfs.branches", strings.Join(branches, ":")},
+			{"user.mergerfs.category.create", policy},
+			{"user.mergerfs.minfreespace", fmt.Sprintf("%dG", minFreeGB)},
+		} {
+			if err := set(ctl, kv[0], kv[1]); err != nil {
+				return fmt.Errorf("updating the running pool at %s (%s): %w. Restarting the server applies it", target, kv[0], err)
+			}
+		}
+		return nil
+	}
+	if err := m.checkTarget(target); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(target, 0o755); err != nil {
+		return err
+	}
+	if _, err := m.run(ctx, "", "mount", target); err != nil {
+		return fmt.Errorf("mounting %s: %w", target, err)
+	}
+	return nil
 }
 
 // SetSystemInPool adds the system disk's free space to the pool (or takes
@@ -655,6 +765,12 @@ func (m *Module) SetSystemInPool(ctx context.Context, on bool, reserveGB int) (P
 	st, err := m.loadPool()
 	if err != nil {
 		return st, err
+	}
+	if on && st.Cache != nil && st.Cache.System {
+		return st, errors.New("the system disk is the pool's cache; remove the cache first")
+	}
+	if !on && st.UseSystem && st.Cache != nil && len(st.members("data")) == 0 {
+		return st, errors.New("the system disk is the last data disk behind the cache; remove the cache first")
 	}
 	if on && !m.has("mergerfs") {
 		return st, errors.New("mergerfs isn't installed. Install it from the Pool tab, or: sudo apt install mergerfs")
