@@ -91,7 +91,7 @@ The configuration backup below already gives most of the "move to new hardware" 
 fresh server has **Restore a configuration backup**. It is Procyon's version of Unraid's flash backup: one small
 `procyon-config-<host>-<date>.tar.gz` with everything needed to set the server up again:
 
-- the Procyon state folder (`/var/lib/procyon`): apps (`app.json` and `compose.yaml`), settings and the admin password hash,
+- the Procyon state folder (`/var/lib/procyon`): apps (`app.json` and `compose.yaml`), settings, root's password hash and two-factor secret,
   store sources, widgets, SMB shares, SSH hosts and Procyon's SSH key, AI settings, backup jobs and their repository
   passwords (`backups.json`), monitoring alert rules, and the storage pool and parity setup
 - custom Docker networks Procyon created (macvlan/ipvlan/bridge, including host access)

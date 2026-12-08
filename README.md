@@ -26,6 +26,9 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
 - **SMB shares with per-user access.** Share folders on your network, add users and set
   no access, read-only or read/write per share, with Unraid's private, secure and public modes.
   See [docs/SHARES.md](docs/SHARES.md).
+- **Users like Unraid.** root is the admin and the only account that signs in to Procyon, with optional two-factor
+  sign-in (authenticator app codes and recovery codes). Every other user is for file sharing, with a password and
+  access per share. See [docs/USERS.md](docs/USERS.md).
 - **Scheduled, encrypted backups.** Back up app data and folders to a USB disk, a NAS share,
   Dropbox/Google Drive/OneDrive (rclone), SFTP, S3 or B2 with restic. Apps are stopped during the
   backup, old snapshots are pruned, and you can browse and restore files. See [docs/BACKUPS.md](docs/BACKUPS.md).
@@ -68,7 +71,7 @@ Two ways, same result:
 curl -fsSL https://raw.githubusercontent.com/Spacegoose02/procyon/main/scripts/install.sh | sudo bash
 ```
 
-Then open the URL the installer prints and choose an admin password.
+Then open the URL the installer prints and choose a password for `root`, the admin account.
 
 The installer:
 1. Installs Docker Engine and the compose plugin from docker.com, if they're missing.
@@ -118,6 +121,8 @@ See [docs/ISO.md](docs/ISO.md#configuration-backup-and-restore).
 | ![Logs](docs/screenshots/09-logs.png) | ![Networks](docs/screenshots/10-networks.png) |
 | **Shares** | **Assistant** |
 | ![Shares](docs/screenshots/11-shares.png) | ![Assistant](docs/screenshots/12-assistant.png) |
+| **Users** | **Two-factor sign-in** |
+| ![Users](docs/screenshots/23-users.png) | ![Two-factor](docs/screenshots/25-two-factor-setup.png) |
 | **Multi-container apps** | **Settings** |
 | ![Stack](docs/screenshots/05-multi-container.png) | ![Settings](docs/screenshots/14-settings.png) |
 | **Reverse proxy** | **Add a hostname** |
@@ -131,7 +136,7 @@ More in [docs/screenshots](docs/screenshots).
 |---|---|
 | `/usr/local/bin/procyon` | The binary |
 | `/etc/procyon/procyon.env` | Port, folders and optional token |
-| `/var/lib/procyon/config.json` | Admin password hash and settings |
+| `/var/lib/procyon/config.json` | root's password hash, two-factor secret and settings |
 | `/var/lib/procyon/store-cache/` | Downloaded store catalogs (refreshed every 6 hours) |
 | `/var/lib/procyon/apps/<name>/app.json` | App definition (source of truth) |
 | `/var/lib/procyon/apps/<name>/compose.yaml` | Generated compose file |
@@ -170,7 +175,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/H
 - [App Store and sources](docs/STORE.md)
 - [Terminal and SSH](docs/TERMINAL.md), [Files](docs/FILES.md), [Logs](docs/LOGS.md)
 - [Reverse proxy and HTTPS](docs/PROXY.md)
-- [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Widgets](docs/WIDGETS.md)
+- [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Users and two-factor sign-in](docs/USERS.md), [Widgets](docs/WIDGETS.md)
 - [Migrate from CasaOS](docs/MIGRATE.md), [AI assistant](docs/AI.md)
 - [Monitoring and alerts](docs/MONITORING.md)
 - [Installer ISO and configuration backup](docs/ISO.md)
