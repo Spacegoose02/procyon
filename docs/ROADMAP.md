@@ -30,6 +30,11 @@ Each step ships something usable on its own.
 - Proxmox helper script: create a Debian LXC (or VM) and run the installer inside it, with notes on
   passing `/dev/dri` or an NVIDIA GPU through to the LXC.
 
+## Installer ISO and config backup (in progress, PR 22)
+- Procyon ISO (Debian netinst + preseed + first-boot setup, NVIDIA driver when present), built and install-tested in CI, attached to releases.
+- One-click configuration backup and restore (Unraid flash backup equivalent), also from the first-run screen.
+- Later, after v0.3 storage: a USB-boot, run-from-RAM live image with config on the stick (see docs/ISO.md).
+
 ## Later
 - HTTPS (self-signed or ACME), multiple users, backups of appdata, notifications, and container
   resource limits and health in the UI.

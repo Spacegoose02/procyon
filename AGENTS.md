@@ -24,6 +24,7 @@ internal/upgrade/     GitHub Releases check, download, checksum verification, bi
 internal/server/      HTTP routes, auth middleware, /proc readers
 web/                  static UI: app.js core plus one <module>.js per feature (auto-loaded), embedded with go:embed
 scripts/install.sh    installer and upgrader (Debian/Ubuntu, systemd)
+iso/                  installer ISO: build.sh, preseed, first-boot setup, QEMU install test (docs/ISO.md)
 docs/                 architecture, templates, roadmap, handoff, screenshots
 ```
 
@@ -51,6 +52,9 @@ The dev server needs a running Docker daemon. Without one, the UI loads and show
 6. **Keep dependencies minimal.** The allowed Go dependencies are `yaml.v3`, `x/crypto/bcrypt`, `creack/pty` and `x/net/websocket`.
    Ask before adding anything else. The UI has no build step, and browser libraries are vendored under `web/vendor/`.
 7. **Keep the installer idempotent.** Re-running it is the upgrade path, and it must keep `/etc/procyon/procyon.env`.
+   The ISO's first boot runs it too (`install.sh --binary`), so it must also work unattended on a fresh Debian.
+   New state files in the Procyon state folder are included in configuration backups automatically; add
+   transient ones to `excluded` in `internal/configbackup/archive.go`.
 8. Add or adjust tests in `internal/*/..._test.go` for logic changes, and update the docs when behavior changes.
 9. Retake the screenshots in `docs/screenshots/` when the UI changes visibly (see docs/HANDOFF.md).
 10. **Every feature exposes AI tools.** The assistant (`internal/ai`, see [docs/AI.md](docs/AI.md)) can only use what is
