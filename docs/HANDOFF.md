@@ -30,7 +30,7 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 | Files | [FILES](FILES.md) | |
 | Logs and Problems | [LOGS](LOGS.md) | The journal needs systemd |
 | Networks | [NETWORKING](NETWORKING.md) | |
-| Storage: disks, S.M.A.R.T., format, mounts, pool (mergerfs, system disk optional) and parity (SnapRAID) | [STORAGE](STORAGE.md) | Fixture-tested; not yet on real disks. Cache pools and mover next |
+| Storage: disks, S.M.A.R.T., format, mounts, pool (mergerfs, system disk optional), parity (SnapRAID), cache with a mover | [STORAGE](STORAGE.md) | Fixture-tested; not yet on real disks. Next: per-share cache choice, rebuild a failed disk from the UI |
 | SMB shares and users | [SHARES](SHARES.md) | Tested against Samba 4 with smbclient |
 | Scheduled backups (restic) | [BACKUPS](BACKUPS.md) | Tested to a local disk and a real Samba share via rclone. Cloud remotes, SFTP, S3 and B2 not tested |
 | Installer ISO, configuration backup and restore | [ISO](ISO.md) | ISO install-tested in CI (QEMU, BIOS and UEFI); not yet on real hardware or with an NVIDIA card |
@@ -60,7 +60,7 @@ download anonymously.
 3. Widget endpoints inside the Spacegoose02 apps, then add `widget` blocks to their store templates.
 4. On the NVIDIA server: install VM support, bind the card to vfio-pci at boot, and boot a Windows 11 VM with it
    (see [VMS](VMS.md)). Try `scripts/proxmox.sh` on a Proxmox host, LXC with `--gpu` and `--vm`.
-5. v0.3 storage: try the Storage page on real disks (format, pool, a parity sync), then cache pools with a mover (see [ROADMAP](ROADMAP.md)).
+5. v0.3 storage: try the Storage page on real disks (format, pool, a parity sync, a cache with Move now), then per-share cache settings (see [ROADMAP](ROADMAP.md)).
 
 ## Adding an app to the Procyon Community store
 

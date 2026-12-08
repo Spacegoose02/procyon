@@ -22,6 +22,9 @@ func (m *Module) Routes(mux *http.ServeMux, authed func(http.HandlerFunc) http.H
 	mux.Handle("DELETE /api/storage/pool/disks/{name}", authed(m.hRemoveDisk))
 	mux.Handle("PUT /api/storage/pool/settings", authed(m.hPoolSettings))
 	mux.Handle("PUT /api/storage/pool/system", authed(m.hPoolSystem))
+	mux.Handle("PUT /api/storage/pool/cache", authed(m.hSetCache))
+	mux.Handle("DELETE /api/storage/pool/cache", authed(m.hRemoveCache))
+	mux.Handle("POST /api/storage/mover", authed(m.hMover))
 	mux.Handle("POST /api/storage/parity/{kind}", authed(m.hParity))
 	mux.Handle("GET /api/storage/parity/status", authed(m.hParityStatus))
 	mux.Handle("POST /api/storage/tools/install", authed(m.hInstallTools))
@@ -77,6 +80,30 @@ func (m *Module) hPoolSystem(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	_, err := m.SetSystemInPool(ctx, body.InPool, body.ReserveGB)
 	reply(w, map[string]bool{"ok": true}, err)
+}
+
+func (m *Module) hSetCache(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Partition string `json:"partition"`
+	}
+	if err := readJSON(r, &body); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	ctx, cancel := opCtx(r, 2*time.Minute)
+	defer cancel()
+	c, err := m.SetCache(ctx, body.Partition)
+	reply(w, c, err)
+}
+
+func (m *Module) hRemoveCache(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := opCtx(r, 2*time.Minute)
+	defer cancel()
+	reply(w, map[string]bool{"ok": true}, m.RemoveCache(ctx))
+}
+
+func (m *Module) hMover(w http.ResponseWriter, r *http.Request) {
+	reply(w, map[string]bool{"ok": true}, m.StartMover())
 }
 
 func (m *Module) hParity(w http.ResponseWriter, r *http.Request) {
