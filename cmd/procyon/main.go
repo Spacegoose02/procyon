@@ -28,6 +28,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/migrate"
 	"github.com/Spacegoose02/procyon/internal/monitor"
 	"github.com/Spacegoose02/procyon/internal/network"
+	"github.com/Spacegoose02/procyon/internal/plugins"
 	"github.com/Spacegoose02/procyon/internal/proxy"
 	"github.com/Spacegoose02/procyon/internal/scripts"
 	"github.com/Spacegoose02/procyon/internal/server"
@@ -141,6 +142,9 @@ func serve() {
 	upsMod := upsModule(*data, stor.PoolPath, mon)
 	go upsMod.RunLoop(context.Background())
 	srv.Modules = append(srv.Modules, upsMod)
+	plug := plugins.New(*data, func() string { return cfg.Get().AppDataRoot })
+	go plug.StartServices(context.Background()) // e.g. after a configuration restore
+	srv.Modules = append(srv.Modules, plug)
 	// The AI assistant goes last: it collects AI tools from every module
 	// above (modules implement ai.ToolProvider), see AGENTS.md.
 	srv.Modules = append(srv.Modules, firstrun.New(*data, settingsAdapter{cfg}, cfg.NeedsSetup, func() time.Time {

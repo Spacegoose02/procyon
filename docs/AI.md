@@ -61,6 +61,10 @@ func (m *Module) AITools() []ai.Tool {
 is not a module can call `ai.Register(...)` at startup. Return a string, any JSON value, or an `ai.UIAction`.
 Outputs over 12 KB are cut, so tail logs yourself.
 
+Tools that come and go while Procyon runs (installed plugins) use `ai.DynamicToolProvider` instead: its
+`AIDynamicTools()` is called whenever the assistant lists or looks up tools. A dynamic tool whose name clashes with
+a registered one is ignored. See [PLUGINS](PLUGINS.md).
+
 ## Endpoints
 
 | Method | Path | |
