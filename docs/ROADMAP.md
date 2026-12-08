@@ -40,6 +40,10 @@ Each step ships something usable on its own.
 - One-click configuration backup and restore (Unraid flash backup equivalent), also from the first-run screen.
 - Later, after v0.3 storage: a USB-boot, run-from-RAM live image with config on the stick (see docs/ISO.md).
 
+## Phone layout
+- Every page works on a phone (a drawer menu, touch-sized controls), and Procyon installs as an app (web app
+  manifest and icons). **Done**, see [MOBILE](MOBILE.md).
+
 ## Later
 - HTTPS (self-signed or ACME), multiple users, notifications, and container
   resource limits and health in the UI.

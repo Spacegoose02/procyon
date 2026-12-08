@@ -29,6 +29,8 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
 - **Scheduled, encrypted backups.** Back up app data and folders to a USB disk, a NAS share,
   Dropbox/Google Drive/OneDrive (rclone), SFTP, S3 or B2 with restic. Apps are stopped during the
   backup, old snapshots are pruned, and you can browse and restore files. See [docs/BACKUPS.md](docs/BACKUPS.md).
+- **Works on your phone.** Every page fits a phone screen with a slide-out menu, and you can add Procyon to your
+  home screen as an app. See [docs/MOBILE.md](docs/MOBILE.md).
 - **Your data stays put.** Removing an app never deletes its data folders.
 - **Built-in AI assistant.** Ask "install Jellyfin with my GPU" or "why is Sonarr crashing?". It reads logs,
   fills in install forms and asks before changing anything. Use a private local model (Ollama, one click
@@ -166,6 +168,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/H
 - [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Widgets](docs/WIDGETS.md)
 - [Migrate from CasaOS](docs/MIGRATE.md), [AI assistant](docs/AI.md)
 - [Monitoring and alerts](docs/MONITORING.md)
+- [Phone layout and installing the app](docs/MOBILE.md)
 - [Installer ISO and configuration backup](docs/ISO.md)
 - [Handoff and status](docs/HANDOFF.md)
 - [Roadmap](docs/ROADMAP.md)

@@ -2,9 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SGIU Procyon</title>
 <link rel="icon" type="image/png" href="favicon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#141a23">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Procyon">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -21,7 +28,13 @@
 </div>
 
 <div id="shell" class="shell hidden">
-  <nav class="side">
+  <header class="topbar">
+    <button class="menu-btn" id="menu-btn" type="button" aria-label="Menu" aria-controls="side" aria-expanded="false"><i></i><i></i><i></i></button>
+    <img src="logo.png" alt="">
+    <b id="topbar-title">Procyon</b>
+  </header>
+  <div class="scrim" id="scrim"></div>
+  <nav class="side" id="side">
     <div class="brand"><img src="logo.png" alt=""><div><b>SGIU</b><span>Procyon</span></div></div>
     <a href="#/" data-nav="dashboard">Dashboard</a>
     <a href="#/store" data-nav="store">App Store</a>
