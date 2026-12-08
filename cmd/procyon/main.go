@@ -22,6 +22,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/files"
 	"github.com/Spacegoose02/procyon/internal/logs"
 	"github.com/Spacegoose02/procyon/internal/migrate"
+	"github.com/Spacegoose02/procyon/internal/monitor"
 	"github.com/Spacegoose02/procyon/internal/network"
 	"github.com/Spacegoose02/procyon/internal/server"
 	"github.com/Spacegoose02/procyon/internal/shares"
@@ -93,6 +94,9 @@ func serve() {
 	srv.Modules = append(srv.Modules, backupsMod)
 	srv.Modules = append(srv.Modules, storageModule())
 	srv.Modules = append(srv.Modules, files.New(*data, func() string { return cfg.Get().AppDataRoot }))
+	mon := monitor.New(*data, func() string { return cfg.Get().AppDataRoot })
+	go mon.Run(context.Background())
+	srv.Modules = append(srv.Modules, mon)
 	// The AI assistant goes last: it collects AI tools from every module
 	// above (modules implement ai.ToolProvider), see AGENTS.md.
 	assistant, err := ai.New(*data, srv.Apps, cfg)

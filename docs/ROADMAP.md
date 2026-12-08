@@ -18,6 +18,8 @@ Each step ships something usable on its own.
   changing anything.
 - **Still to do:** widget endpoints inside the Spacegoose02 apps (sports-tracker, weather-scout, Cinemask, matinee,
   lootden), streamed image-pull progress, and a GPU-picker option for multi-container apps.
+- **Since v0.2.1:** a Monitoring page with resource and per-container history, events and threshold alerts
+  (see [MONITORING](MONITORING.md)). Alert notifications outside Procyon are still to do.
 
 ## v0.3: Storage like Unraid
 - Disks page: SMART health, temperatures, usage, and mount or format (ext4/xfs/btrfs) for new drives. **Done**, see [STORAGE.md](STORAGE.md).

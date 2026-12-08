@@ -41,6 +41,9 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
   See [docs/FILES.md](docs/FILES.md).
 - **Logs in one place.** The system journal, kernel, Procyon and every container, live, with search and a
   Problems view. See [docs/LOGS.md](docs/LOGS.md).
+- **Monitoring and alerts.** CPU, memory, network, disk and GPU history for the last hour, day or month, what each
+  container uses, an event log of crashes and restarts, and alerts when something stays too high.
+  See [docs/MONITORING.md](docs/MONITORING.md).
 - **Docker networking.** Custom bridge networks, macvlan and ipvlan for apps with their own LAN IP, and static IPs.
   See [docs/NETWORKING.md](docs/NETWORKING.md).
 - **Dashboard widgets.** Live tiles from your apps and servers (sports, weather, media and more).
@@ -149,6 +152,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/H
 - [Terminal and SSH](docs/TERMINAL.md), [Files](docs/FILES.md), [Logs](docs/LOGS.md)
 - [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Widgets](docs/WIDGETS.md)
 - [Migrate from CasaOS](docs/MIGRATE.md), [AI assistant](docs/AI.md)
+- [Monitoring and alerts](docs/MONITORING.md)
 - [Handoff and status](docs/HANDOFF.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Guide for AI agents and contributors](AGENTS.md)
