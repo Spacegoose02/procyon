@@ -48,6 +48,9 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
 - **Monitoring and alerts.** CPU, memory, network, disk and GPU history for the last hour, day or month, what each
   container uses, an event log of crashes and restarts, and alerts when something stays too high.
   See [docs/MONITORING.md](docs/MONITORING.md).
+- **Reverse proxy with automatic HTTPS.** Give apps names like `jellyfin.example.com` or `jellyfin.lan` from the
+  install form. Certificates come from Let's Encrypt (HTTP, TLS or Cloudflare DNS challenge) or the server's own
+  local CA, and Procyon itself is served over HTTPS. See [docs/PROXY.md](docs/PROXY.md).
 - **Docker networking.** Custom bridge networks, macvlan and ipvlan for apps with their own LAN IP, and static IPs.
   See [docs/NETWORKING.md](docs/NETWORKING.md).
 - **Dashboard widgets.** Live tiles from your apps and servers (sports, weather, media and more).
@@ -119,9 +122,11 @@ See [docs/ISO.md](docs/ISO.md#configuration-backup-and-restore).
 | **Shares** | **Assistant** |
 | ![Shares](docs/screenshots/11-shares.png) | ![Assistant](docs/screenshots/12-assistant.png) |
 | **Users** | **Two-factor sign-in** |
-| ![Users](docs/screenshots/21-users.png) | ![Two-factor](docs/screenshots/23-two-factor-setup.png) |
+| ![Users](docs/screenshots/23-users.png) | ![Two-factor](docs/screenshots/25-two-factor-setup.png) |
 | **Multi-container apps** | **Settings** |
 | ![Stack](docs/screenshots/05-multi-container.png) | ![Settings](docs/screenshots/14-settings.png) |
+| **Reverse proxy** | **Add a hostname** |
+| ![Proxy](docs/screenshots/21-proxy.png) | ![Add hostname](docs/screenshots/22-proxy-add-hostname.png) |
 
 More in [docs/screenshots](docs/screenshots).
 
@@ -135,6 +140,7 @@ More in [docs/screenshots](docs/screenshots).
 | `/var/lib/procyon/store-cache/` | Downloaded store catalogs (refreshed every 6 hours) |
 | `/var/lib/procyon/apps/<name>/app.json` | App definition (source of truth) |
 | `/var/lib/procyon/apps/<name>/compose.yaml` | Generated compose file |
+| `/var/lib/procyon/proxy/` | Reverse proxy settings, hostnames and certificates |
 | `/srv/appdata/<name>/` | Default app data |
 
 Logs: `journalctl -u procyon -f`
@@ -168,6 +174,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/H
 - [App template format](docs/TEMPLATES.md)
 - [App Store and sources](docs/STORE.md)
 - [Terminal and SSH](docs/TERMINAL.md), [Files](docs/FILES.md), [Logs](docs/LOGS.md)
+- [Reverse proxy and HTTPS](docs/PROXY.md)
 - [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Users and two-factor sign-in](docs/USERS.md), [Widgets](docs/WIDGETS.md)
 - [Migrate from CasaOS](docs/MIGRATE.md), [AI assistant](docs/AI.md)
 - [Monitoring and alerts](docs/MONITORING.md)

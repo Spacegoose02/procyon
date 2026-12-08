@@ -6,7 +6,7 @@ The **Users** page works the way accounts work on Unraid:
 - **Every other user is for file sharing.** People type that name and password when they open a share from
   Windows, macOS, a phone or a TV. These users can't sign in to Procyon.
 
-![Users](screenshots/21-users.png)
+![Users](screenshots/23-users.png)
 
 ## The admin account (root)
 
@@ -21,14 +21,14 @@ The **Users** page works the way accounts work on Unraid:
 Turn it on with **Turn on two-factor** on the Users page or in Settings. After the password, Procyon then asks for a
 6-digit code from an authenticator app on your phone, such as Google Authenticator, Aegis, 1Password or Bitwarden.
 
-![Two-factor setup](screenshots/23-two-factor-setup.png)
+![Two-factor setup](screenshots/25-two-factor-setup.png)
 
 1. Scan the QR code, or type the key into the app.
 2. Enter the code the app shows. Two-factor stays off until a code matches, so a bad scan can't lock you out.
 3. Save the 8 **recovery codes**. Each one works once instead of a code, if you lose your phone. They are shown only
    once and stored only as hashes. **New recovery codes** (needs the root password) replaces them all.
 
-![Recovery codes](screenshots/24-recovery-codes.png) ![Sign-in with a code](screenshots/25-login-two-factor.png)
+![Recovery codes](screenshots/26-recovery-codes.png) ![Sign-in with a code](screenshots/27-login-two-factor.png)
 
 Details:
 
@@ -53,7 +53,7 @@ configuration backup. Keep backups private.
 Each user has a name, an optional description, a password, and access to each share: **No access**, **Read-only** or
 **Read/Write**. Set it all in one dialog when you add or edit a user.
 
-![Edit user](screenshots/22-user-edit.png)
+![Edit user](screenshots/24-user-edit.png)
 
 - Public shares are open to everyone, so they aren't set per user. Secure shares let guests read and the users you
   pick write. Private shares let in only the users you pick. Set a share's security on the **Shares** page.

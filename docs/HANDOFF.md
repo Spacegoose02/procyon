@@ -20,6 +20,8 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 - Users page, Unraid style: root is the admin (login asks for a user name now), optional two-factor sign-in with
   recovery codes and `procyon reset-2fa`, and file-sharing users with access to every share in one dialog. Share
   users moved off the Shares page.
+- Reverse proxy with automatic HTTPS: a Proxy page, per-app hostnames in the install form, Let's Encrypt over the
+  HTTP, TLS-ALPN and Cloudflare DNS challenges, a local CA for LAN names, and Procyon itself over HTTPS.
 
 | Feature | Docs | Notes |
 |---|---|---|
@@ -39,6 +41,7 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 | Migrate from CasaOS | [MIGRATE](MIGRATE.md) | |
 | AI assistant | [AI](AI.md) | Ollama or Claude. Every module registers tools |
 | Monitoring, events and alerts | [MONITORING](MONITORING.md) | NVIDIA and AMD GPU readers are unit-tested only. No outside notifications yet |
+| Reverse proxy and HTTPS | [PROXY](PROXY.md) | Routing, local CA and HTTPS tested end to end with real containers. Let's Encrypt tested against Pebble in CI (all three challenges); not yet against real Let's Encrypt or a real Cloudflare zone |
 
 **Verified:** `make test`, `GOOS=windows go vet`, `storegen -check`, and `node --check` on every web file. The install
 and upgrade path works on a real Debian 12 VM (procyonh1). Every page loads in headless Chrome with no JavaScript
@@ -56,7 +59,9 @@ download anonymously.
    Trailmark (NVIDIA) and an app using the NVIDIA option in the GPU picker.
 2. Cut v0.2.2 when the AI-in-Settings change should reach servers (publish a release on main in the GitHub UI).
 3. Widget endpoints inside the Spacegoose02 apps, then add `widget` blocks to their store templates.
-4. v0.3 storage: try the Storage page on real disks (format, pool, a parity sync, a cache with Move now), then per-share cache settings (see [ROADMAP](ROADMAP.md)).
+4. Try the reverse proxy on a real server: a public name with the HTTP challenge (port 80 forwarded), a name with
+   the Cloudflare DNS challenge, and a `.lan` name with the CA trusted on a phone.
+5. v0.3 storage: try the Storage page on real disks (format, pool, a parity sync, a cache with Move now), then per-share cache settings (see [ROADMAP](ROADMAP.md)).
 
 ## Adding an app to the Procyon Community store
 
@@ -73,7 +78,8 @@ Servers see the app within 6 hours of the merge, or right away with **Refresh** 
 - The Unraid Community Applications feed is not used, because it has no license (see [STORE](STORE.md)).
 - Sessions are in memory, so restarting the service logs you out. Only root signs in to the web UI (by design, like
   Unraid); other users are for file sharing.
-- No HTTPS yet. Keep Procyon on the LAN, or put it behind a VPN or reverse proxy.
+- HTTPS is off until turned on in the Proxy page. LAN names and IP access use a local CA that each device must
+  trust once. The DNS challenge supports Cloudflare only, and there are no wildcard certificates.
 - Image pulls run synchronously, and the UI shows a spinner without progress.
 - The GPU picker covers single-container apps. Multi-container apps set GPUs in their compose text.
 - No license has been chosen for Procyon itself yet.
@@ -94,4 +100,5 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 01–06 | first-run setup, dashboard, App Store, install form, multi-container form, import |
 | 07–14 | terminal, files, logs, networks, shares, assistant, migrate, settings |
 | 15–20 | widgets, add widget, app network section, file editor, logs Problems, share access |
-| 21–25 | users, edit user, two-factor setup, recovery codes, sign-in with a code |
+| 21–22 | reverse proxy, add a hostname |
+| 23–27 | users, edit user, two-factor setup, recovery codes, sign-in with a code |
