@@ -35,6 +35,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/terminal"
 	"github.com/Spacegoose02/procyon/internal/upgrade"
 	"github.com/Spacegoose02/procyon/internal/users"
+	"github.com/Spacegoose02/procyon/internal/vms"
 	"github.com/Spacegoose02/procyon/internal/widgets"
 	"github.com/Spacegoose02/procyon/web"
 )
@@ -127,6 +128,9 @@ func serve() {
 		log.Fatalf("loading proxy config: %v", err)
 	}
 	srv.Modules = append(srv.Modules, prx)
+	vmMod := vmsModule(*data)
+	go vmMod.RestoreAtBoot(context.Background()) // vfio-pci boot list, and VMs missing from libvirt
+	srv.Modules = append(srv.Modules, vmMod)
 	// The AI assistant goes last: it collects AI tools from every module
 	// above (modules implement ai.ToolProvider), see AGENTS.md.
 	assistant, err := ai.New(*data, srv.Apps, cfg)
@@ -175,5 +179,16 @@ func storageModule(data string) *storage.Module {
 	m.ArrayPath = env("PROCYON_ARRAY_PATH", m.ArrayPath)
 	m.SnapraidConf = env("PROCYON_SNAPRAID_CONF", m.SnapraidConf)
 	m.MountsFile = env("PROCYON_MOUNTS_FILE", m.MountsFile)
+	return m
+}
+
+// vmsModule wires the VMs page. PROCYON_VM_SYS, PROCYON_VM_ETC and
+// PROCYON_VM_DEV override /sys, /etc and /dev (for development and
+// screenshots with a fixture tree).
+func vmsModule(data string) *vms.Module {
+	m := vms.New(data)
+	m.Sys = env("PROCYON_VM_SYS", m.Sys)
+	m.Etc = env("PROCYON_VM_ETC", m.Etc)
+	m.Dev = env("PROCYON_VM_DEV", m.Dev)
 	return m
 }
