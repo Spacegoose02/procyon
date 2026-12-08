@@ -206,7 +206,9 @@ func (is *issuer) issue(ctx context.Context, s Settings, host string) error {
 	if err != nil {
 		return err
 	}
-	chain, _, err := c.CreateOrderCert(ctx, order.FinalizeURL, csr, true)
+	// CreateCertFromOrder polls the order URL we already have; servers such
+	// as Pebble send no Location header on the finalize response.
+	chain, _, err := c.CreateCertFromOrder(ctx, order, csr, true)
 	if err != nil {
 		return fmt.Errorf("finalizing the certificate: %w", err)
 	}
