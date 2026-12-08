@@ -58,6 +58,9 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
 - **Reverse proxy with automatic HTTPS.** Give apps names like `jellyfin.example.com` or `jellyfin.lan` from the
   install form. Certificates come from Let's Encrypt (HTTP, TLS or Cloudflare DNS challenge) or the server's own
   local CA, and Procyon itself is served over HTTPS. See [docs/PROXY.md](docs/PROXY.md).
+- **UPS support.** A USB UPS (Procyon sets up NUT for you), a NUT server on the network or apcupsd. Battery, runtime
+  and load on the dashboard, alerts when the power goes out, and a safe shutdown on battery: VMs, containers and the
+  pool are stopped before the server powers off. See [docs/UPS.md](docs/UPS.md).
 - **Docker networking.** Custom bridge networks, macvlan and ipvlan for apps with their own LAN IP, and static IPs.
   See [docs/NETWORKING.md](docs/NETWORKING.md).
 - **Dashboard widgets.** Live tiles from your apps and servers (sports, weather, media and more).
@@ -150,6 +153,7 @@ More in [docs/screenshots](docs/screenshots).
 | `/var/lib/procyon/apps/<name>/app.json` | App definition (source of truth) |
 | `/var/lib/procyon/apps/<name>/compose.yaml` | Generated compose file |
 | `/var/lib/procyon/proxy/` | Reverse proxy settings, hostnames and certificates |
+| `/var/lib/procyon/ups/settings.json` | UPS connection and shutdown rules |
 | `/srv/appdata/<name>/` | Default app data |
 | `/var/lib/procyon/vms/<name>.json` | VM definition (source of truth for the libvirt domain) |
 | `/srv/vms/<name>/`, `/srv/isos/` | Default VM disks and ISO library |
@@ -189,7 +193,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/H
 - [Reverse proxy and HTTPS](docs/PROXY.md)
 - [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Users and two-factor sign-in](docs/USERS.md), [Widgets](docs/WIDGETS.md)
 - [Migrate from CasaOS](docs/MIGRATE.md), [AI assistant](docs/AI.md)
-- [Monitoring and alerts](docs/MONITORING.md)
+- [Monitoring and alerts](docs/MONITORING.md), [UPS](docs/UPS.md)
 - [VMs and GPU passthrough](docs/VMS.md), [Proxmox](docs/PROXMOX.md)
 - [Phone layout and installing the app](docs/MOBILE.md)
 - [Installer ISO and configuration backup](docs/ISO.md)

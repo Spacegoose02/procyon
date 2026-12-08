@@ -75,10 +75,12 @@ const (
 
 // excludedPaths are deeper paths that stay out: restic's cache and run
 // logs (Backups), and this server's own metrics history, events and active
-// alerts (Monitoring). Alert rules (monitor/alerts.json) are kept.
+// alerts (Monitoring), and UPS history. Alert rules (monitor/alerts.json)
+// and UPS settings (ups/settings.json) are kept.
 var excludedPaths = []string{
 	"backups/cache", "backups/logs",
 	"monitor/history.json.gz", "monitor/events.json.gz", "monitor/active.json.gz",
+	"ups/history.json.gz",
 }
 
 // skip reports whether rel (slash-separated, relative to the state folder)

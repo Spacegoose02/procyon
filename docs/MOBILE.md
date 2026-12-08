@@ -5,7 +5,7 @@ that names the current page, and forms, tables and buttons resize for touch.
 
 | | | |
 |---|---|---|
-| ![Dashboard on a phone](screenshots/40-phone-dashboard.png) | ![Menu](screenshots/41-phone-menu.png) | ![Install form](screenshots/42-phone-install-form.png) |
+| ![Dashboard on a phone](screenshots/56-phone-dashboard.png) | ![Menu](screenshots/57-phone-menu.png) | ![Install form](screenshots/58-phone-install-form.png) |
 
 ## What changes on a small screen
 

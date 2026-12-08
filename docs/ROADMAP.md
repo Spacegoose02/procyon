@@ -48,6 +48,12 @@ Each step ships something usable on its own.
 - Every page works on a phone (a drawer menu, touch-sized controls), and Procyon installs as an app (web app
   manifest and icons). **Done**, see [MOBILE](MOBILE.md).
 
+## Power
+- **UPS support (done, see [UPS](UPS.md)):** USB UPS through NUT, network NUT and apcupsd, status and history,
+  power alerts, and shutdown rules (battery %, runtime, time on battery) that stop VMs, containers and the pool
+  before powering off. Next: telling the UPS to cut its output after the shutdown, so the server comes back on
+  when power returns.
+
 ## Later
 - Notifications, and container resource limits and health in the UI.
 - Reverse proxy follow-ups: wildcard certificates, more DNS providers than Cloudflare, and an optional Procyon login
