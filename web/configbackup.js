@@ -81,8 +81,12 @@
     const input = picker(async (file) => {
       try { await upload(file); waitForRestart(msg); } catch (e) { msg.className = "err"; msg.textContent = e.message; }
     });
-    form.append(h("div", { id: "auth-restore" }, input,
+    const box = h("div", { id: "auth-restore" }, input,
       h("button", { class: "link", type: "button", onclick: () => input.click() }, "Moving from another Procyon server? Restore a configuration backup"),
-      msg));
+      msg);
+    form.append(box);
+    // Only on the setup screen: the confirm field is shown just there.
+    const pass2 = document.getElementById("auth-pass2");
+    if (pass2) new MutationObserver(() => box.classList.toggle("hidden", pass2.classList.contains("hidden"))).observe(pass2, { attributes: true, attributeFilter: ["class"] });
   }
 })();
