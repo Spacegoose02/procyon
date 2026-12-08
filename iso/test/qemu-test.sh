@@ -17,8 +17,9 @@ accel=(-machine q35 -cpu max)
 if [ -w /dev/kvm ]; then accel=(-machine q35,accel=kvm -cpu host); else say "no KVM, this will be slow"; fi
 fw=()
 if [ "$MODE" = uefi ]; then
-  code=$(ls /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd 2>/dev/null | head -1)
-  vars=$(ls /usr/share/OVMF/OVMF_VARS_4M.fd /usr/share/OVMF/OVMF_VARS.fd 2>/dev/null | head -1)
+  code="" vars=""
+  for f in /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd; do [ -f "$f" ] && { code=$f; break; }; done
+  for f in /usr/share/OVMF/OVMF_VARS_4M.fd /usr/share/OVMF/OVMF_VARS.fd; do [ -f "$f" ] && { vars=$f; break; }; done
   [ -n "$code" ] && [ -n "$vars" ] || { echo "OVMF not found (apt install ovmf)" >&2; exit 1; }
   cp "$vars" vars.fd
   fw=(-drive "if=pflash,format=raw,readonly=on,file=$code" -drive "if=pflash,format=raw,file=$PWD/vars.fd")
@@ -29,10 +30,19 @@ rm -f disk.qcow2; qemu-img create -q -f qcow2 disk.qcow2 24G
 
 say "Installing (log: $OUT/install.log)"
 start=$(date +%s)
-if ! timeout 75m qemu-system-x86_64 "${common[@]}" -cdrom "$ISO" -boot order=d \
-     -netdev user,id=n0 -device virtio-net-pci,netdev=n0 -serial "file:install.log"; then
-  say "install did not finish"; tail -c 4000 install.log; exit 1
+qemu-system-x86_64 "${common[@]}" -cdrom "$ISO" -boot order=d \
+  -netdev user,id=n0 -device virtio-net-pci,netdev=n0 -serial "file:install.log" &
+qpid=$!
+# Print progress every minute; a stuck question shows up as an unchanged screen.
+for i in $(seq 1 50); do
+  kill -0 "$qpid" 2>/dev/null || break
+  sleep 60
+  say "install, minute $i: $(tail -c 300 install.log 2>/dev/null | tr -cd '[:print:]' | tail -c 160)"
+done
+if kill -0 "$qpid" 2>/dev/null; then
+  kill "$qpid"; say "install did not finish in 50 minutes"; tail -c 6000 install.log | tr -cd '[:print:]\n'; exit 1
 fi
+wait "$qpid" || { say "QEMU failed"; tail -c 4000 install.log; exit 1; }
 say "Installed in $(( ($(date +%s) - start) / 60 )) min"
 
 say "Booting the installed system (log: $OUT/boot.log)"
