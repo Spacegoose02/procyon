@@ -229,8 +229,8 @@ func (m *Module) AddUser(ctx context.Context, u User, password string) (User, er
 			return u, err
 		}
 	}
-	if len(u.Description) > 100 || safeValue("description", u.Description) != nil {
-		return u, errors.New("description must be one line of 100 characters or fewer, without % or \\")
+	if err := validDescription(u.Description); err != nil {
+		return u, err
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -258,11 +258,90 @@ func (m *Module) AddUser(ctx context.Context, u User, password string) (User, er
 		}
 		u.Created = created
 	}
-	st.Users = append(st.Users, u)
-	if err := m.save(st); err != nil {
+	next := st
+	next.Users = append(slices.Clone(st.Users), u)
+	// Commit (not just save) so secure shares deny the new user until they
+	// are given access.
+	if err := m.commit(ctx, st, next); err != nil {
+		if !adopt {
+			_ = m.Samba.RemoveUser(ctx, u.Name, u.Created)
+		}
 		return u, err
 	}
 	return u, nil
+}
+
+func validDescription(d string) error {
+	if len(d) > 100 || safeValue("description", d) != nil {
+		return errors.New("description must be one line of 100 characters or fewer, without % or \\")
+	}
+	return nil
+}
+
+// UserChange is an edit to a share user. Nil fields are left as they are.
+type UserChange struct {
+	Description *string `json:"description,omitempty"`
+	// Password, when not empty, replaces the Samba password.
+	Password string `json:"password,omitempty"`
+	// Access maps share name to none, read or write. Shares not listed keep
+	// the user's current access.
+	Access map[string]string `json:"access,omitempty"`
+}
+
+// UpdateUser changes a share user's description, password and per-share
+// access in one go. Everything is checked before anything changes.
+func (m *Module) UpdateUser(ctx context.Context, name string, c UserChange) (User, error) {
+	if c.Password != "" {
+		if err := ValidPassword(c.Password); err != nil {
+			return User{}, err
+		}
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	st, err := m.load()
+	if err != nil {
+		return User{}, err
+	}
+	ui := findUser(st, name)
+	if ui < 0 {
+		return User{}, fmt.Errorf("user %q: %w", name, ErrNotFound)
+	}
+	next := State{Users: slices.Clone(st.Users), Shares: slices.Clone(st.Shares)}
+	if c.Description != nil {
+		d := strings.TrimSpace(*c.Description)
+		if err := validDescription(d); err != nil {
+			return User{}, err
+		}
+		next.Users[ui].Description = d
+	}
+	for share, lvl := range c.Access {
+		i := findShare(next, share)
+		if i < 0 {
+			return User{}, fmt.Errorf("share %q: %w", share, ErrNotFound)
+		}
+		s := next.Shares[i]
+		acc := map[string]string{}
+		for k, v := range s.Access {
+			acc[k] = v
+		}
+		acc[name] = lvl
+		s.Access = acc
+		if err := s.Validate(userNames(next)); err != nil {
+			return User{}, err
+		}
+		next.Shares[i] = s
+	}
+	if c.Description != nil || len(c.Access) > 0 {
+		if err := m.commit(ctx, st, next); err != nil {
+			return User{}, err
+		}
+	}
+	if c.Password != "" {
+		if err := m.Samba.SetPassword(ctx, name, c.Password); err != nil {
+			return User{}, err
+		}
+	}
+	return next.Users[ui], nil
 }
 
 // SetUserPassword changes a share user's Samba password.
