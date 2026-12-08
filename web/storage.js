@@ -300,7 +300,7 @@
   }
 
   P.pages.storage = page;
-  P.nav.push({ page: "storage", label: "Storage" });
+  P.nav.push({ page: "storage", label: "Storage", order: 25 });
 
   // Dashboard: only speaks up when a disk needs attention.
   P.dashboardSections.push(async () => {

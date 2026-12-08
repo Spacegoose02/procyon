@@ -11,7 +11,7 @@
   const sessions = [];
   let active = null, seq = 0, xtermLoad = null, ui = null;
 
-  P.nav.push({ page: "terminal", label: "Terminal" });
+  P.nav.push({ page: "terminal", label: "Terminal", order: 50 });
   P.appActions.push((a) => (a.state === "running" || a.state === "partial")
     ? P.h("a", { class: "btn sm", href: "#/terminal/" + encodeURIComponent("app:" + a.name), title: "Open a shell inside the container" }, "Console")
     : null);

@@ -8,14 +8,16 @@ Each step ships something usable on its own.
 - Six built-in starter templates
 - Installer and upgrader (`install.sh`), self-upgrade from Settings, and a Release workflow
 
-## v0.2: Store, migration and tools (in progress, built in parallel)
-- **Done:** a community store (`store/`) with all Spacegoose02 apps, the CasaOS app store as a source, and import from
-  Unraid templates, compose files or URLs. Also multi-container (compose) apps, store sources in Settings, and Windows dev builds.
-- **Done:** dashboard widgets (docs/WIDGETS.md) and the web terminal with SSH to other machines.
-- **In progress, each in its own PR:** the Files page, Migrate from CasaOS, Docker networking (custom networks, macvlan,
-  static IPs), and an AI assistant.
-- **Next:** widget endpoints inside the Spacegoose02 apps (sports-tracker, weather-scout, Cinemask, matinee, lootden), and
-  streamed pull progress.
+## v0.2: Store, migration and tools (released as v0.2.0 and v0.2.1)
+- **App Store:** Procyon Community (the Spacegoose02 apps, featured first), the CasaOS app store, and the linuxserver.io
+  and binhex Unraid template repos. Import from Unraid templates, compose files or URLs. Multi-container (compose) apps.
+  Store sources in Settings.
+- **Tools:** web terminal with app consoles and SSH hosts, Files, Logs with a Problems view, Docker networking
+  (custom networks, macvlan, ipvlan, static IPs), SMB shares with per-user access, dashboard widgets.
+- **Migrate from CasaOS**, and an **AI assistant** (Ollama or Claude) that uses every module's tools and asks before
+  changing anything.
+- **Still to do:** widget endpoints inside the Spacegoose02 apps (sports-tracker, weather-scout, Cinemask, matinee,
+  lootden), streamed image-pull progress, and a GPU-picker option for multi-container apps.
 
 ## v0.3: Storage like Unraid
 - Disks page: SMART health, temperatures, usage, and mount or format (ext4/xfs/btrfs) for new drives. **Done**, see [STORAGE.md](STORAGE.md).
