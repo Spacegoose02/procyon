@@ -24,6 +24,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/network"
 	"github.com/Spacegoose02/procyon/internal/server"
 	"github.com/Spacegoose02/procyon/internal/shares"
+	"github.com/Spacegoose02/procyon/internal/storage"
 	"github.com/Spacegoose02/procyon/internal/store"
 	"github.com/Spacegoose02/procyon/internal/terminal"
 	"github.com/Spacegoose02/procyon/internal/upgrade"
@@ -86,6 +87,7 @@ func serve() {
 		Web:     web.Files,
 	}
 	srv.Modules = append(srv.Modules, &migrate.Module{Apps: srv.Apps, StateDir: filepath.Join(*data, "migrate")})
+	srv.Modules = append(srv.Modules, storageModule())
 	srv.Modules = append(srv.Modules, files.New(*data, func() string { return cfg.Get().AppDataRoot }))
 	// The AI assistant goes last: it collects AI tools from every module
 	// above (modules implement ai.ToolProvider), see AGENTS.md.
@@ -116,4 +118,13 @@ func sharesModule(data string) *shares.Module {
 		SmbConf: env("PROCYON_SMB_CONF", "/etc/samba/smb.conf"),
 		Conf:    env("PROCYON_SMB_INCLUDE", "/etc/samba/procyon.conf"),
 	}}
+}
+
+// storageModule wires the Storage page. PROCYON_FSTAB and PROCYON_MOUNT_ROOT
+// override the system locations (for development).
+func storageModule() *storage.Module {
+	m := storage.New()
+	m.Fstab = env("PROCYON_FSTAB", m.Fstab)
+	m.MountRoot = env("PROCYON_MOUNT_ROOT", m.MountRoot)
+	return m
 }
