@@ -211,7 +211,9 @@ func (m *Module) runParity(ctx context.Context, kind string, auto, thenScrub boo
 func (m *Module) recordRun(run ParityRun) {
 	m.mu.Lock()
 	if st, err := m.loadPool(); err == nil {
-		if run.Kind == "sync" {
+		if run.Kind == "move" {
+			st.LastMove = &run
+		} else if run.Kind == "sync" {
 			st.LastSync = &run
 			if run.OK && st.ForceEmpty {
 				st.ForceEmpty = false
@@ -276,13 +278,15 @@ func (m *Module) RunSchedule(ctx context.Context) {
 			return
 		case <-t.C:
 			m.scheduleTick(ctx)
+			m.moverTick(ctx)
 		}
 	}
 }
 
-// InstallTools installs mergerfs and SnapRAID from the distribution.
+// InstallTools installs mergerfs, SnapRAID and rsync (for the mover) from
+// the distribution.
 func (m *Module) InstallTools(ctx context.Context) (string, error) {
-	out, err := m.run(ctx, "", "env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y", "-q", "--no-install-recommends", "mergerfs", "snapraid")
+	out, err := m.run(ctx, "", "env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y", "-q", "--no-install-recommends", "mergerfs", "snapraid", "rsync")
 	return tail(string(out), 20), err
 }
 

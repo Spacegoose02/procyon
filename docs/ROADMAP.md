@@ -28,8 +28,8 @@ Each step ships something usable on its own.
 - **Array:** a mergerfs pool of mixed-size data drives, mounted at `/mnt/user`. **Done** (Pool tab).
 - **Parity:** SnapRAID with one or two parity drives, a scheduled sync and scrub, and status in the UI. **Done** (Pool tab).
   Next: rebuilding a failed disk from the UI (`snapraid fix`).
-- **Cache pools:** multiple named pools (single or btrfs mirror). Each share picks a cache pool and
-  a "mover" policy (cache → array on a schedule), using mergerfs create policies plus a mover job.
+- **Cache:** an SSD or the system disk in front of the array, with a scheduled mover (cache → array) and folders that stay
+  on the cache. **Done** (Pool tab). Still to do: multiple named cache pools, btrfs mirrored cache, and a cache choice per share.
 - **Shares:** folders across the pool, with optional SMB/NFS export.
 
 ## v0.4: VMs and Proxmox

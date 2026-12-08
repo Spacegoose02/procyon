@@ -68,7 +68,7 @@ apt-get update -qq
 apt-get install -y -qq ca-certificates curl gnupg iproute2 pciutils openssh-client >/dev/null
 # Disk health and data-disk formatting (Storage page). No recommends: smartmontools
 # would otherwise pull in a mail server.
-apt-get install -y -qq --no-install-recommends smartmontools xfsprogs >/dev/null
+apt-get install -y -qq --no-install-recommends smartmontools xfsprogs rsync >/dev/null
 # The disk pool (mergerfs) and parity (SnapRAID). Optional: older releases may lack
 # snapraid, and the Pool tab can install them later.
 apt-get install -y -qq --no-install-recommends mergerfs snapraid >/dev/null 2>&1 || true

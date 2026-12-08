@@ -29,7 +29,7 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 | Files | [FILES](FILES.md) | |
 | Logs and Problems | [LOGS](LOGS.md) | The journal needs systemd |
 | Networks | [NETWORKING](NETWORKING.md) | |
-| Storage: disks, S.M.A.R.T., format, mounts, pool (mergerfs, system disk optional) and parity (SnapRAID) | [STORAGE](STORAGE.md) | Fixture-tested; not yet on real disks. Cache pools and mover next |
+| Storage: disks, S.M.A.R.T., format, mounts, pool (mergerfs, system disk optional), parity (SnapRAID), cache with a mover | [STORAGE](STORAGE.md) | Fixture-tested; not yet on real disks. Next: per-share cache choice, rebuild a failed disk from the UI |
 | SMB shares and users | [SHARES](SHARES.md) | Tested against Samba 4 with smbclient |
 | Scheduled backups (restic) | [BACKUPS](BACKUPS.md) | Tested to a local disk and a real Samba share via rclone. Cloud remotes, SFTP, S3 and B2 not tested |
 | Installer ISO, configuration backup and restore | [ISO](ISO.md) | ISO install-tested in CI (QEMU, BIOS and UEFI); not yet on real hardware or with an NVIDIA card |
@@ -55,7 +55,7 @@ download anonymously.
    Trailmark (NVIDIA) and an app using the NVIDIA option in the GPU picker.
 2. Cut v0.2.2 when the AI-in-Settings change should reach servers (publish a release on main in the GitHub UI).
 3. Widget endpoints inside the Spacegoose02 apps, then add `widget` blocks to their store templates.
-4. v0.3 storage: try the Storage page on real disks (format, pool, a parity sync), then cache pools with a mover (see [ROADMAP](ROADMAP.md)).
+4. v0.3 storage: try the Storage page on real disks (format, pool, a parity sync, a cache with Move now), then per-share cache settings (see [ROADMAP](ROADMAP.md)).
 
 ## Adding an app to the Procyon Community store
 
