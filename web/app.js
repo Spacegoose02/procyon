@@ -15,7 +15,9 @@ const state = { status: null, system: null, templates: null };
 //   Procyon.appFormSections.push((app, sys) => Node)       // extra install/edit form sections (single-container mode);
 //                                                          // mutate `app` directly. When any is registered, the
 //                                                          // built-in Network fields are hidden (network.js owns them).
-window.Procyon = { pages: {}, nav: [], appActions: [], dashboardSections: [], appFormSections: [], settingsSections: [], state };
+//   Procyon.appSaved.push(async (app, body) => {})       // after an install/edit succeeds, for settings a module keeps
+//                                                          // outside app.json (e.g. the app's proxy hostname)
+window.Procyon = { pages: {}, nav: [], appActions: [], dashboardSections: [], appFormSections: [], appSaved: [], settingsSections: [], state };
 
 function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
@@ -318,6 +320,7 @@ async function editPage(view, editName, templateName) {
       for (const k of ["source", "id", "category", "project", "state", "status", "containers"]) delete body[k];
       try {
         await api(editName ? "PUT" : "POST", editName ? "/apps/" + encodeURIComponent(editName) : "/apps", body);
+        for (const fn of Procyon.appSaved) { try { await fn(app, body); } catch (e) { toast(e.message, true); } }
         toast(`${body.name} ${editName ? "updated" : "installed"}`); location.hash = "#/";
       } catch (ex) { err.textContent = ex.message + (ex.output ? "\n\n" + ex.output : ""); save.disabled = false; save.textContent = editName ? "Apply" : "Install"; }
     } },
