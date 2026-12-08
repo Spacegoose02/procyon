@@ -4,7 +4,7 @@ The **VMs** page runs virtual machines with KVM, the way Unraid's VMs tab does: 
 and stop it, and use its screen in the browser. GPUs and other PCI devices can be passed through to a VM, and
 vCPUs can be pinned to host cores.
 
-![VMs](screenshots/23-vms.png)
+![VMs](screenshots/28-vms.png)
 
 ## Setting up
 
@@ -20,7 +20,7 @@ libvirt not answering, or Procyon running inside a container (see [PROXMOX](PROX
 
 ## Creating a VM
 
-![Create VM](screenshots/25-vm-create.png)
+![Create VM](screenshots/30-vm-create.png)
 
 - **Start from** fills in good defaults: Linux (UEFI, 2 vCPUs, 4 GiB, 32 GiB disk, VirtIO), Windows 11 (UEFI with
   Secure Boot, TPM 2.0, 4 vCPUs, 8 GiB, 64 GiB SATA disk, e1000e network, and virtio-win as a second CD if it's in the
@@ -43,7 +43,7 @@ Changes to a running VM apply the next time it starts. VMs can't be renamed.
 **Console** opens the VM's screen in the browser with [noVNC](https://novnc.com) (vendored under `web/vendor/novnc`).
 It has Ctrl+Alt+Del, fit-to-window and full screen buttons; Ctrl+Esc closes it.
 
-![Console](screenshots/24-vm-console.png)
+![Console](screenshots/29-vm-console.png)
 
 The VNC server listens on `127.0.0.1` only. The browser reaches it through Procyon's authenticated websocket
 (`/api/vms/console/<name>`, same-origin checked), so there are no VNC ports to open or protect. If a VM drives a
@@ -51,7 +51,7 @@ monitor through a passed-through GPU, you can turn the browser console off.
 
 ## GPU and PCI passthrough
 
-![Passthrough](screenshots/26-vm-passthrough.png)
+![Passthrough](screenshots/31-vm-passthrough.png)
 
 In the VM's **GPU, PCI and USB passthrough** section, tick the devices to give the VM. Ticking a device ticks the rest of
 its IOMMU group too (a GPU's HDMI audio, for example), because a group only moves as a whole. A device can belong to
@@ -65,7 +65,7 @@ driver when the VM starts and gives it back when the VM stops. For a GPU it also
 
 The **System devices** tab is the equivalent of Unraid's Tools → System Devices.
 
-![System devices](screenshots/28-system-devices.png)
+![System devices](screenshots/33-system-devices.png)
 
 - **IOMMU**: whether it's on. If not, **Turn on IOMMU** writes `/etc/default/grub.d/procyon-iommu.cfg` with
   `intel_iommu=on iommu=pt` (or `amd_iommu=on iommu=pt`) and runs `update-grub`. Reboot afterwards. Servers that don't
@@ -102,7 +102,7 @@ core together, and leave core 0 for the host. CPUs another VM has pinned are das
 
 ## ISO library
 
-![ISO library](screenshots/27-vm-isos.png)
+![ISO library](screenshots/32-vm-isos.png)
 
 ISOs live in `/srv/isos` by default. Download one from an http(s) URL (it runs in the background, with progress), get
 the virtio-win drivers ISO in one click, or copy files in with [Files](FILES.md) or an SMB share. An ISO a VM uses can't

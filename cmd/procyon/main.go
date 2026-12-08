@@ -3,6 +3,7 @@
 //	procyon serve      run the web UI and API (default)
 //	procyon upgrade    update to the latest release and exit
 //	procyon version    print the version
+//	procyon reset-2fa  turn off two-factor sign-in for root (lost phone)
 package main
 
 import (
@@ -33,6 +34,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/store"
 	"github.com/Spacegoose02/procyon/internal/terminal"
 	"github.com/Spacegoose02/procyon/internal/upgrade"
+	"github.com/Spacegoose02/procyon/internal/users"
 	"github.com/Spacegoose02/procyon/internal/vms"
 	"github.com/Spacegoose02/procyon/internal/widgets"
 	"github.com/Spacegoose02/procyon/web"
@@ -50,7 +52,10 @@ func env(k, def string) string {
 func main() {
 	cmd := "serve"
 	if len(os.Args) > 1 && os.Args[1][0] != '-' {
-		cmd, os.Args = os.Args[1], append(os.Args[:1], os.Args[2:]...)
+		// Two statements: in one, Go may run the append (which overwrites
+		// os.Args[1]) before reading os.Args[1].
+		cmd = os.Args[1]
+		os.Args = append(os.Args[:1], os.Args[2:]...)
 	}
 	switch cmd {
 	case "version":
@@ -65,8 +70,15 @@ func main() {
 		fmt.Printf("Upgraded to %s. Restart with: systemctl restart procyon\n", tag)
 	case "serve":
 		serve()
+	case "reset-2fa":
+		data := flag.String("data", env("PROCYON_DATA", "/var/lib/procyon"), "Procyon state folder")
+		flag.Parse()
+		if err := config.ResetTwoFactor(*data); err != nil {
+			log.Fatal(err)
+		}
+		fmt.Println("Two-factor sign-in is off for root. Restart with: systemctl restart procyon")
 	default:
-		fmt.Fprintf(os.Stderr, "unknown command %q (try serve, upgrade, version)\n", cmd)
+		fmt.Fprintf(os.Stderr, "unknown command %q (try serve, upgrade, version, reset-2fa)\n", cmd)
 		os.Exit(2)
 	}
 }
@@ -91,7 +103,8 @@ func serve() {
 	}
 	go backup.ResumeAtBoot(context.Background()) // finish a restore after the restart
 	srv := &server.Server{
-		Modules: []server.Module{&widgets.Module{Dir: *data, Apps: mgr}, terminal.New(*data), netMod, logs.New(), sharesMod, backup},
+		Modules: []server.Module{&widgets.Module{Dir: *data, Apps: mgr}, terminal.New(*data), netMod, logs.New(), sharesMod,
+			&users.Module{Config: cfg, Shares: sharesMod}, backup},
 		Version: version,
 		Apps:    mgr,
 		Config:  cfg,
