@@ -1,0 +1,5 @@
+{"smartctl":{"exit_status":64},"device":{"protocol":"ATA"},"smart_status":{"passed":true},"temperature":{"current":41},
+"ata_smart_data":{"self_test":{"status":{"value":249,"string":"in progress, 90% remaining","remaining_percent":90}}},
+"ata_smart_attributes":{"table":[
+ {"id":5,"name":"Reallocated_Sector_Ct","value":98,"worst":98,"thresh":10,"when_failed":"","flags":{"prefailure":true},"raw":{"value":24,"string":"24"}},
+ {"id":197,"name":"Current_Pending_Sector","value":100,"worst":100,"thresh":0,"when_failed":"","flags":{"prefailure":false},"raw":{"value":8,"string":"8"}}]}}

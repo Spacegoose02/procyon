@@ -26,6 +26,7 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 | Files | [FILES](FILES.md) | |
 | Logs and Problems | [LOGS](LOGS.md) | The journal needs systemd |
 | Networks | [NETWORKING](NETWORKING.md) | |
+| Storage: disks, S.M.A.R.T., format, mounts | [STORAGE](STORAGE.md) | Fixture-tested; not yet on real disks. Pools and parity next |
 | SMB shares and users | [SHARES](SHARES.md) | Tested against Samba 4 with smbclient |
 | Scheduled backups (restic) | [BACKUPS](BACKUPS.md) | Tested to a local disk and a real Samba share via rclone. Cloud remotes, SFTP, S3 and B2 not tested |
 | Dashboard widgets | [WIDGETS](WIDGETS.md) | No Spacegoose02 app serves widget JSON yet |

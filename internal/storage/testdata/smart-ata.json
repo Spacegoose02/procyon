@@ -1,0 +1,10 @@
+{"json_format_version":[1,0],"smartctl":{"version":[7,3],"exit_status":0},"device":{"name":"/dev/sda","type":"sat","protocol":"ATA"},
+"model_name":"ST16000NM001J-2TW113","serial_number":"ZR7025DW","firmware_version":"SS02","rotation_rate":7200,
+"smart_status":{"passed":true},"temperature":{"current":35},"power_on_time":{"hours":21034},"power_cycle_count":41,
+"ata_smart_data":{"self_test":{"status":{"value":0,"string":"completed without error","passed":true}}},
+"ata_smart_attributes":{"revision":10,"table":[
+ {"id":1,"name":"Raw_Read_Error_Rate","value":80,"worst":64,"thresh":44,"when_failed":"","flags":{"prefailure":true},"raw":{"value":105338960,"string":"105338960"}},
+ {"id":5,"name":"Reallocated_Sector_Ct","value":100,"worst":100,"thresh":10,"when_failed":"","flags":{"prefailure":true},"raw":{"value":0,"string":"0"}},
+ {"id":194,"name":"Temperature_Celsius","value":35,"worst":50,"thresh":0,"when_failed":"","flags":{"prefailure":false},"raw":{"value":35,"string":"35 (0 18 0 0 0)"}},
+ {"id":197,"name":"Current_Pending_Sector","value":100,"worst":100,"thresh":0,"when_failed":"","flags":{"prefailure":false},"raw":{"value":0,"string":"0"}}]},
+"ata_smart_self_test_log":{"standard":{"revision":1,"table":[{"type":{"value":1,"string":"Short offline"},"status":{"value":0,"string":"Completed without error","passed":true},"lifetime_hours":21000}],"count":1}}}
