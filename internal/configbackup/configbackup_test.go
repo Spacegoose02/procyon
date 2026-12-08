@@ -60,6 +60,10 @@ func sourceServer(t *testing.T) *Module {
 	write(t, filepath.Join(dir, "ssh/id_ed25519"), "KEY", 0o600)
 	write(t, filepath.Join(dir, "store-cache/big.json"), "cache", 0o644)
 	write(t, filepath.Join(dir, "network-pending.json"), "{}", 0o600)
+	write(t, filepath.Join(dir, "backups/cache/x"), "restic cache", 0o600)
+	write(t, filepath.Join(dir, "backups.json"), "{}", 0o600)
+	write(t, filepath.Join(dir, "monitor/history.json.gz"), "h", 0o600)
+	write(t, filepath.Join(dir, "monitor/alerts.json"), "[]", 0o600)
 	write(t, filepath.Join(dir, "shares.json"), `{"shares":[],"users":[]}`, 0o600)
 	env := filepath.Join(t.TempDir(), "procyon.env")
 	write(t, env, "PROCYON_LISTEN=:80\n", 0o600)
@@ -100,7 +104,12 @@ func TestBackupRestoreRoundTrip(t *testing.T) {
 	if fi, err := os.Stat(filepath.Join(dst, "ssh/id_ed25519")); err != nil || fi.Mode().Perm() != 0o600 {
 		t.Fatalf("ssh key: %v %v", fi, err)
 	}
-	for _, p := range []string{"store-cache/big.json", "network-pending.json", stagingDir} {
+	for _, p := range []string{"backups.json", "monitor/alerts.json"} {
+		if _, err := os.Stat(filepath.Join(dst, p)); err != nil {
+			t.Fatalf("%s should be restored", p)
+		}
+	}
+	for _, p := range []string{"store-cache/big.json", "network-pending.json", stagingDir, "backups/cache/x", "monitor/history.json.gz"} {
 		if _, err := os.Stat(filepath.Join(dst, p)); err == nil {
 			t.Fatalf("%s should not be restored", p)
 		}

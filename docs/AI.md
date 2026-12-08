@@ -77,6 +77,6 @@ Outputs over 12 KB are cut, so tail logs yourself.
 - Background log and health watcher that explains problems on the dashboard.
 - Template helper that drafts a store template from a GitHub repo URL.
 
-![Assistant asking for approval](screenshots/09-assistant.png)
+![Assistant asking for approval](screenshots/12-assistant.png)
 
-![AI settings](screenshots/10-ai-settings.png)
+![AI settings in Settings](screenshots/14-settings.png)

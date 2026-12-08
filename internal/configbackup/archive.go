@@ -73,11 +73,27 @@ const (
 	resultFile  = "restore-result.json"
 )
 
+// excludedPaths are deeper paths that stay out: restic's cache and run
+// logs (Backups), and this server's own metrics history, events and active
+// alerts (Monitoring). Alert rules (monitor/alerts.json) are kept.
+var excludedPaths = []string{
+	"backups/cache", "backups/logs",
+	"monitor/history.json.gz", "monitor/events.json.gz", "monitor/active.json.gz",
+}
+
 // skip reports whether rel (slash-separated, relative to the state folder)
 // stays out of backups.
 func skip(rel string) bool {
 	first, _, _ := strings.Cut(rel, "/")
-	return excluded[first] || strings.HasSuffix(rel, ".tmp")
+	if excluded[first] || strings.HasSuffix(rel, ".tmp") {
+		return true
+	}
+	for _, p := range excludedPaths {
+		if rel == p || strings.HasPrefix(rel, p+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 // Contents is what goes into an archive besides the state folder.

@@ -20,15 +20,37 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
 - **GPU passthrough in one click.** Supports NVIDIA (via nvidia-container-toolkit), Intel QuickSync and AMD.
 - **One command to install, one click to upgrade.** Releases are checksummed, and the
   previous binary is kept for rollback.
+- **Storage like Unraid.** Every disk with S.M.A.R.T. health, temperature and serial; format new drives (ext4, XFS,
+  Btrfs). Join mixed-size disks into one pool at `/mnt/user` (mergerfs), protected by one or two parity disks (SnapRAID)
+  with a scheduled sync and scrub. The system disk is never touched. See [docs/STORAGE.md](docs/STORAGE.md).
 - **SMB shares with per-user access.** Share folders on your network, add users and set
   no access, read-only or read/write per share, with Unraid's private, secure and public modes.
   See [docs/SHARES.md](docs/SHARES.md).
+- **Scheduled, encrypted backups.** Back up app data and folders to a USB disk, a NAS share,
+  Dropbox/Google Drive/OneDrive (rclone), SFTP, S3 or B2 with restic. Apps are stopped during the
+  backup, old snapshots are pruned, and you can browse and restore files. See [docs/BACKUPS.md](docs/BACKUPS.md).
 - **Your data stays put.** Removing an app never deletes its data folders.
 - **Built-in AI assistant.** Ask "install Jellyfin with my GPU" or "why is Sonarr crashing?". It reads logs,
   fills in install forms and asks before changing anything. Use a private local model (Ollama, one click
   from the store) or Claude with your own API key. See [docs/AI.md](docs/AI.md).
-- **A big app store on day one.** The Procyon Community store (featured first), the CasaOS app store, the linuxserver.io and binhex Unraid template repos, and one-click import of any
-  Unraid template or compose file. Multi-container apps are supported.
+- **A big app store on day one.** The Spacegoose02 apps come first, then the CasaOS app store and the
+  linuxserver.io and binhex Unraid template repos (about 450 apps). Import any Unraid template or compose file
+  in one click. Multi-container apps are supported. See [docs/STORE.md](docs/STORE.md).
+- **Web terminal and SSH.** A root shell, a console into any app, and saved SSH hosts for your other machines,
+  all in the browser. See [docs/TERMINAL.md](docs/TERMINAL.md).
+- **File manager.** Browse, upload, download, edit, copy and set permissions from the browser.
+  See [docs/FILES.md](docs/FILES.md).
+- **Logs in one place.** The system journal, kernel, Procyon and every container, live, with search and a
+  Problems view. See [docs/LOGS.md](docs/LOGS.md).
+- **Monitoring and alerts.** CPU, memory, network, disk and GPU history for the last hour, day or month, what each
+  container uses, an event log of crashes and restarts, and alerts when something stays too high.
+  See [docs/MONITORING.md](docs/MONITORING.md).
+- **Docker networking.** Custom bridge networks, macvlan and ipvlan for apps with their own LAN IP, and static IPs.
+  See [docs/NETWORKING.md](docs/NETWORKING.md).
+- **Dashboard widgets.** Live tiles from your apps and servers (sports, weather, media and more).
+  See [docs/WIDGETS.md](docs/WIDGETS.md).
+- **Migrate from CasaOS.** Install Procyon on the CasaOS machine and move its apps over, keeping their data.
+  See [docs/MIGRATE.md](docs/MIGRATE.md).
 
 ## Install
 
@@ -56,9 +78,10 @@ The installer:
 | Option | Example | Purpose |
 |---|---|---|
 | `PROCYON_PORT` | `PROCYON_PORT=8088` | Use a different web UI port |
-| `PROCYON_VERSION` | `PROCYON_VERSION=v0.1.0` | Install a specific release |
+| `PROCYON_VERSION` | `PROCYON_VERSION=v0.2.1` | Install a specific release |
 | `PROCYON_APPDATA` | `PROCYON_APPDATA=/mnt/pool/appdata` | Default folder for app data |
 | `PROCYON_SAMBA` | `PROCYON_SAMBA=0` | Don't install Samba (SMB shares) |
+| `PROCYON_BACKUPS` | `PROCYON_BACKUPS=0` | Don't install restic and rclone (Backups) |
 | `PROCYON_GITHUB_TOKEN` | a fine-grained read-only token | Needed only while the repo is private |
 | `--binary PATH` | `--binary ./bin/procyon` | Install a binary you built yourself |
 | `--uninstall` | | Remove the service and binary. Apps and data are kept |
@@ -76,19 +99,26 @@ To roll back, use the previous binary saved at `/usr/local/bin/procyon.old`.
 
 ## Move to new hardware
 
-**Settings → Configuration backup → Download backup** saves your apps, settings, shares, share users and networks in one
-small file. On the new server (ISO or one-line install), click **Restore a configuration backup** on the first screen.
-Copy your app data folders across too. See [docs/ISO.md](docs/ISO.md#configuration-backup-and-restore).
+**Settings → Configuration backup → Download backup** saves your apps, settings, shares, share users, networks and
+backup jobs in one small file. On the new server (ISO or one-line install), click **Restore a configuration backup**
+on the first screen, and copy your app data across (or restore it with Backups).
+See [docs/ISO.md](docs/ISO.md#configuration-backup-and-restore).
 
 ## Screenshots
 
-| First run | App Store |
+| App Store | Install form |
 |---|---|
-| ![Setup](docs/screenshots/01-first-run-setup.png) | ![Store](docs/screenshots/03-app-store.png) |
-| **Install form** | **Settings and updates** |
-| ![Install](docs/screenshots/04-install-form.png) | ![Settings](docs/screenshots/06-settings.png) |
-| **CasaOS App Store** | **Multi-container apps** |
-| ![CasaOS](docs/screenshots/07-casaos-store.png) | ![Stack](docs/screenshots/09-multi-container.png) |
+| ![Store](docs/screenshots/03-app-store.png) | ![Install](docs/screenshots/04-install-form.png) |
+| **Terminal** | **Files** |
+| ![Terminal](docs/screenshots/07-terminal.png) | ![Files](docs/screenshots/08-files.png) |
+| **Logs** | **Networks** |
+| ![Logs](docs/screenshots/09-logs.png) | ![Networks](docs/screenshots/10-networks.png) |
+| **Shares** | **Assistant** |
+| ![Shares](docs/screenshots/11-shares.png) | ![Assistant](docs/screenshots/12-assistant.png) |
+| **Multi-container apps** | **Settings** |
+| ![Stack](docs/screenshots/05-multi-container.png) | ![Settings](docs/screenshots/14-settings.png) |
+
+More in [docs/screenshots](docs/screenshots).
 
 ## Where things live
 
@@ -97,6 +127,7 @@ Copy your app data folders across too. See [docs/ISO.md](docs/ISO.md#configurati
 | `/usr/local/bin/procyon` | The binary |
 | `/etc/procyon/procyon.env` | Port, folders and optional token |
 | `/var/lib/procyon/config.json` | Admin password hash and settings |
+| `/var/lib/procyon/store-cache/` | Downloaded store catalogs (refreshed every 6 hours) |
 | `/var/lib/procyon/apps/<name>/app.json` | App definition (source of truth) |
 | `/var/lib/procyon/apps/<name>/compose.yaml` | Generated compose file |
 | `/srv/appdata/<name>/` | Default app data |
@@ -113,13 +144,14 @@ make run       # http://127.0.0.1:8899 with state in ./.dev
 make dist      # linux amd64 and arm64 binaries in ./dist
 ```
 
-Releases: push a tag such as `v0.1.0`. The Release workflow builds the binaries and `checksums.txt`,
-and the installer and in-app updater pick them up.
+Releases: publish a release (or push a tag) such as `v0.2.1`. The Release workflow builds the binaries and
+`checksums.txt`, and the installer and in-app updater pick them up.
 
 ## Roadmap
 
-- **v0.1 (this release):** Docker app manager, starter store, installer, self-upgrade, GPU picker.
-- **v0.2:** Community app store repo, CasaOS store import, and "Migrate from CasaOS".
+- **v0.1 (released):** Docker app manager, starter store, installer, self-upgrade, GPU picker.
+- **v0.2 (released, now v0.2.1):** the App Store with sources, CasaOS migration, terminal and SSH, files, logs,
+  networking, SMB shares, widgets and the AI assistant.
 - **v0.3:** Unraid-style storage: a mergerfs pool of mixed drives, SnapRAID parity, multiple cache pools with a mover.
 - **v0.4:** VMs (KVM/libvirt with a browser console and GPU passthrough) and a Proxmox helper script.
 
@@ -130,6 +162,10 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/H
 - [Architecture](docs/ARCHITECTURE.md)
 - [App template format](docs/TEMPLATES.md)
 - [App Store and sources](docs/STORE.md)
+- [Terminal and SSH](docs/TERMINAL.md), [Files](docs/FILES.md), [Logs](docs/LOGS.md)
+- [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Widgets](docs/WIDGETS.md)
+- [Migrate from CasaOS](docs/MIGRATE.md), [AI assistant](docs/AI.md)
+- [Monitoring and alerts](docs/MONITORING.md)
 - [Installer ISO and configuration backup](docs/ISO.md)
 - [Handoff and status](docs/HANDOFF.md)
 - [Roadmap](docs/ROADMAP.md)

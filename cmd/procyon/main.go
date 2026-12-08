@@ -17,15 +17,18 @@ import (
 
 	"github.com/Spacegoose02/procyon/internal/ai"
 	"github.com/Spacegoose02/procyon/internal/apps"
+	"github.com/Spacegoose02/procyon/internal/backups"
 	"github.com/Spacegoose02/procyon/internal/config"
 	"github.com/Spacegoose02/procyon/internal/configbackup"
 	"github.com/Spacegoose02/procyon/internal/docker"
 	"github.com/Spacegoose02/procyon/internal/files"
 	"github.com/Spacegoose02/procyon/internal/logs"
 	"github.com/Spacegoose02/procyon/internal/migrate"
+	"github.com/Spacegoose02/procyon/internal/monitor"
 	"github.com/Spacegoose02/procyon/internal/network"
 	"github.com/Spacegoose02/procyon/internal/server"
 	"github.com/Spacegoose02/procyon/internal/shares"
+	"github.com/Spacegoose02/procyon/internal/storage"
 	"github.com/Spacegoose02/procyon/internal/store"
 	"github.com/Spacegoose02/procyon/internal/terminal"
 	"github.com/Spacegoose02/procyon/internal/upgrade"
@@ -94,7 +97,16 @@ func serve() {
 		Web:     web.Files,
 	}
 	srv.Modules = append(srv.Modules, &migrate.Module{Apps: srv.Apps, StateDir: filepath.Join(*data, "migrate")})
+	backupsMod := backups.New(*data, mgr)
+	go backupsMod.Scheduler(context.Background())
+	srv.Modules = append(srv.Modules, backupsMod)
+	stor := storageModule(*data)
+	go stor.RunSchedule(context.Background()) // SnapRAID sync and scrub
+	srv.Modules = append(srv.Modules, stor)
 	srv.Modules = append(srv.Modules, files.New(*data, func() string { return cfg.Get().AppDataRoot }))
+	mon := monitor.New(*data, func() string { return cfg.Get().AppDataRoot })
+	go mon.Run(context.Background())
+	srv.Modules = append(srv.Modules, mon)
 	// The AI assistant goes last: it collects AI tools from every module
 	// above (modules implement ai.ToolProvider), see AGENTS.md.
 	assistant, err := ai.New(*data, srv.Apps, cfg)
@@ -124,4 +136,19 @@ func sharesModule(data string) *shares.Module {
 		SmbConf: env("PROCYON_SMB_CONF", "/etc/samba/smb.conf"),
 		Conf:    env("PROCYON_SMB_INCLUDE", "/etc/samba/procyon.conf"),
 	}}
+}
+
+// storageModule wires the Storage page. PROCYON_FSTAB, PROCYON_MOUNT_ROOT,
+// PROCYON_DISK_ROOT, PROCYON_POOL_PATH, PROCYON_SNAPRAID_CONF and
+// PROCYON_MOUNTS_FILE override the
+// system locations (for development).
+func storageModule(data string) *storage.Module {
+	m := storage.New(data)
+	m.Fstab = env("PROCYON_FSTAB", m.Fstab)
+	m.MountRoot = env("PROCYON_MOUNT_ROOT", m.MountRoot)
+	m.DiskRoot = env("PROCYON_DISK_ROOT", m.DiskRoot)
+	m.PoolPath = env("PROCYON_POOL_PATH", m.PoolPath)
+	m.SnapraidConf = env("PROCYON_SNAPRAID_CONF", m.SnapraidConf)
+	m.MountsFile = env("PROCYON_MOUNTS_FILE", m.MountsFile)
+	return m
 }

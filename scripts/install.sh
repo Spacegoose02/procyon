@@ -9,6 +9,7 @@
 #   PROCYON_PORT=80            web UI port (falls back to 8080 if 80 is taken)
 #   PROCYON_GITHUB_TOKEN=...   only needed while the GitHub repo is private
 #   PROCYON_SAMBA=0            skip installing Samba (SMB file sharing)
+#   PROCYON_BACKUPS=0          skip installing restic and rclone (Backups)
 #   --binary /path/to/procyon  install a locally built binary (no download)
 #   --uninstall                remove the service and binary; keeps your data and apps
 set -euo pipefail
@@ -65,6 +66,12 @@ export DEBIAN_FRONTEND=noninteractive
 say "Installing base packages"
 apt-get update -qq
 apt-get install -y -qq ca-certificates curl gnupg iproute2 pciutils openssh-client >/dev/null
+# Disk health and data-disk formatting (Storage page). No recommends: smartmontools
+# would otherwise pull in a mail server.
+apt-get install -y -qq --no-install-recommends smartmontools xfsprogs >/dev/null
+# The disk pool (mergerfs) and parity (SnapRAID). Optional: older releases may lack
+# snapraid, and the Pool tab can install them later.
+apt-get install -y -qq --no-install-recommends mergerfs snapraid >/dev/null 2>&1 || true
 
 # --- Docker -------------------------------------------------------------
 install_docker_repo() {
@@ -133,6 +140,16 @@ if [ "${PROCYON_SAMBA:-1}" != "0" ]; then
   for svc in wsdd wsdd2; do
     systemctl list-unit-files "$svc.service" >/dev/null 2>&1 && systemctl enable --now "$svc" >/dev/null 2>&1 || true
   done
+fi
+
+# --- Backups (restic + rclone, managed on the Backups page) --------------
+# restic does encrypted, deduplicated backups; rclone reaches SMB shares and
+# cloud storage. Both are plain Debian/Ubuntu packages, so re-running is safe.
+if [ "${PROCYON_BACKUPS:-1}" != "0" ]; then
+  if ! command -v restic >/dev/null || ! command -v rclone >/dev/null; then
+    say "Installing restic and rclone for backups"
+    apt-get install -y -qq restic rclone >/dev/null || warn "Couldn't install restic/rclone. Backups need them: sudo apt install restic rclone"
+  fi
 fi
 
 # --- Settings -----------------------------------------------------------

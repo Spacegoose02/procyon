@@ -196,5 +196,5 @@
   }
 
   P.pages.shares = page;
-  P.nav.push({ page: "shares", label: "Shares" });
+  P.nav.push({ page: "shares", label: "Shares", order: 30 });
 })();

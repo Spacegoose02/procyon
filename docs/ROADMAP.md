@@ -8,19 +8,24 @@ Each step ships something usable on its own.
 - Six built-in starter templates
 - Installer and upgrader (`install.sh`), self-upgrade from Settings, and a Release workflow
 
-## v0.2: Store, migration and tools (in progress, built in parallel)
-- **Done:** a community store (`store/`) with all Spacegoose02 apps, the CasaOS app store as a source, and import from
-  Unraid templates, compose files or URLs. Also multi-container (compose) apps, store sources in Settings, and Windows dev builds.
-- **Done:** dashboard widgets (docs/WIDGETS.md) and the web terminal with SSH to other machines.
-- **In progress, each in its own PR:** the Files page, Migrate from CasaOS, Docker networking (custom networks, macvlan,
-  static IPs), and an AI assistant.
-- **Next:** widget endpoints inside the Spacegoose02 apps (sports-tracker, weather-scout, Cinemask, matinee, lootden), and
-  streamed pull progress.
+## v0.2: Store, migration and tools (released as v0.2.0 and v0.2.1)
+- **App Store:** Procyon Community (the Spacegoose02 apps, featured first), the CasaOS app store, and the linuxserver.io
+  and binhex Unraid template repos. Import from Unraid templates, compose files or URLs. Multi-container (compose) apps.
+  Store sources in Settings.
+- **Tools:** web terminal with app consoles and SSH hosts, Files, Logs with a Problems view, Docker networking
+  (custom networks, macvlan, ipvlan, static IPs), SMB shares with per-user access, dashboard widgets.
+- **Migrate from CasaOS**, and an **AI assistant** (Ollama or Claude) that uses every module's tools and asks before
+  changing anything.
+- **Still to do:** widget endpoints inside the Spacegoose02 apps (sports-tracker, weather-scout, Cinemask, matinee,
+  lootden), streamed image-pull progress, and a GPU-picker option for multi-container apps.
+- **Since v0.2.1:** a Monitoring page with resource and per-container history, events and threshold alerts
+  (see [MONITORING](MONITORING.md)). Alert notifications outside Procyon are still to do.
 
 ## v0.3: Storage like Unraid
-- Disks page: SMART health, temperatures, usage, and mount or format (ext4/xfs/btrfs) for new drives.
-- **Array:** a mergerfs pool of mixed-size data drives, mounted at `/mnt/user`.
-- **Parity:** SnapRAID with one or two parity drives, a scheduled sync and scrub, and status in the UI.
+- Disks page: SMART health, temperatures, usage, and mount or format (ext4/xfs/btrfs) for new drives. **Done**, see [STORAGE.md](STORAGE.md).
+- **Array:** a mergerfs pool of mixed-size data drives, mounted at `/mnt/user`. **Done** (Pool tab).
+- **Parity:** SnapRAID with one or two parity drives, a scheduled sync and scrub, and status in the UI. **Done** (Pool tab).
+  Next: rebuilding a failed disk from the UI (`snapraid fix`).
 - **Cache pools:** multiple named pools (single or btrfs mirror). Each share picks a cache pool and
   a "mover" policy (cache → array on a schedule), using mergerfs create policies plus a mover job.
 - **Shares:** folders across the pool, with optional SMB/NFS export.
@@ -36,5 +41,5 @@ Each step ships something usable on its own.
 - Later, after v0.3 storage: a USB-boot, run-from-RAM live image with config on the stick (see docs/ISO.md).
 
 ## Later
-- HTTPS (self-signed or ACME), multiple users, backups of appdata, notifications, and container
+- HTTPS (self-signed or ACME), multiple users, notifications, and container
   resource limits and health in the UI.

@@ -92,13 +92,14 @@ fresh server has **Restore a configuration backup**. It is Procyon's version of 
 `procyon-config-<host>-<date>.tar.gz` with everything needed to set the server up again:
 
 - the Procyon state folder (`/var/lib/procyon`): apps (`app.json` and `compose.yaml`), settings and the admin password hash,
-  store sources, widgets, SMB shares, SSH hosts and Procyon's SSH key, AI settings
+  store sources, widgets, SMB shares, SSH hosts and Procyon's SSH key, AI settings, backup jobs and their repository
+  passwords (`backups.json`), monitoring alert rules, and the storage pool and parity setup
 - custom Docker networks Procyon created (macvlan/ipvlan/bridge, including host access)
 - share users' Samba password hashes (a `pdbedit` smbpasswd export)
 - `/etc/procyon/procyon.env`, for reference only (the new server keeps its own port and paths)
 
-Not included: app data folders (`/srv/appdata`, media, …), which is what Backups is for, plus the store cache and
-transient files such as an unconfirmed server IP change. **Keep the file private**: it holds password hashes and an SSH key.
+Not included: app data folders (`/srv/appdata`, media, …), which is what Backups is for, plus caches (store, restic),
+backup run logs, this server's metrics history and events, and transient files such as an unconfirmed server IP change. **Keep the file private**: it holds password hashes and an SSH key.
 
 Restoring validates the whole archive first (only regular files, no absolute or `..` paths, size limits, format version),
 then writes the files into the state folder and restarts Procyon. Apps that exist only on the new server are left alone.

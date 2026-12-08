@@ -1,0 +1,2 @@
+{"blockdevices":[{"name":"sda","path":"/dev/sda","type":"disk","size":"1000204886016","model":"X","serial":"S","wwn":null,"vendor":"ATA","rev":"1","rota":"1","tran":"sata","rm":"0","fstype":null,"label":null,"uuid":null,"mountpoint":null,
+ "children":[{"name":"sda1","path":"/dev/sda1","type":"part","size":"1000203837440","fstype":"ext4","label":"root","uuid":"u","mountpoint":"/"}]}]}

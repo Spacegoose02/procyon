@@ -3,7 +3,19 @@
 // Uses the helpers app.js puts on window.Procyon; all text via h().
 (() => {
   const P = window.Procyon;
-  P.nav.push({ page: "migrate", label: "Migrate" });
+  // Lives under Settings (no sidebar entry); the page itself is #/migrate.
+  P.settingsSections.push(() => {
+    const { h, api } = P;
+    const note = h("p", { class: "muted", style: "margin:0" }, "Move apps from a CasaOS install on this server into Procyon, keeping their data where it is.");
+    api("GET", "/migrate/casaos").then((scan) => {
+      const n = scan.found ? scan.apps.filter((a) => a.status === "ready").length : 0;
+      note.textContent = !scan.found ? "CasaOS isn't installed on this server."
+        : n ? `${n} CasaOS app${n === 1 ? " is" : "s are"} ready to move into Procyon, keeping their data where it is.`
+        : "All CasaOS apps on this server have been migrated or need attention.";
+    }).catch(() => {});
+    return h("div", { class: "section" }, h("h3", {}, "Migrate from CasaOS"),
+      h("div", { class: "multi" }, note, h("div", {}, h("a", { class: "btn", href: "#/migrate" }, "Open migration"))));
+  });
 
   const stateText = { running: "running", partial: "partly running", stopped: "stopped", none: "no container" };
   const pillClass = { running: "running", partial: "created", stopped: "exited", none: "missing" };
@@ -11,7 +23,8 @@
   P.pages.migrate = async (view) => {
     const { h, api, toast, modal, icon } = P;
     const scan = await api("GET", "/migrate/casaos");
-    const head = h("div", { class: "head" }, h("h2", {}, "Migrate from CasaOS"),
+    document.querySelector('[data-nav="settings"]')?.classList.add("active");
+    const head = h("div", { class: "head" }, h("h2", {}, h("a", { href: "#/settings", class: "muted", style: "text-decoration:none" }, "Settings › "), "Migrate from CasaOS"),
       h("button", { class: "btn", onclick: () => P.route() }, "Rescan"));
 
     if (!scan.found) {
