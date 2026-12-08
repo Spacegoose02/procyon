@@ -3,7 +3,7 @@
 // the app install/edit form. Talks to /api/network/*. See docs/NETWORKING.md.
 (() => {
   const P = window.Procyon;
-  P.nav.push({ page: "network", label: "Networks" });
+  P.nav.push({ page: "network", label: "Networks", order: 40 });
   document.head.append(Object.assign(document.createElement("style"), { textContent:
     ".net-table{width:100%;border-collapse:collapse;font-size:13px}.net-table th{text-align:left;color:var(--muted);font-weight:500;padding:6px 8px;border-bottom:1px solid var(--line)}" +
     ".net-table td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}.net-help{margin:0 0 10px;padding-left:18px;line-height:1.6}" +

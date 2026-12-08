@@ -3,7 +3,7 @@
 // logs, with search, level filter, live tail and download. Backend: internal/logs.
 (() => {
   const P = window.Procyon;
-  P.nav.push({ page: "logs", label: "Logs" });
+  P.nav.push({ page: "logs", label: "Logs", order: 60 });
   // Other modules (e.g. the AI assistant) can add toolbar buttons:
   //   P.logsActions.push((source, getText) => h("button", ...))
   P.logsActions = P.logsActions || [];

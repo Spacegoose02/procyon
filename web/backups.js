@@ -452,5 +452,5 @@
   }
 
   P.pages.backups = page;
-  P.nav.push({ page: "backups", label: "Backups" });
+  P.nav.push({ page: "backups", label: "Backups", order: 35 });
 })();

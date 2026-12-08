@@ -7,7 +7,7 @@ build:
 test:
 	go vet ./... && go test ./...
 run: build
-	PROCYON_LISTEN=127.0.0.1:8899 PROCYON_DATA=./.dev/data PROCYON_APPDATA=./.dev/appdata ./bin/procyon serve
+	PROCYON_LISTEN=127.0.0.1:8899 PROCYON_DATA=$(CURDIR)/.dev/data PROCYON_APPDATA=$(CURDIR)/.dev/appdata ./bin/procyon serve
 dist:
 	for a in amd64 arm64; do CGO_ENABLED=0 GOOS=linux GOARCH=$$a go build -trimpath -ldflags "$(LDFLAGS)" -o dist/procyon-linux-$$a ./cmd/procyon; done
 	cd dist && sha256sum procyon-linux-* > checksums.txt

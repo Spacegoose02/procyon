@@ -2,7 +2,9 @@
 
 The **Files** page is a web file manager for the server. It uses the same login as the dashboard.
 
-![Files](screenshots/09-files.png)
+![Files](screenshots/08-files.png)
+
+![Editing a file](screenshots/18-files-editor.png)
 
 ## What it does
 

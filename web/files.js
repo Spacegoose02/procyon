@@ -495,7 +495,7 @@
 
   // ---------- registration ----------
   Procyon.pages.files = filesPage;
-  Procyon.nav.push({ page: "files", label: "Files" });
+  Procyon.nav.push({ page: "files", label: "Files", order: 20 });
 
   // "Files" button on app cards: opens the app's data folder(s).
   const sys = /^\/(dev|proc|sys|run|var\/run)(\/|$)|^\/etc\/localtime$/;
