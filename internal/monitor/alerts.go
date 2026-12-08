@@ -166,12 +166,30 @@ type Alerter struct {
 	rules  []Rule
 	over   map[string]time.Time // key -> first time seen above
 	active map[string]Alert
-	Events *Events
+	// external alerts come from other modules (UPS) through Raise and Clear.
+	external map[string]Alert
+	Events   *Events
 }
 
 // NewAlerter starts with the given rules.
 func NewAlerter(rules []Rule, ev *Events) *Alerter {
-	return &Alerter{rules: rules, over: map[string]time.Time{}, active: map[string]Alert{}, Events: ev}
+	return &Alerter{rules: rules, over: map[string]time.Time{}, active: map[string]Alert{}, external: map[string]Alert{}, Events: ev}
+}
+
+// Raise fires (or updates) an alert owned by another module, such as the
+// UPS being on battery. It shows with the rule alerts until Clear. Raise
+// and Clear log no events: the caller logs its own.
+func (a *Alerter) Raise(key string, al Alert) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.external[key] = al
+}
+
+// Clear resolves an alert raised with Raise.
+func (a *Alerter) Clear(key string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	delete(a.external, key)
 }
 
 // Rules returns the configured rules.
@@ -195,8 +213,11 @@ func (a *Alerter) SetRules(rs []Rule) {
 func (a *Alerter) Active() []Alert {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	res := make([]Alert, 0, len(a.active))
+	res := make([]Alert, 0, len(a.active)+len(a.external))
 	for _, al := range a.active {
+		res = append(res, al)
+	}
+	for _, al := range a.external {
 		res = append(res, al)
 	}
 	sort.Slice(res, func(i, j int) bool {

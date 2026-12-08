@@ -16,6 +16,8 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 - A stable sidebar order (modules set `order` in `Procyon.nav`), and `make run` uses absolute paths.
 - Monitoring page: resource and per-container history, events and threshold alerts (PR 24).
 - Scheduled backups with restic: repositories, schedules, keep rules, stop apps, browse and restore (PR 23).
+- UPS support: USB (NUT set up by Procyon), network NUT or apcupsd, status on the dashboard and in Monitoring,
+  power alerts, and a safe shutdown on battery that stops VMs, containers and the pool first.
   The installer now installs `restic` and `rclone`.
 - Users page, Unraid style: root is the admin (login asks for a user name now), optional two-factor sign-in with
   recovery codes and `procyon reset-2fa`, and file-sharing users with access to every share in one dialog. Share
@@ -49,6 +51,7 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 | Reverse proxy and HTTPS | [PROXY](PROXY.md) | Routing, local CA and HTTPS tested end to end with real containers. Let's Encrypt tested against Pebble in CI (all three challenges); not yet against real Let's Encrypt or a real Cloudflare zone |
 | VMs, GPU passthrough, System Devices | [VMS](VMS.md) | VMs boot and the console works against real libvirt 10 (software emulation). Passthrough and vfio-at-boot are fixture-tested only |
 | Proxmox LXC or VM | [PROXMOX](PROXMOX.md) | Dry-run against stub `pct`/`qm`; not yet run on a real Proxmox host |
+| UPS (NUT, apcupsd) and safe shutdown | [UPS](UPS.md) | Tested against fake NUT and apcupsd servers only. Not yet with a real USB UPS |
 | User Scripts | [SCRIPTS](SCRIPTS.md) | Runs as root. "At pool start" is checked once a minute; there is no "at pool stop" yet |
 
 **Verified:** `make test`, `GOOS=windows go vet`, `storegen -check`, and `node --check` on every web file. The install
@@ -72,7 +75,9 @@ download anonymously.
    the Cloudflare DNS challenge, and a `.lan` name with the CA trusted on a phone.
 5. On the NVIDIA server: install VM support, bind the card to vfio-pci at boot, and boot a Windows 11 VM with it
    (see [VMS](VMS.md)). Try `scripts/proxmox.sh` on a Proxmox host, LXC with `--gpu` and `--vm`.
-6. v0.3 storage: try the Storage page on real disks (format, pool, a parity sync, a cache with Move now), then per-share cache settings (see [ROADMAP](ROADMAP.md)).
+6. Try the UPS page with a real USB UPS (check the driver starts and `upsc ups@localhost` reads it) and a Synology
+   NUT server. Pull the plug once with a short "time on battery" rule to watch the whole shutdown.
+7. v0.3 storage: try the Storage page on real disks (format, pool, a parity sync, a cache with Move now), then per-share cache settings (see [ROADMAP](ROADMAP.md)).
 
 ## Adding an app to the Procyon Community store
 
@@ -114,7 +119,8 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 21–22 | reverse proxy, add a hostname |
 | 23–27 | users, edit user, two-factor setup, recovery codes, sign-in with a code |
 | 28–33 | VMs, VM console, create VM, VM passthrough and pinning, ISO library, system devices |
-| 34–36 | User Scripts list, script editor, live script output |
+| 34–35 | UPS page, dashboard on battery (seed `.dev/data/ups/history.json.gz` and run a fake NUT server, see [UPS](UPS.md#development)) |
+| 40–42 | User Scripts list, script editor, live script output |
 
 For the VM screenshots, run the dev server with `PROCYON_VM_SYS`, `PROCYON_VM_ETC` and `PROCYON_VM_DEV` pointing at a
 fixture tree (fake PCI devices, IOMMU groups and CPU topology), and a stub `lspci` first on `PATH` for device names.
