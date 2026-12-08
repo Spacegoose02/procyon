@@ -129,6 +129,11 @@
     return box;
   }
 
+  // Other modules (ups.js) chart with the same look, and add cards to the
+  // Resources tab: P.monitorCards.push(async (range) => Node | null).
+  P.monitorChart = chart;
+  P.monitorCards = P.monitorCards || [];
+
   const card = (title, sub, ...kids) => P.h("div", { class: "mon-card" }, P.h("h3", {}, title), sub ? P.h("div", { class: "sub" }, sub) : null, ...kids);
   const avg = (ss, f) => ss.reduce((a, x) => a + f(x), 0) / (ss.length || 1);
   const memPct = (x) => (x.memTotal ? (x.mem / x.memTotal) * 100 : 0);
@@ -217,6 +222,7 @@
           { name: "Utilization", color: C1, get: (x) => g(x).util },
           { name: "VRAM", color: C2, get: (x) => (g(x).memTotal ? (g(x).mem / g(x).memTotal) * 100 : 0), tip: (x) => `${bytes(g(x).mem)} of ${bytes(g(x).memTotal)}` }] })));
     }
+    for (const fn of P.monitorCards) { try { const n = await fn(st.range); if (n) charts.append(n); } catch (e) { console.error(e); } }
     charts.append(disksCard(now.disks || []));
     const tableBox = h("div");
     const drawTable = () => tableBox.replaceChildren(containerTable(hist.containers || [], st.sort, drawTable));

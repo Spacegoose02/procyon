@@ -44,6 +44,12 @@ Each step ships something usable on its own.
 - One-click configuration backup and restore (Unraid flash backup equivalent), also from the first-run screen.
 - Later, after v0.3 storage: a USB-boot, run-from-RAM live image with config on the stick (see docs/ISO.md).
 
+## Power
+- **UPS support (done, see [UPS](UPS.md)):** USB UPS through NUT, network NUT and apcupsd, status and history,
+  power alerts, and shutdown rules (battery %, runtime, time on battery) that stop VMs, containers and the pool
+  before powering off. Next: telling the UPS to cut its output after the shutdown, so the server comes back on
+  when power returns.
+
 ## Later
 - Notifications, and container resource limits and health in the UI.
 - Reverse proxy follow-ups: wildcard certificates, more DNS providers than Cloudflare, and an optional Procyon login

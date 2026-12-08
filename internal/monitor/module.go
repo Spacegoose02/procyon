@@ -164,6 +164,22 @@ func (m *Module) Disks() []Disk {
 	return append([]Disk{}, m.disks...)
 }
 
+// Notify logs an event from another module (kind "ups", ...).
+func (m *Module) Notify(level, kind, subject, text string) {
+	m.Events.Add(Event{Level: level, Kind: kind, Subject: subject, Text: text})
+}
+
+// RaiseAlert shows an alert from another module until ClearAlert.
+func (m *Module) RaiseAlert(key, metric, subject, text string, since time.Time) {
+	m.Alerter.Raise(key, Alert{Rule: key, Metric: metric, Subject: subject, Since: since.UTC(), Text: text})
+}
+
+// ClearAlert resolves an alert raised with RaiseAlert.
+func (m *Module) ClearAlert(key string) { m.Alerter.Clear(key) }
+
+// Flush writes the event log now (before a poweroff).
+func (m *Module) Flush() { _ = m.save(false) }
+
 // Routes implements server.Module.
 func (m *Module) Routes(mux *http.ServeMux, authed func(http.HandlerFunc) http.Handler) {
 	mux.Handle("GET /api/monitor/now", authed(m.now))

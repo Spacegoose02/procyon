@@ -34,6 +34,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/store"
 	"github.com/Spacegoose02/procyon/internal/terminal"
 	"github.com/Spacegoose02/procyon/internal/upgrade"
+	"github.com/Spacegoose02/procyon/internal/ups"
 	"github.com/Spacegoose02/procyon/internal/users"
 	"github.com/Spacegoose02/procyon/internal/vms"
 	"github.com/Spacegoose02/procyon/internal/widgets"
@@ -131,6 +132,9 @@ func serve() {
 	vmMod := vmsModule(*data)
 	go vmMod.RestoreAtBoot(context.Background()) // vfio-pci boot list, and VMs missing from libvirt
 	srv.Modules = append(srv.Modules, vmMod)
+	upsMod := upsModule(*data, stor.PoolPath, mon)
+	go upsMod.RunLoop(context.Background())
+	srv.Modules = append(srv.Modules, upsMod)
 	// The AI assistant goes last: it collects AI tools from every module
 	// above (modules implement ai.ToolProvider), see AGENTS.md.
 	assistant, err := ai.New(*data, srv.Apps, cfg)
@@ -190,5 +194,18 @@ func vmsModule(data string) *vms.Module {
 	m.Sys = env("PROCYON_VM_SYS", m.Sys)
 	m.Etc = env("PROCYON_VM_ETC", m.Etc)
 	m.Dev = env("PROCYON_VM_DEV", m.Dev)
+	return m
+}
+
+// upsModule wires the UPS page. Its events and alerts go to Monitoring.
+// PROCYON_NUT_DIR and PROCYON_USB_ROOT override /etc/nut and
+// /sys/bus/usb/devices (for development).
+func upsModule(data, pool string, mon *monitor.Module) *ups.Module {
+	m := ups.New(data)
+	m.NutDir = env("PROCYON_NUT_DIR", m.NutDir)
+	m.USBRoot = env("PROCYON_USB_ROOT", m.USBRoot)
+	m.MountsFile = env("PROCYON_MOUNTS_FILE", m.MountsFile)
+	m.PoolPath = pool
+	m.Alerts, m.Flush = mon, mon.Flush
 	return m
 }
