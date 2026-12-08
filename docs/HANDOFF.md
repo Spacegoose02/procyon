@@ -16,6 +16,8 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 - A stable sidebar order (modules set `order` in `Procyon.nav`), and `make run` uses absolute paths.
 - Monitoring page: resource and per-container history, events and threshold alerts (PR 24).
 - Scheduled backups with restic: repositories, schedules, keep rules, stop apps, browse and restore (PR 23).
+- UPS support: USB (NUT set up by Procyon), network NUT or apcupsd, status on the dashboard and in Monitoring,
+  power alerts, and a safe shutdown on battery that stops VMs, containers and the pool first.
   The installer now installs `restic` and `rclone`.
 
 | Feature | Docs | Notes |
@@ -35,6 +37,7 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 | Migrate from CasaOS | [MIGRATE](MIGRATE.md) | |
 | AI assistant | [AI](AI.md) | Ollama or Claude. Every module registers tools |
 | Monitoring, events and alerts | [MONITORING](MONITORING.md) | NVIDIA and AMD GPU readers are unit-tested only. No outside notifications yet |
+| UPS (NUT, apcupsd) and safe shutdown | [UPS](UPS.md) | Tested against fake NUT and apcupsd servers only. Not yet with a real USB UPS |
 
 **Verified:** `make test`, `GOOS=windows go vet`, `storegen -check`, and `node --check` on every web file. The install
 and upgrade path works on a real Debian 12 VM (procyonh1). Every page loads in headless Chrome with no JavaScript
@@ -52,7 +55,9 @@ download anonymously.
    Trailmark (NVIDIA) and an app using the NVIDIA option in the GPU picker.
 2. Cut v0.2.2 when the AI-in-Settings change should reach servers (publish a release on main in the GitHub UI).
 3. Widget endpoints inside the Spacegoose02 apps, then add `widget` blocks to their store templates.
-4. v0.3 storage: try the Storage page on real disks (format, pool, a parity sync), then cache pools with a mover (see [ROADMAP](ROADMAP.md)).
+4. Try the UPS page with a real USB UPS (check the driver starts and `upsc ups@localhost` reads it) and a Synology
+   NUT server. Pull the plug once with a short "time on battery" rule to watch the whole shutdown.
+5. v0.3 storage: try the Storage page on real disks (format, pool, a parity sync), then cache pools with a mover (see [ROADMAP](ROADMAP.md)).
 
 ## Adding an app to the Procyon Community store
 
@@ -89,3 +94,4 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 01–06 | first-run setup, dashboard, App Store, install form, multi-container form, import |
 | 07–14 | terminal, files, logs, networks, shares, assistant, migrate, settings |
 | 15–20 | widgets, add widget, app network section, file editor, logs Problems, share access |
+| 21–22 | UPS page, dashboard on battery (seed `.dev/data/ups/history.json.gz` and run a fake NUT server, see [UPS](UPS.md#development)) |

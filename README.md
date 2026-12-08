@@ -45,6 +45,9 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
 - **Monitoring and alerts.** CPU, memory, network, disk and GPU history for the last hour, day or month, what each
   container uses, an event log of crashes and restarts, and alerts when something stays too high.
   See [docs/MONITORING.md](docs/MONITORING.md).
+- **UPS support.** A USB UPS (Procyon sets up NUT for you), a NUT server on the network or apcupsd. Battery, runtime
+  and load on the dashboard, alerts when the power goes out, and a safe shutdown on battery: VMs, containers and the
+  pool are stopped before the server powers off. See [docs/UPS.md](docs/UPS.md).
 - **Docker networking.** Custom bridge networks, macvlan and ipvlan for apps with their own LAN IP, and static IPs.
   See [docs/NETWORKING.md](docs/NETWORKING.md).
 - **Dashboard widgets.** Live tiles from your apps and servers (sports, weather, media and more).
@@ -130,6 +133,7 @@ More in [docs/screenshots](docs/screenshots).
 | `/var/lib/procyon/store-cache/` | Downloaded store catalogs (refreshed every 6 hours) |
 | `/var/lib/procyon/apps/<name>/app.json` | App definition (source of truth) |
 | `/var/lib/procyon/apps/<name>/compose.yaml` | Generated compose file |
+| `/var/lib/procyon/ups/settings.json` | UPS connection and shutdown rules |
 | `/srv/appdata/<name>/` | Default app data |
 
 Logs: `journalctl -u procyon -f`
@@ -165,7 +169,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/H
 - [Terminal and SSH](docs/TERMINAL.md), [Files](docs/FILES.md), [Logs](docs/LOGS.md)
 - [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Widgets](docs/WIDGETS.md)
 - [Migrate from CasaOS](docs/MIGRATE.md), [AI assistant](docs/AI.md)
-- [Monitoring and alerts](docs/MONITORING.md)
+- [Monitoring and alerts](docs/MONITORING.md), [UPS](docs/UPS.md)
 - [Installer ISO and configuration backup](docs/ISO.md)
 - [Handoff and status](docs/HANDOFF.md)
 - [Roadmap](docs/ROADMAP.md)

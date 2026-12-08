@@ -32,6 +32,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/store"
 	"github.com/Spacegoose02/procyon/internal/terminal"
 	"github.com/Spacegoose02/procyon/internal/upgrade"
+	"github.com/Spacegoose02/procyon/internal/ups"
 	"github.com/Spacegoose02/procyon/internal/widgets"
 	"github.com/Spacegoose02/procyon/web"
 )
@@ -108,6 +109,9 @@ func serve() {
 	mon := monitor.New(*data, func() string { return cfg.Get().AppDataRoot })
 	go mon.Run(context.Background())
 	srv.Modules = append(srv.Modules, mon)
+	upsMod := upsModule(*data, stor.PoolPath, mon)
+	go upsMod.RunLoop(context.Background())
+	srv.Modules = append(srv.Modules, upsMod)
 	// The AI assistant goes last: it collects AI tools from every module
 	// above (modules implement ai.ToolProvider), see AGENTS.md.
 	assistant, err := ai.New(*data, srv.Apps, cfg)
@@ -151,5 +155,18 @@ func storageModule(data string) *storage.Module {
 	m.PoolPath = env("PROCYON_POOL_PATH", m.PoolPath)
 	m.SnapraidConf = env("PROCYON_SNAPRAID_CONF", m.SnapraidConf)
 	m.MountsFile = env("PROCYON_MOUNTS_FILE", m.MountsFile)
+	return m
+}
+
+// upsModule wires the UPS page. Its events and alerts go to Monitoring.
+// PROCYON_NUT_DIR and PROCYON_USB_ROOT override /etc/nut and
+// /sys/bus/usb/devices (for development).
+func upsModule(data, pool string, mon *monitor.Module) *ups.Module {
+	m := ups.New(data)
+	m.NutDir = env("PROCYON_NUT_DIR", m.NutDir)
+	m.USBRoot = env("PROCYON_USB_ROOT", m.USBRoot)
+	m.MountsFile = env("PROCYON_MOUNTS_FILE", m.MountsFile)
+	m.PoolPath = pool
+	m.Alerts, m.Flush = mon, mon.Flush
 	return m
 }

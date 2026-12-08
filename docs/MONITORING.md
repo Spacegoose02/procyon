@@ -48,6 +48,8 @@ so a restart loses at most 5 minutes. It is a few hundred KB. No database is nee
 - Containers starting, stopping, exiting with a non-zero code (warning), running out of memory (error) and
   turning unhealthy (warning), from `docker events`
 - Procyon starting
+- UPS events: power lost and restored, low or worn-out battery, overload, lost contact, and a shutdown on battery
+  (see [UPS](UPS.md))
 
 ## Alerts
 
@@ -63,6 +65,10 @@ drops back. Rules live in `/var/lib/procyon/monitor/alerts.json` and are edited 
 | `gpu_temp` | °C | every GPU |
 | `container_cpu` | % of one core | container name, blank = every container |
 | `container_memory` | MB | container name, blank = every container |
+
+Other modules can raise alerts too: the UPS raises one while the server is on battery, the battery is low or
+worn out, the UPS is overloaded or can't be reached. These show with the rule alerts and aren't edited here.
+A UPS battery and load chart joins the Resources tab when a UPS is set up.
 
 Defaults: CPU above 90% for 5 minutes, memory above 90% for 5 minutes, any disk above 90%, GPU above 85°C for
 5 minutes. Firing alerts show at the top of the Monitoring page and on the dashboard. There are no outside
