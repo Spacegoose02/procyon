@@ -40,6 +40,11 @@ Each step ships something usable on its own.
 - One-click configuration backup and restore (Unraid flash backup equivalent), also from the first-run screen.
 - Later, after v0.3 storage: a USB-boot, run-from-RAM live image with config on the stick (see docs/ISO.md).
 
+## Easier setup
+- **Welcome wizard** after the first password: server name, timezone, network check, storage, AI assistant and
+  starter apps. **Done**, see [WELCOME](WELCOME.md).
+- Phone-friendly layout and an installable app (PWA).
+
 ## Later
 - HTTPS (self-signed or ACME), multiple users, notifications, and container
   resource limits and health in the UI.

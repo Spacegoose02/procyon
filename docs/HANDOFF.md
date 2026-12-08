@@ -15,6 +15,8 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
   without a release, because each server downloads `store/index.json` from main.
 - A stable sidebar order (modules set `order` in `Procyon.nav`), and `make run` uses absolute paths.
 - Monitoring page: resource and per-container history, events and threshold alerts (PR 24).
+- A welcome wizard after the first password (server name, timezone, network, storage, AI, starter apps). Existing
+  servers and restored servers skip it; Settings can run it again.
 - Scheduled backups with restic: repositories, schedules, keep rules, stop apps, browse and restore (PR 23).
   The installer now installs `restic` and `rclone`.
 
@@ -34,6 +36,7 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 | Dashboard widgets | [WIDGETS](WIDGETS.md) | No Spacegoose02 app serves widget JSON yet |
 | Migrate from CasaOS | [MIGRATE](MIGRATE.md) | |
 | AI assistant | [AI](AI.md) | Ollama or Claude. Every module registers tools |
+| Welcome wizard (server name, timezone, network check, storage, AI, starter apps) | [WELCOME](WELCOME.md) | Hostname and timezone changes run `hostnamectl`/`timedatectl`; checked in a sandbox without systemd, not yet on a real server |
 | Monitoring, events and alerts | [MONITORING](MONITORING.md) | NVIDIA and AMD GPU readers are unit-tested only. No outside notifications yet |
 
 **Verified:** `make test`, `GOOS=windows go vet`, `storegen -check`, and `node --check` on every web file. The install
@@ -89,3 +92,4 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 01–06 | first-run setup, dashboard, App Store, install form, multi-container form, import |
 | 07–14 | terminal, files, logs, networks, shares, assistant, migrate, settings |
 | 15–20 | widgets, add widget, app network section, file editor, logs Problems, share access |
+| 21–26 `welcome-*` | welcome wizard: server, network, storage, assistant, apps, done (log in on a fresh `.dev` and the wizard opens) |

@@ -22,6 +22,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/configbackup"
 	"github.com/Spacegoose02/procyon/internal/docker"
 	"github.com/Spacegoose02/procyon/internal/files"
+	"github.com/Spacegoose02/procyon/internal/firstrun"
 	"github.com/Spacegoose02/procyon/internal/logs"
 	"github.com/Spacegoose02/procyon/internal/migrate"
 	"github.com/Spacegoose02/procyon/internal/monitor"
@@ -110,6 +111,15 @@ func serve() {
 	srv.Modules = append(srv.Modules, mon)
 	// The AI assistant goes last: it collects AI tools from every module
 	// above (modules implement ai.ToolProvider), see AGENTS.md.
+	srv.Modules = append(srv.Modules, firstrun.New(*data, settingsAdapter{cfg}, cfg.NeedsSetup, func() time.Time {
+		var last time.Time
+		for _, f := range configbackup.RestoreFiles {
+			if fi, err := os.Stat(filepath.Join(*data, f)); err == nil && fi.ModTime().After(last) {
+				last = fi.ModTime()
+			}
+		}
+		return last
+	}))
 	assistant, err := ai.New(*data, srv.Apps, cfg)
 	if err != nil {
 		log.Fatal(err)
@@ -121,6 +131,13 @@ func serve() {
 	hs := &http.Server{Addr: *listen, Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	log.Fatal(hs.ListenAndServe())
 }
+
+// settingsAdapter gives the welcome wizard Procyon's settings.
+type settingsAdapter struct{ c *config.Store }
+
+func (a settingsAdapter) AppDataRoot() string             { return a.c.Get().AppDataRoot }
+func (a settingsAdapter) Timezone() string                { return a.c.Get().Timezone }
+func (a settingsAdapter) Update(appData, tz string) error { return a.c.Update(appData, tz) }
 
 func toAny(ms []server.Module) []any {
 	res := make([]any, len(ms))

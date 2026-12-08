@@ -11,11 +11,12 @@ const state = { status: null, system: null, templates: null };
 //   Procyon.appActions.push((app) => h("button", ...))     // extra buttons on app cards
 //   Procyon.dashboardSections.push(async (sys, apps) => Node) // extra dashboard blocks
 //   Procyon.settingsSections.push(() => Node)             // extra Settings sections (sync; fill async data later)
+//   Procyon.onLogin.push(async (status) => {})             // runs once the shell shows, before the first route
 // They are loaded after app.js and must not touch other modules' DOM.
 //   Procyon.appFormSections.push((app, sys) => Node)       // extra install/edit form sections (single-container mode);
 //                                                          // mutate `app` directly. When any is registered, the
 //                                                          // built-in Network fields are hidden (network.js owns them).
-window.Procyon = { pages: {}, nav: [], appActions: [], dashboardSections: [], appFormSections: [], settingsSections: [], state };
+window.Procyon = { pages: {}, nav: [], appActions: [], dashboardSections: [], appFormSections: [], settingsSections: [], onLogin: [], state };
 
 function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
@@ -109,6 +110,7 @@ async function boot() {
   if (!st.loggedIn) return showAuth(false);
   $("#auth").classList.add("hidden"); $("#shell").classList.remove("hidden");
   $("#host").textContent = st.hostname; $("#ver").textContent = "Version " + st.version;
+  for (const fn of Procyon.onLogin) { try { await fn(st); } catch (e) { console.error(e); } }
   route();
 }
 
