@@ -20,8 +20,9 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
 - **GPU passthrough in one click.** Supports NVIDIA (via nvidia-container-toolkit), Intel QuickSync and AMD.
 - **One command to install, one click to upgrade.** Releases are checksummed, and the
   previous binary is kept for rollback.
-- **Storage.** Every disk with S.M.A.R.T. health, temperature and serial; format new drives (ext4, XFS, Btrfs) and
-  mount them at boot. The system disk is never touched. See [docs/STORAGE.md](docs/STORAGE.md).
+- **Storage like Unraid.** Every disk with S.M.A.R.T. health, temperature and serial; format new drives (ext4, XFS,
+  Btrfs). Join mixed-size disks into one pool at `/mnt/user` (mergerfs), protected by one or two parity disks (SnapRAID)
+  with a scheduled sync and scrub. The system disk is never touched. See [docs/STORAGE.md](docs/STORAGE.md).
 - **SMB shares with per-user access.** Share folders on your network, add users and set
   no access, read-only or read/write per share, with Unraid's private, secure and public modes.
   See [docs/SHARES.md](docs/SHARES.md).

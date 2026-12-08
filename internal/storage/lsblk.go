@@ -117,6 +117,7 @@ type Partition struct {
 	// Holder names a stacked device (LVM volume, RAID, LUKS) if there is one.
 	Holder string `json:"holder,omitempty"`
 	Usage  *Usage `json:"usage,omitempty"`
+	Pool   string `json:"pool,omitempty"` // pool member name (disk1, parity1)
 }
 
 // Usage is filesystem space in bytes.

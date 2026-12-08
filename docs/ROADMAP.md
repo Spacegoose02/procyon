@@ -21,8 +21,9 @@ Each step ships something usable on its own.
 
 ## v0.3: Storage like Unraid
 - Disks page: SMART health, temperatures, usage, and mount or format (ext4/xfs/btrfs) for new drives. **Done**, see [STORAGE.md](STORAGE.md).
-- **Array:** a mergerfs pool of mixed-size data drives, mounted at `/mnt/user`.
-- **Parity:** SnapRAID with one or two parity drives, a scheduled sync and scrub, and status in the UI.
+- **Array:** a mergerfs pool of mixed-size data drives, mounted at `/mnt/user`. **Done** (Pool tab).
+- **Parity:** SnapRAID with one or two parity drives, a scheduled sync and scrub, and status in the UI. **Done** (Pool tab).
+  Next: rebuilding a failed disk from the UI (`snapraid fix`).
 - **Cache pools:** multiple named pools (single or btrfs mirror). Each share picks a cache pool and
   a "mover" policy (cache → array on a schedule), using mergerfs create policies plus a mover job.
 - **Shares:** folders across the pool, with optional SMB/NFS export.

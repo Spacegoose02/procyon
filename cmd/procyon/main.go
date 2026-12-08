@@ -87,7 +87,9 @@ func serve() {
 		Web:     web.Files,
 	}
 	srv.Modules = append(srv.Modules, &migrate.Module{Apps: srv.Apps, StateDir: filepath.Join(*data, "migrate")})
-	srv.Modules = append(srv.Modules, storageModule())
+	stor := storageModule(*data)
+	go stor.RunSchedule(context.Background()) // SnapRAID sync and scrub
+	srv.Modules = append(srv.Modules, stor)
 	srv.Modules = append(srv.Modules, files.New(*data, func() string { return cfg.Get().AppDataRoot }))
 	// The AI assistant goes last: it collects AI tools from every module
 	// above (modules implement ai.ToolProvider), see AGENTS.md.
@@ -120,11 +122,17 @@ func sharesModule(data string) *shares.Module {
 	}}
 }
 
-// storageModule wires the Storage page. PROCYON_FSTAB and PROCYON_MOUNT_ROOT
-// override the system locations (for development).
-func storageModule() *storage.Module {
-	m := storage.New()
+// storageModule wires the Storage page. PROCYON_FSTAB, PROCYON_MOUNT_ROOT,
+// PROCYON_DISK_ROOT, PROCYON_POOL_PATH, PROCYON_SNAPRAID_CONF and
+// PROCYON_MOUNTS_FILE override the
+// system locations (for development).
+func storageModule(data string) *storage.Module {
+	m := storage.New(data)
 	m.Fstab = env("PROCYON_FSTAB", m.Fstab)
 	m.MountRoot = env("PROCYON_MOUNT_ROOT", m.MountRoot)
+	m.DiskRoot = env("PROCYON_DISK_ROOT", m.DiskRoot)
+	m.PoolPath = env("PROCYON_POOL_PATH", m.PoolPath)
+	m.SnapraidConf = env("PROCYON_SNAPRAID_CONF", m.SnapraidConf)
+	m.MountsFile = env("PROCYON_MOUNTS_FILE", m.MountsFile)
 	return m
 }
