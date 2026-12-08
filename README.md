@@ -44,6 +44,8 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
   when the storage pool starts, with live output and the last runs' logs. See [docs/SCRIPTS.md](docs/SCRIPTS.md).
 - **Plugins.** Add pages, dashboard sections, settings, a backend container and assistant tools from plugin
   sources, with a review of what each plugin can do before it installs. See [docs/PLUGINS.md](docs/PLUGINS.md).
+- **Works on your phone.** Every page fits a phone screen with a slide-out menu, and you can add Procyon to your
+  home screen as an app. See [docs/MOBILE.md](docs/MOBILE.md).
 - **Your data stays put.** Removing an app never deletes its data folders.
 - **Built-in AI assistant.** Ask "install Jellyfin with my GPU" or "why is Sonarr crashing?". It reads logs,
   fills in install forms and asks before changing anything. Use a private local model (Ollama, one click
@@ -207,6 +209,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/H
 - [Migrate from CasaOS](docs/MIGRATE.md), [AI assistant](docs/AI.md)
 - [Monitoring and alerts](docs/MONITORING.md), [UPS](docs/UPS.md), [User Scripts](docs/SCRIPTS.md)
 - [VMs and GPU passthrough](docs/VMS.md), [Proxmox](docs/PROXMOX.md)
+- [Phone layout and installing the app](docs/MOBILE.md)
 - [Installer ISO and configuration backup](docs/ISO.md)
 - [Handoff and status](docs/HANDOFF.md)
 - [Roadmap](docs/ROADMAP.md)

@@ -15,7 +15,7 @@ input:focus,select:focus{outline:none;border-color:var(--indigo)}
 .auth-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:32px;width:340px;display:grid;gap:12px;text-align:center}
 .auth-logo{width:120px;margin:0 auto}.auth-card h1{font-size:26px;letter-spacing:.04em}.auth-card h1 span{background:var(--grad);-webkit-background-clip:text;color:transparent}
 /* shell */
-.shell{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+.shell{display:grid;min-height:100vh;min-height:100dvh}
 .side{background:var(--panel);border-right:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:4px}
 .brand{display:flex;align-items:center;gap:10px;padding:0 8px 18px}.brand img{width:44px}.brand b{display:block;letter-spacing:.08em}
 .brand span{background:var(--grad);-webkit-background-clip:text;color:transparent;font-weight:600}
@@ -58,7 +58,6 @@ main{padding:28px 32px;max-width:1200px;width:100%}
 .toast{position:fixed;bottom:20px;right:20px;background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--mint);padding:10px 16px;border-radius:8px;max-width:420px;z-index:20}
 .toast.bad{border-left-color:var(--red)}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}.tabs button{border-radius:99px}.tabs button.on{border-color:var(--indigo);background:#1c1f3d}
-@media(max-width:760px){.shell{grid-template-columns:1fr}.side{flex-direction:row;flex-wrap:wrap}.side-foot,.brand div{display:none}.row{grid-template-columns:1fr}main{padding:16px}}
 
 textarea{background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 10px;font:inherit;width:100%}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
@@ -75,7 +74,7 @@ body.wizard-mode .side{display:none}body.wizard-mode .shell{grid-template-column
 .wiz-steps li{flex:1;counter-increment:wiz;font-size:12px;color:var(--muted);border-top:3px solid var(--line);padding-top:6px}
 .wiz-steps li::before{content:counter(wiz) ". "}.wiz-steps li.done{border-color:#3b3f8f}.wiz-steps li.on{border-color:var(--mint);color:var(--text)}
 .wiz-card h2{margin-bottom:2px}.wiz-card p{margin:0}
-.wiz-list{display:grid;gap:6px}.wiz-item>div{min-width:0;overflow-wrap:anywhere}.wiz-item{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.wiz-list{display:grid;gap:6px}.wiz-item>div{min-width:0;overflow-wrap:anywhere}.wiz-item .pill{white-space:nowrap;flex:none}.wiz-item{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .wiz-choice{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
 .wiz-choice input{width:auto;margin-top:3px}.wiz-choice:has(input:checked){border-color:var(--indigo);background:#1c1f3d}
 .wiz-apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
@@ -83,3 +82,42 @@ body.wizard-mode .side{display:none}body.wizard-mode .shell{grid-template-column
 .wiz-app input{width:auto}.wiz-app .icon{width:36px;height:36px}.wiz-app:has(input:checked){border-color:var(--indigo);background:#1c1f3d}
 .wiz-app .clamp{-webkit-line-clamp:2}
 @media(max-width:760px){.wiz-steps span{display:none}.wiz-steps li::before{content:counter(wiz)}}
+/* phones and small tablets: the sidebar becomes a drawer behind a top bar */
+.shell{grid-template-columns:220px minmax(0,1fr)}main{min-width:0;overflow-wrap:break-word}.form{grid-template-columns:minmax(0,1fr)}.hint{overflow-wrap:anywhere}
+.topbar,.scrim{display:none}
+@media(max-width:760px){
+  .shell{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
+  .topbar{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:8;background:var(--panel);border-bottom:1px solid var(--line);
+    padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top))}
+  .topbar img{width:30px}.topbar b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .menu-btn{width:40px;height:40px;display:grid;place-content:center;gap:5px;background:none;border:1px solid var(--line);border-radius:8px;cursor:pointer;padding:0}
+  .menu-btn i{display:block;width:18px;height:2px;background:var(--text);border-radius:1px}
+  .side{position:fixed;top:0;bottom:0;left:0;width:min(280px,82vw);z-index:12;overflow-y:auto;transform:translateX(-100%);transition:transform .2s ease;
+    padding-top:max(18px,env(safe-area-inset-top));padding-bottom:max(18px,env(safe-area-inset-bottom))}
+  body.nav-open .side{transform:none;box-shadow:0 0 40px #0008}
+  body.nav-open .scrim{display:block;position:fixed;inset:0;background:#0009;z-index:11}
+  body.nav-open{overflow:hidden}
+  .side a{padding:12px}
+  main{padding:16px 14px;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+  h2{font-size:20px}
+  .head{flex-wrap:wrap}.head>div{flex-wrap:wrap;max-width:100%}.head input,.head select{max-width:none!important;flex:1 1 140px}
+  .row{grid-template-columns:1fr;gap:4px}
+  .form{padding:14px}
+  /* 16px inputs stop iOS from zooming in on focus */
+  input,select,textarea{font-size:16px}
+  .btn{min-height:38px;display:inline-flex;align-items:center;justify-content:center}.btn.sm{min-height:32px;padding:6px 12px}
+  .grid{grid-template-columns:1fr}
+  .stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  .multi-row.port,.multi-row.vol,.multi-row.env,.multi-row.src{grid-template-columns:1fr 1fr;padding-bottom:10px;border-bottom:1px solid var(--line)}
+  .multi-row .x{justify-self:end;grid-column:2}
+  .multi-row.src{grid-template-columns:24px 1fr 32px}.multi-row.src>:nth-child(3),.multi-row.src>:nth-child(4){grid-column:1/-1}
+  .multi-row.src .x{grid-row:1;grid-column:3}
+  .foot{flex-wrap:wrap}
+  table{display:block;overflow-x:auto;max-width:100%}
+  .modal-card{width:100vw;max-height:92vh;border-radius:12px 12px 0 0;align-self:end}.modal{place-items:end center}
+  .toast{left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));max-width:none}
+  .auth-card{width:min(340px,92vw);padding:24px}
+}
+/* installed app (PWA) on a phone: keep clear of the notch */
+body.wizard-mode .topbar{display:none!important}
+@media(display-mode:standalone){body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}}

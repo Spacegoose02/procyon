@@ -83,6 +83,7 @@ New features are modules, so they don't collide with each other:
 - Containers are labeled `io.procyon.app=<name>`. The compose project is `procyon-<name>`, and the container name is `<name>`.
 - Template placeholders: `{{APPDATA}}` and `{{TZ}}` are filled in by `store.Fill` (in `GET /api/templates` and imports).
 - Stack apps (`App.Compose` set) are raw compose. Procyon pins `name: procyon-<app>` and labels every service.
+- Pages must work on a phone: check them at 390 × 844 as well as on a desktop, with no sideways scrolling (see docs/MOBILE.md).
 - Store templates: add `store/apps/<name>.json`, then run `go run ./cmd/storegen` (CI runs `-check`).
 - Plugins in `plugins/`: after editing, run `go test ./internal/plugins -run TestRepoIndex -update` to refresh hashes.
 - Use `Procyon.onLogin` hooks for anything that must wait for a session; plugin scripts load there, and the menu is rebuilt after.

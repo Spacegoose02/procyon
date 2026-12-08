@@ -49,7 +49,8 @@ Each step ships something usable on its own.
 ## Easier setup
 - **Welcome wizard** after the first password: server name, timezone, network check, storage, AI assistant and
   starter apps. **Done**, see [WELCOME](WELCOME.md).
-- Phone-friendly layout and an installable app (PWA).
+- **Phone layout:** every page works on a phone (a drawer menu, touch-sized controls), and Procyon installs as an
+  app (web app manifest and icons). **Done**, see [MOBILE](MOBILE.md).
 
 ## Power
 - **UPS support (done, see [UPS](UPS.md)):** USB UPS through NUT, network NUT and apcupsd, status and history,

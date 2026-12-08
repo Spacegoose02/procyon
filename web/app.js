@@ -91,6 +91,16 @@ function showAuth(setup) {
 }
 $("#logout").onclick = async () => { await api("POST", "/logout"); showAuth(false); };
 
+// On phones the sidebar is a drawer behind the menu button in the top bar.
+function setDrawer(open) {
+  document.body.classList.toggle("nav-open", open);
+  $("#menu-btn").setAttribute("aria-expanded", open);
+}
+$("#menu-btn").onclick = () => setDrawer(!document.body.classList.contains("nav-open"));
+$("#scrim").onclick = () => setDrawer(false);
+$("#side").addEventListener("click", (e) => { if (e.target.closest("a")) setDrawer(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") setDrawer(false); });
+
 function mountNav() {
   const settings = document.querySelector('[data-nav="settings"]');
   // Modules load in parallel, so sort to keep the menu order stable.
@@ -136,6 +146,9 @@ async function route() {
   const hash = location.hash.replace(/^#\/?/, "");
   const [page, arg] = hash.split("/");
   document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("active", a.dataset.nav === (page || "dashboard")));
+  const cur = document.querySelector(`[data-nav="${page || "dashboard"}"]`);
+  $("#topbar-title").textContent = cur ? cur.textContent : "Procyon";
+  setDrawer(false);
   const view = $("#view"); view.replaceChildren(h("p", { class: "muted" }, "Loading…"));
   try {
     if (!page) await dashboard(view);
@@ -146,6 +159,8 @@ async function route() {
     else if (Procyon.pages[page]) await Procyon.pages[page](view, arg ? decodeURIComponent(arg) : null);
     else view.replaceChildren(h("p", {}, "Not found"));
   } catch (err) { view.replaceChildren(h("p", { class: "err" }, err.message)); }
+  // Pages without a menu entry (edit, install) name themselves in the phone top bar.
+  if (!cur) { const t = view.querySelector("h2"); $("#topbar-title").textContent = t ? t.textContent : "Procyon"; }
 }
 
 // ---------- dashboard ----------

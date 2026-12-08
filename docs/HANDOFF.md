@@ -17,6 +17,8 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 - Monitoring page: resource and per-container history, events and threshold alerts (PR 24).
 - A welcome wizard after the first password (server name, timezone, network, storage, AI, starter apps). Existing
   servers and restored servers skip it; Settings can run it again.
+- Phone layout: a drawer menu below 760 px, touch-sized controls, and a web app manifest with icons so Procyon can be
+  added to a home screen.
 - Scheduled backups with restic: repositories, schedules, keep rules, stop apps, browse and restore (PR 23).
 - UPS support: USB (NUT set up by Procyon), network NUT or apcupsd, status on the dashboard and in Monitoring,
   power alerts, and a safe shutdown on battery that stops VMs, containers and the pool first.
@@ -54,6 +56,7 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 | Migrate from CasaOS | [MIGRATE](MIGRATE.md) | |
 | AI assistant | [AI](AI.md) | Ollama or Claude. Every module registers tools |
 | Welcome wizard (server name, timezone, network check, storage, AI, starter apps) | [WELCOME](WELCOME.md) | Hostname and timezone changes run `hostnamectl`/`timedatectl`; checked in a sandbox without systemd, not yet on a real server |
+| Phone layout and installable app (PWA) | [MOBILE](MOBILE.md) | Every page checked at 390×844 in headless Chromium with no sideways scroll; not yet on a real phone. Full install on Android needs HTTPS |
 | Monitoring, events and alerts | [MONITORING](MONITORING.md) | NVIDIA and AMD GPU readers are unit-tested only. No outside notifications yet |
 | Reverse proxy and HTTPS | [PROXY](PROXY.md) | Routing, local CA and HTTPS tested end to end with real containers. Let's Encrypt tested against Pebble in CI (all three challenges); not yet against real Let's Encrypt or a real Cloudflare zone |
 | VMs, GPU passthrough, System Devices | [VMS](VMS.md) | VMs boot and the console works against real libvirt 10 (software emulation). Passthrough and vfio-at-boot are fixture-tested only |
@@ -131,6 +134,7 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 40–42 | User Scripts list, script editor, live script output |
 | 50–55 `welcome-*` | welcome wizard: server, network, storage, assistant, apps, done (log in on a fresh `.dev` and the wizard opens) |
 | 43–45 | Plugins (installed), plugin review before install, Quick Links plugin on the dashboard |
+| 56–58 `phone-*` | dashboard, open menu and install form at 390×844 (deviceScaleFactor 2, `isMobile: true`) |
 
 For the VM screenshots, run the dev server with `PROCYON_VM_SYS`, `PROCYON_VM_ETC` and `PROCYON_VM_DEV` pointing at a
 fixture tree (fake PCI devices, IOMMU groups and CPU topology), and a stub `lspci` first on `PATH` for device names.
