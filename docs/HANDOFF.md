@@ -31,6 +31,8 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 - VMs page (KVM/libvirt): ISO library, noVNC console, GPU/PCI/USB passthrough, System Devices with IOMMU groups and
   vfio-pci at boot, CPU pinning. QEMU and libvirt install on demand from the page. Plus `scripts/proxmox.sh` for running
   Procyon in a Proxmox LXC (GPU shared) or VM.
+- User Scripts: scripts written in the browser, run by hand, on a schedule, at server start or at pool start, with
+  live output and logs of the last 10 runs.
 
 | Feature | Docs | Notes |
 |---|---|---|
@@ -56,6 +58,7 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 | VMs, GPU passthrough, System Devices | [VMS](VMS.md) | VMs boot and the console works against real libvirt 10 (software emulation). Passthrough and vfio-at-boot are fixture-tested only |
 | Proxmox LXC or VM | [PROXMOX](PROXMOX.md) | Dry-run against stub `pct`/`qm`; not yet run on a real Proxmox host |
 | UPS (NUT, apcupsd) and safe shutdown | [UPS](UPS.md) | Tested against fake NUT and apcupsd servers only. Not yet with a real USB UPS |
+| User Scripts | [SCRIPTS](SCRIPTS.md) | Runs as root. "At pool start" is checked once a minute; there is no "at pool stop" yet |
 
 **Verified:** `make test`, `GOOS=windows go vet`, `storegen -check`, and `node --check` on every web file. The install
 and upgrade path works on a real Debian 12 VM (procyonh1). Every page loads in headless Chrome with no JavaScript
@@ -123,6 +126,7 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 23–27 | users, edit user, two-factor setup, recovery codes, sign-in with a code |
 | 28–33 | VMs, VM console, create VM, VM passthrough and pinning, ISO library, system devices |
 | 34–35 | UPS page, dashboard on battery (seed `.dev/data/ups/history.json.gz` and run a fake NUT server, see [UPS](UPS.md#development)) |
+| 40–42 | User Scripts list, script editor, live script output |
 | 50–55 `welcome-*` | welcome wizard: server, network, storage, assistant, apps, done (log in on a fresh `.dev` and the wizard opens) |
 | 56–58 `phone-*` | dashboard, open menu and install form at 390×844 (deviceScaleFactor 2, `isMobile: true`) |
 

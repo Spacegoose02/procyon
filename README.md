@@ -40,6 +40,8 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
   System Devices view with IOMMU groups, like Unraid. See [docs/VMS.md](docs/VMS.md).
 - **Proxmox friendly.** One script on the Proxmox host creates a Procyon LXC (with the host's Intel, AMD or NVIDIA GPU
   shared for Docker apps) or a Procyon VM. See [docs/PROXMOX.md](docs/PROXMOX.md).
+- **User Scripts.** Write shell scripts in the browser and run them by hand, on a schedule, at server start or
+  when the storage pool starts, with live output and the last runs' logs. See [docs/SCRIPTS.md](docs/SCRIPTS.md).
 - **Works on your phone.** Every page fits a phone screen with a slide-out menu, and you can add Procyon to your
   home screen as an app. See [docs/MOBILE.md](docs/MOBILE.md).
 - **Your data stays put.** Removing an app never deletes its data folders.
@@ -142,6 +144,8 @@ See [docs/ISO.md](docs/ISO.md#configuration-backup-and-restore).
 | ![Proxy](docs/screenshots/21-proxy.png) | ![Add hostname](docs/screenshots/22-proxy-add-hostname.png) |
 | **VMs** | **System devices (GPU passthrough)** |
 | ![VMs](docs/screenshots/28-vms.png) | ![System devices](docs/screenshots/33-system-devices.png) |
+| **User Scripts** | **Live script output** |
+| ![User Scripts](docs/screenshots/40-user-scripts.png) | ![Script output](docs/screenshots/42-script-output.png) |
 
 More in [docs/screenshots](docs/screenshots).
 
@@ -157,6 +161,7 @@ More in [docs/screenshots](docs/screenshots).
 | `/var/lib/procyon/apps/<name>/compose.yaml` | Generated compose file |
 | `/var/lib/procyon/proxy/` | Reverse proxy settings, hostnames and certificates |
 | `/var/lib/procyon/ups/settings.json` | UPS connection and shutdown rules |
+| `/var/lib/procyon/scripts/` | User Scripts and their run logs |
 | `/srv/appdata/<name>/` | Default app data |
 | `/var/lib/procyon/vms/<name>.json` | VM definition (source of truth for the libvirt domain) |
 | `/srv/vms/<name>/`, `/srv/isos/` | Default VM disks and ISO library |
@@ -197,7 +202,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/H
 - [Reverse proxy and HTTPS](docs/PROXY.md)
 - [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Users and two-factor sign-in](docs/USERS.md), [Widgets](docs/WIDGETS.md)
 - [Migrate from CasaOS](docs/MIGRATE.md), [AI assistant](docs/AI.md)
-- [Monitoring and alerts](docs/MONITORING.md), [UPS](docs/UPS.md)
+- [Monitoring and alerts](docs/MONITORING.md), [UPS](docs/UPS.md), [User Scripts](docs/SCRIPTS.md)
 - [VMs and GPU passthrough](docs/VMS.md), [Proxmox](docs/PROXMOX.md)
 - [Phone layout and installing the app](docs/MOBILE.md)
 - [Installer ISO and configuration backup](docs/ISO.md)
