@@ -10,7 +10,8 @@ Windows, macOS, Linux, phones and TVs can all open them.
 - **Share**: a folder (for example `/srv/media`) published under a name (`\\server\Media`).
 - **Share user**: a name and password people type when connecting. It is a Samba user backed by a
   Linux account with no login shell. An existing regular account (UID 1000+) with the same name is
-  reused instead, and Procyon never deletes an account it didn't create.
+  reused instead, and Procyon never deletes an account it didn't create. Users are managed on the
+  **Users** page, where you can also set each user's access to every share at once (see [USERS](USERS.md)).
 - **Security** (per share, same as Unraid):
 
   | Mode | Guests (no password) | Users |
@@ -60,7 +61,7 @@ All under `/api/shares`, authenticated, writes need `X-Procyon: 1`.
 | `PUT /api/shares/shares/{name}` | Share | Update (or rename) a share |
 | `DELETE /api/shares/shares/{name}` | | Stop sharing (folder kept) |
 | `PUT /api/shares/shares/{name}/access/{user}` | `{"access":"none\|read\|write"}` | Set one user's access |
-| `POST /api/shares/users` | `{"name","description","password"}` | Add a share user (empty password adopts an existing Samba user) |
+| `POST /api/shares/users` | `{"name","description","password"}` | Add a share user (empty password adopts an existing Samba user). The Users page uses `/api/users` instead ([USERS](USERS.md)) |
 | `PUT /api/shares/users/{name}` | `{"password"}` | Change password |
 | `DELETE /api/shares/users/{name}` | | Remove a share user |
 
@@ -74,7 +75,6 @@ A share looks like:
 ## AI assistant tools
 
 `shares.Module` implements `ai.ToolProvider`. Read-only: `shares_list`. Need the user's approval for each
-call: `shares_create`, `shares_update`, `shares_delete`, `shares_set_access`, `shares_add_user`,
-`shares_set_password` and `shares_delete_user`. They call the same Go methods as the HTTP API
-(`List`, `SaveShare`, `DeleteShare`, `SetAccess`, `AddUser`, `SetUserPassword`, `DeleteUser`), so they get the
-same validation.
+call: `shares_create`, `shares_update`, `shares_delete` and `shares_set_access`. They call the same Go methods as
+the HTTP API (`List`, `SaveShare`, `DeleteShare`, `SetAccess`), so they get the same validation. Users have their own
+tools (`users_list`, `users_create`, `users_update`, `users_delete`), see [USERS](USERS.md).

@@ -3,14 +3,14 @@
 The **User Scripts** page runs your own shell scripts on the server: by hand, on a schedule, once when the
 server starts, or when the storage pool starts. It works like the Unraid User Scripts plugin, built in.
 
-![User Scripts](screenshots/21-user-scripts.png)
+![User Scripts](screenshots/34-user-scripts.png)
 
 ## Writing a script
 
 Click **New script**, give it a name, choose when it runs and write the script in the editor. Tab indents;
 press Esc then Tab to move out of the editor.
 
-![Script editor](screenshots/22-script-editor.png)
+![Script editor](screenshots/35-script-editor.png)
 
 - Scripts run **as root**, in bash. To use another interpreter, start the script with a `#!` line, for example
   `#!/usr/bin/env python3`.
@@ -40,7 +40,7 @@ A script runs once at a time: if it is still running when its next time comes, t
 script and everything it started (the whole process group gets SIGTERM, then SIGKILL after 5 seconds).
 Pick an earlier run from the list to read its output.
 
-![Script output](screenshots/23-script-output.png)
+![Script output](screenshots/36-script-output.png)
 
 Each script keeps its **last 10 runs**. A run that writes more than 20 MB of output is stopped and marked failed.
 

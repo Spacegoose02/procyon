@@ -3,6 +3,7 @@
 //	procyon serve      run the web UI and API (default)
 //	procyon upgrade    update to the latest release and exit
 //	procyon version    print the version
+//	procyon reset-2fa  turn off two-factor sign-in for root (lost phone)
 package main
 
 import (
@@ -26,6 +27,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/migrate"
 	"github.com/Spacegoose02/procyon/internal/monitor"
 	"github.com/Spacegoose02/procyon/internal/network"
+	"github.com/Spacegoose02/procyon/internal/proxy"
 	"github.com/Spacegoose02/procyon/internal/scripts"
 	"github.com/Spacegoose02/procyon/internal/server"
 	"github.com/Spacegoose02/procyon/internal/shares"
@@ -33,6 +35,8 @@ import (
 	"github.com/Spacegoose02/procyon/internal/store"
 	"github.com/Spacegoose02/procyon/internal/terminal"
 	"github.com/Spacegoose02/procyon/internal/upgrade"
+	"github.com/Spacegoose02/procyon/internal/users"
+	"github.com/Spacegoose02/procyon/internal/vms"
 	"github.com/Spacegoose02/procyon/internal/widgets"
 	"github.com/Spacegoose02/procyon/web"
 )
@@ -49,7 +53,10 @@ func env(k, def string) string {
 func main() {
 	cmd := "serve"
 	if len(os.Args) > 1 && os.Args[1][0] != '-' {
-		cmd, os.Args = os.Args[1], append(os.Args[:1], os.Args[2:]...)
+		// Two statements: in one, Go may run the append (which overwrites
+		// os.Args[1]) before reading os.Args[1].
+		cmd = os.Args[1]
+		os.Args = append(os.Args[:1], os.Args[2:]...)
 	}
 	switch cmd {
 	case "version":
@@ -64,8 +71,15 @@ func main() {
 		fmt.Printf("Upgraded to %s. Restart with: systemctl restart procyon\n", tag)
 	case "serve":
 		serve()
+	case "reset-2fa":
+		data := flag.String("data", env("PROCYON_DATA", "/var/lib/procyon"), "Procyon state folder")
+		flag.Parse()
+		if err := config.ResetTwoFactor(*data); err != nil {
+			log.Fatal(err)
+		}
+		fmt.Println("Two-factor sign-in is off for root. Restart with: systemctl restart procyon")
 	default:
-		fmt.Fprintf(os.Stderr, "unknown command %q (try serve, upgrade, version)\n", cmd)
+		fmt.Fprintf(os.Stderr, "unknown command %q (try serve, upgrade, version, reset-2fa)\n", cmd)
 		os.Exit(2)
 	}
 }
@@ -90,7 +104,8 @@ func serve() {
 	}
 	go backup.ResumeAtBoot(context.Background()) // finish a restore after the restart
 	srv := &server.Server{
-		Modules: []server.Module{&widgets.Module{Dir: *data, Apps: mgr}, terminal.New(*data), netMod, logs.New(), sharesMod, backup},
+		Modules: []server.Module{&widgets.Module{Dir: *data, Apps: mgr}, terminal.New(*data), netMod, logs.New(), sharesMod,
+			&users.Module{Config: cfg, Shares: sharesMod}, backup},
 		Version: version,
 		Apps:    mgr,
 		Config:  cfg,
@@ -113,6 +128,14 @@ func serve() {
 	mon := monitor.New(*data, func() string { return cfg.Get().AppDataRoot })
 	go mon.Run(context.Background())
 	srv.Modules = append(srv.Modules, mon)
+	prx, err := proxy.New(*data, mgr, *listen)
+	if err != nil {
+		log.Fatalf("loading proxy config: %v", err)
+	}
+	srv.Modules = append(srv.Modules, prx)
+	vmMod := vmsModule(*data)
+	go vmMod.RestoreAtBoot(context.Background()) // vfio-pci boot list, and VMs missing from libvirt
+	srv.Modules = append(srv.Modules, vmMod)
 	// The AI assistant goes last: it collects AI tools from every module
 	// above (modules implement ai.ToolProvider), see AGENTS.md.
 	assistant, err := ai.New(*data, srv.Apps, cfg)
@@ -123,7 +146,11 @@ func serve() {
 	srv.Modules = append(srv.Modules, assistant)
 
 	log.Printf("SGIU Procyon %s listening on %s (data %s)", version, *listen, *data)
-	hs := &http.Server{Addr: *listen, Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	// The reverse proxy sits in front of everything: requests for a routed
+	// hostname go to that app, the rest to Procyon. It also opens the HTTPS
+	// port (and port 80, if Procyon itself is on another port).
+	hs := &http.Server{Addr: *listen, Handler: prx.Wrap(srv.Handler()), ReadHeaderTimeout: 10 * time.Second}
+	prx.Start(context.Background())
 	log.Fatal(hs.ListenAndServe())
 }
 
@@ -157,5 +184,16 @@ func storageModule(data string) *storage.Module {
 	m.ArrayPath = env("PROCYON_ARRAY_PATH", m.ArrayPath)
 	m.SnapraidConf = env("PROCYON_SNAPRAID_CONF", m.SnapraidConf)
 	m.MountsFile = env("PROCYON_MOUNTS_FILE", m.MountsFile)
+	return m
+}
+
+// vmsModule wires the VMs page. PROCYON_VM_SYS, PROCYON_VM_ETC and
+// PROCYON_VM_DEV override /sys, /etc and /dev (for development and
+// screenshots with a fixture tree).
+func vmsModule(data string) *vms.Module {
+	m := vms.New(data)
+	m.Sys = env("PROCYON_VM_SYS", m.Sys)
+	m.Etc = env("PROCYON_VM_ETC", m.Etc)
+	m.Dev = env("PROCYON_VM_DEV", m.Dev)
 	return m
 }

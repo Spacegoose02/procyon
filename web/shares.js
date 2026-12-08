@@ -1,6 +1,7 @@
 "use strict";
-// shares module: SMB (Samba) shares and share users, with per-user access
-// (no access, read-only, read/write) like Unraid. Backend: internal/shares.
+// shares module: SMB (Samba) shares, with per-user access
+// (no access, read-only, read/write) like Unraid. Users themselves are
+// managed on the Users page (users.js). Backend: internal/shares.
 // Everything goes through h()/textContent, never innerHTML.
 (() => {
   const P = window.Procyon;
@@ -62,7 +63,7 @@
     s.access ||= {};
     const users = h("div", { class: "sh-users" });
     const drawUsers = () => {
-      if (!ov.users.length) { users.replaceChildren(h("div", { class: "hint" }, "No share users yet. Add one from the Users section to give people access.")); return; }
+      if (!ov.users.length) { users.replaceChildren(h("div", { class: "hint" }, "No share users yet. Add them on the Users page to give people access.")); return; }
       const pub = s.security === "public";
       users.replaceChildren(...(pub ? [h("div", { class: "hint" }, "Public shares let everyone read and write, so per-user access doesn't apply.")] : []),
         ...ov.users.map((u) => {
@@ -93,37 +94,6 @@
       await P.api(existing ? "PUT" : "POST", existing ? "/shares/shares/" + encodeURIComponent(existing.name) : "/shares/shares", s);
       P.toast(existing ? `Share ${s.name} saved` : `Share ${s.name} created`); reload();
     }, existing ? "Save" : "Create share");
-  }
-
-  function userDialog(reload, adoptName) {
-    const h = P.h;
-    const u = { name: adoptName || "", description: "", password: "" };
-    let confirmPw = "";
-    dialog(adoptName ? "Manage Samba user " + adoptName : "Add share user", () => [
-      field("User name", h("input", { required: true, value: u.name, disabled: !!adoptName, pattern: "[a-z_][a-z0-9_\\-]*", maxlength: 32, placeholder: "alice", autocomplete: "off", oninput: (e) => (u.name = e.target.value) }),
-        "Lowercase. This is the name people type when connecting."),
-      field("Description", h("input", { value: "", maxlength: 100, placeholder: "Optional, e.g. Alice's laptop", oninput: (e) => (u.description = e.target.value) })),
-      field("Password", h("input", { type: "password", required: !adoptName, autocomplete: "new-password", placeholder: adoptName ? "Leave blank to keep the current password" : "8+ characters", oninput: (e) => (u.password = e.target.value) })),
-      field("Confirm password", h("input", { type: "password", autocomplete: "new-password", oninput: (e) => (confirmPw = e.target.value) })),
-      adoptName ? null : h("div", { class: "hint" }, "Creates a Linux account with no login shell, used only for file sharing. An existing regular account with this name is reused."),
-    ], async () => {
-      if (u.password !== confirmPw) throw new Error("Passwords don't match");
-      await P.api("POST", "/shares/users", u);
-      P.toast(`User ${u.name} added`); reload();
-    }, adoptName ? "Add to Procyon" : "Add user");
-  }
-
-  function passwordDialog(name) {
-    const h = P.h;
-    let pw = "", pw2 = "";
-    dialog("Change password for " + name, () => [
-      field("New password", h("input", { type: "password", required: true, autocomplete: "new-password", placeholder: "8+ characters", oninput: (e) => (pw = e.target.value) })),
-      field("Confirm password", h("input", { type: "password", required: true, autocomplete: "new-password", oninput: (e) => (pw2 = e.target.value) })),
-    ], async () => {
-      if (pw !== pw2) throw new Error("Passwords don't match");
-      await P.api("PUT", "/shares/users/" + encodeURIComponent(name), { password: pw });
-      P.toast(`Password changed for ${name}`);
-    }, "Change password");
   }
 
   async function page(view) {
@@ -160,39 +130,21 @@
           reload();
         } }, "Remove"))));
 
-    const userShares = (name) => ov.shares.filter((s) => s.security !== "public" && s.access && s.access[name]).map((s) => `${s.name} (${s.access[name] === "write" ? "RW" : "R"})`);
-    const userRows = ov.users.map((u) => h("tr", {},
-      h("td", {}, u.name, u.description ? h("div", { class: "hint" }, u.description) : null),
-      h("td", {}, userShares(u.name).join(", ") || h("span", { class: "muted" }, "No shares")),
-      h("td", { class: "act" },
-        h("button", { class: "btn sm", onclick: () => passwordDialog(u.name) }, "Change password"), " ",
-        h("button", { class: "btn sm danger", onclick: async (e) => {
-          const extra = u.created ? " Its Linux account is deleted too (files are kept)." : " The Linux account is kept.";
-          if (!confirm(`Remove share user ${u.name}? They lose access to every share.${extra}`)) return;
-          e.target.disabled = true;
-          try { await P.api("DELETE", "/shares/users/" + encodeURIComponent(u.name)); P.toast(`User ${u.name} removed`); } catch (ex) { P.toast(ex.message, true); }
-          reload();
-        } }, "Remove"))));
-
     const table = (cols, rows, empty) => rows.length
       ? h("table", { class: "sh-table" }, h("thead", {}, h("tr", {}, cols.map(([c, cls]) => h("th", { class: cls || "" }, c)))), h("tbody", {}, rows))
       : h("div", { class: "empty", style: "padding:24px;margin-bottom:24px" }, empty);
 
     view.replaceChildren(
       h("div", { class: "head" }, h("h2", {}, "Shares"),
-        h("div", {}, h("button", { class: "btn", onclick: () => userDialog(reload) }, "Add user"), " ",
+        h("div", {}, h("a", { class: "btn", href: "#/users" }, "Users"), " ",
           h("button", { class: "btn primary", disabled: !st.installed, onclick: () => shareDialog(ov, null, reload) }, "Add share"))),
       ...banners.map((b) => h("div", { class: "sh-banner" }, b)),
       h("p", { class: "muted" }, "Share folders on your network with SMB. Windows: open ", h("code", {}, `\\\\${host}`),
         " in File Explorer. macOS: Finder › Go › Connect to Server › ", h("code", {}, `smb://${host}`), "."),
       table([["Share"], ["Folder", "hide-sm"], ["Security"], ["Access"], ["", "act"]], shareRows,
         "No shares yet. Add one to make a folder available on your network."),
-      h("div", { class: "head" }, h("h2", {}, "Users")),
-      table([["User"], ["Shares"], ["", "act"]], userRows,
-        "No share users yet. Add users so people can sign in to private and secure shares."),
-      ov.unmanaged && ov.unmanaged.length ? h("div", { class: "hint" }, "Samba users already on this server: ",
-        ...ov.unmanaged.flatMap((n, i) => [i ? ", " : "", h("a", { href: "#/shares", onclick: (e) => { e.preventDefault(); userDialog(reload, n); } }, n)]),
-        ". Click one to manage it in Procyon.") : "");
+      h("p", { class: "hint" }, `${ov.users.length} share user${ov.users.length === 1 ? "" : "s"}. Add users, change passwords and see each user's access on the `,
+        h("a", { href: "#/users" }, "Users"), " page."));
   }
 
   P.pages.shares = page;

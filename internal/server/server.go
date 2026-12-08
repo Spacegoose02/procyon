@@ -190,12 +190,17 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
-	var body struct{ Password string }
+	var body struct{ Username, Password, Code string }
 	if err := readJSON(r, &body); err != nil {
 		writeErr(w, 400, err)
 		return
 	}
-	tok, err := s.Config.Login(body.Password)
+	tok, err := s.Config.Login(body.Username, body.Password, body.Code)
+	if errors.Is(err, config.ErrCodeRequired) {
+		// Right password: ask for the code without the guessing delay.
+		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": err.Error(), "twoFactor": true})
+		return
+	}
 	if err != nil {
 		time.Sleep(time.Second) // slow down guessing
 		writeErr(w, http.StatusUnauthorized, err)

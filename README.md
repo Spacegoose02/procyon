@@ -26,9 +26,17 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
 - **SMB shares with per-user access.** Share folders on your network, add users and set
   no access, read-only or read/write per share, with Unraid's private, secure and public modes.
   See [docs/SHARES.md](docs/SHARES.md).
+- **Users like Unraid.** root is the admin and the only account that signs in to Procyon, with optional two-factor
+  sign-in (authenticator app codes and recovery codes). Every other user is for file sharing, with a password and
+  access per share. See [docs/USERS.md](docs/USERS.md).
 - **Scheduled, encrypted backups.** Back up app data and folders to a USB disk, a NAS share,
   Dropbox/Google Drive/OneDrive (rclone), SFTP, S3 or B2 with restic. Apps are stopped during the
   backup, old snapshots are pruned, and you can browse and restore files. See [docs/BACKUPS.md](docs/BACKUPS.md).
+- **VMs with GPU passthrough.** Create KVM virtual machines from an ISO library, use their screen in the browser
+  (noVNC), pass a GPU or any PCI or USB device through, pin vCPUs to cores, and bind devices to vfio-pci at boot from a
+  System Devices view with IOMMU groups, like Unraid. See [docs/VMS.md](docs/VMS.md).
+- **Proxmox friendly.** One script on the Proxmox host creates a Procyon LXC (with the host's Intel, AMD or NVIDIA GPU
+  shared for Docker apps) or a Procyon VM. See [docs/PROXMOX.md](docs/PROXMOX.md).
 - **User Scripts.** Write shell scripts in the browser and run them by hand, on a schedule, at server start or
   when the storage pool starts, with live output and the last runs' logs. See [docs/SCRIPTS.md](docs/SCRIPTS.md).
 - **Your data stays put.** Removing an app never deletes its data folders.
@@ -47,6 +55,9 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
 - **Monitoring and alerts.** CPU, memory, network, disk and GPU history for the last hour, day or month, what each
   container uses, an event log of crashes and restarts, and alerts when something stays too high.
   See [docs/MONITORING.md](docs/MONITORING.md).
+- **Reverse proxy with automatic HTTPS.** Give apps names like `jellyfin.example.com` or `jellyfin.lan` from the
+  install form. Certificates come from Let's Encrypt (HTTP, TLS or Cloudflare DNS challenge) or the server's own
+  local CA, and Procyon itself is served over HTTPS. See [docs/PROXY.md](docs/PROXY.md).
 - **Docker networking.** Custom bridge networks, macvlan and ipvlan for apps with their own LAN IP, and static IPs.
   See [docs/NETWORKING.md](docs/NETWORKING.md).
 - **Dashboard widgets.** Live tiles from your apps and servers (sports, weather, media and more).
@@ -67,7 +78,7 @@ Two ways, same result:
 curl -fsSL https://raw.githubusercontent.com/Spacegoose02/procyon/main/scripts/install.sh | sudo bash
 ```
 
-Then open the URL the installer prints and choose an admin password.
+Then open the URL the installer prints and choose a password for `root`, the admin account.
 
 The installer:
 1. Installs Docker Engine and the compose plugin from docker.com, if they're missing.
@@ -117,9 +128,16 @@ See [docs/ISO.md](docs/ISO.md#configuration-backup-and-restore).
 | ![Logs](docs/screenshots/09-logs.png) | ![Networks](docs/screenshots/10-networks.png) |
 | **Shares** | **Assistant** |
 | ![Shares](docs/screenshots/11-shares.png) | ![Assistant](docs/screenshots/12-assistant.png) |
+| **Users** | **Two-factor sign-in** |
+| ![Users](docs/screenshots/23-users.png) | ![Two-factor](docs/screenshots/25-two-factor-setup.png) |
 | **Multi-container apps** | **Settings** |
 | ![Stack](docs/screenshots/05-multi-container.png) | ![Settings](docs/screenshots/14-settings.png) |
-| ![User Scripts](docs/screenshots/21-user-scripts.png) | ![Script output](docs/screenshots/23-script-output.png) |
+| **Reverse proxy** | **Add a hostname** |
+| ![Proxy](docs/screenshots/21-proxy.png) | ![Add hostname](docs/screenshots/22-proxy-add-hostname.png) |
+| **VMs** | **System devices (GPU passthrough)** |
+| ![VMs](docs/screenshots/28-vms.png) | ![System devices](docs/screenshots/33-system-devices.png) |
+| **User Scripts** | **Live script output** |
+| ![User Scripts](docs/screenshots/34-user-scripts.png) | ![Script output](docs/screenshots/36-script-output.png) |
 
 More in [docs/screenshots](docs/screenshots).
 
@@ -129,12 +147,15 @@ More in [docs/screenshots](docs/screenshots).
 |---|---|
 | `/usr/local/bin/procyon` | The binary |
 | `/etc/procyon/procyon.env` | Port, folders and optional token |
-| `/var/lib/procyon/config.json` | Admin password hash and settings |
+| `/var/lib/procyon/config.json` | root's password hash, two-factor secret and settings |
 | `/var/lib/procyon/store-cache/` | Downloaded store catalogs (refreshed every 6 hours) |
 | `/var/lib/procyon/apps/<name>/app.json` | App definition (source of truth) |
 | `/var/lib/procyon/apps/<name>/compose.yaml` | Generated compose file |
+| `/var/lib/procyon/proxy/` | Reverse proxy settings, hostnames and certificates |
 | `/var/lib/procyon/scripts/` | User Scripts and their run logs |
 | `/srv/appdata/<name>/` | Default app data |
+| `/var/lib/procyon/vms/<name>.json` | VM definition (source of truth for the libvirt domain) |
+| `/srv/vms/<name>/`, `/srv/isos/` | Default VM disks and ISO library |
 
 Logs: `journalctl -u procyon -f`
 
@@ -157,7 +178,8 @@ Releases: publish a release (or push a tag) such as `v0.2.1`. The Release workfl
 - **v0.2 (released, now v0.2.1):** the App Store with sources, CasaOS migration, terminal and SSH, files, logs,
   networking, SMB shares, widgets and the AI assistant.
 - **v0.3:** Unraid-style storage: a mergerfs pool of mixed drives, SnapRAID parity, multiple cache pools with a mover.
-- **v0.4:** VMs (KVM/libvirt with a browser console and GPU passthrough) and a Proxmox helper script.
+- **v0.4:** VMs (KVM/libvirt with a browser console and GPU passthrough) and a Proxmox helper script. **Done on main**,
+  see [docs/VMS.md](docs/VMS.md) and [docs/PROXMOX.md](docs/PROXMOX.md).
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/HANDOFF.md) for current status.
 
@@ -167,9 +189,11 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/H
 - [App template format](docs/TEMPLATES.md)
 - [App Store and sources](docs/STORE.md)
 - [Terminal and SSH](docs/TERMINAL.md), [Files](docs/FILES.md), [Logs](docs/LOGS.md)
-- [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Widgets](docs/WIDGETS.md)
+- [Reverse proxy and HTTPS](docs/PROXY.md)
+- [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Users and two-factor sign-in](docs/USERS.md), [Widgets](docs/WIDGETS.md)
 - [Migrate from CasaOS](docs/MIGRATE.md), [AI assistant](docs/AI.md)
 - [Monitoring and alerts](docs/MONITORING.md), [User Scripts](docs/SCRIPTS.md)
+- [VMs and GPU passthrough](docs/VMS.md), [Proxmox](docs/PROXMOX.md)
 - [Installer ISO and configuration backup](docs/ISO.md)
 - [Handoff and status](docs/HANDOFF.md)
 - [Roadmap](docs/ROADMAP.md)
