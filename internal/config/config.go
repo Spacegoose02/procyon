@@ -21,8 +21,12 @@ import (
 // Settings are saved to <data>/config.json.
 type Settings struct {
 	PasswordHash string `json:"passwordHash,omitempty"`
-	AppDataRoot  string `json:"appDataRoot"` // default host folder for app data
-	Timezone     string `json:"timezone,omitempty"`
+	// TOTPSecret (base32) turns on two-factor sign-in for the admin.
+	TOTPSecret string `json:"totpSecret,omitempty"`
+	// RecoveryCodes are bcrypt hashes of unused two-factor recovery codes.
+	RecoveryCodes []string `json:"recoveryCodes,omitempty"`
+	AppDataRoot   string   `json:"appDataRoot"` // default host folder for app data
+	Timezone      string   `json:"timezone,omitempty"`
 	// StoreSources are the app store catalogs. nil means the defaults.
 	StoreSources []store.Source `json:"storeSources,omitempty"`
 }
@@ -33,6 +37,14 @@ type Store struct {
 	mu       sync.Mutex
 	s        Settings
 	sessions map[string]time.Time
+	// Two-factor: the secret being set up, the last TOTP step used (so a
+	// code works once), and a clock for tests.
+	pendingTOTP string
+	lastStep    int64
+	// Wrong codes in a row, and when sign-in with a code opens again.
+	codeFails     int
+	codeLockUntil time.Time
+	clock         func() time.Time
 }
 
 // SessionTTL is how long a login lasts.
@@ -76,6 +88,7 @@ func (st *Store) Get() Settings {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	s := st.s
+	s.TOTPSecret, s.RecoveryCodes = "", nil // secrets stay in here
 	if s.StoreSources == nil {
 		s.StoreSources = append([]store.Source(nil), store.DefaultSources...)
 	} else {
@@ -142,7 +155,7 @@ func (st *Store) SetPassword(current, next string) error {
 	}
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	if st.s.PasswordHash != "" && bcrypt.CompareHashAndPassword([]byte(st.s.PasswordHash), []byte(current)) != nil {
+	if st.s.PasswordHash != "" && st.checkPasswordLocked(current) != nil {
 		return errors.New("current password is wrong")
 	}
 	h, err := bcrypt.GenerateFromPassword([]byte(next), bcrypt.DefaultCost)
@@ -154,14 +167,28 @@ func (st *Store) SetPassword(current, next string) error {
 	return st.saveLocked()
 }
 
-// Login checks the password and returns a new session token.
-func (st *Store) Login(password string) (string, error) {
+// Login checks the admin name, password and, when two-factor is on, the
+// code (a TOTP code or a recovery code), and returns a new session token.
+// ErrCodeRequired means only the code is missing.
+func (st *Store) Login(user, password, code string) (string, error) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	if st.s.PasswordHash == "" || bcrypt.CompareHashAndPassword([]byte(st.s.PasswordHash), []byte(password)) != nil {
-		return "", errors.New("wrong password")
+	if !ValidAdminName(user) || st.checkPasswordLocked(password) != nil {
+		return "", errors.New("wrong user name or password")
+	}
+	if st.s.TOTPSecret != "" {
+		if err := st.checkSecondFactorLocked(code); err != nil {
+			return "", err
+		}
 	}
 	return st.newSessionLocked(), nil
+}
+
+func (st *Store) checkPasswordLocked(password string) error {
+	if st.s.PasswordHash == "" || bcrypt.CompareHashAndPassword([]byte(st.s.PasswordHash), []byte(password)) != nil {
+		return errors.New("wrong password")
+	}
+	return nil
 }
 
 // NewSession creates a session (used right after first-run setup).

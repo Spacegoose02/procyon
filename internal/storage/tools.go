@@ -194,12 +194,17 @@ func (m *Module) AITools() []ai.Tool {
 			Name:        "storage_pool_settings",
 			Description: "Change pool settings. Send all fields as returned by storage_pool with your changes.",
 			Schema: obj(map[string]any{
-				"createPolicy":    map[string]any{"type": "string", "enum": []string{"pfrd", "mfs", "lfs", "epmfs"}, "description": "Where new files go."},
-				"minFreeGB":       map[string]any{"type": "integer", "description": "Skip disks with less free space than this for new files."},
-				"syncHour":        map[string]any{"type": "integer", "description": "Hour of the daily parity sync, 0-23, or -1 for off."},
-				"scrubDay":        map[string]any{"type": "integer", "description": "Weekday of the scrub after the sync, 0 = Sunday, or -1 for off."},
-				"scrubPercent":    map[string]any{"type": "integer", "description": "Percent of the array each scrub checks, 1-100."},
-				"deleteThreshold": map[string]any{"type": "integer", "description": "Skip a scheduled sync when more files than this were deleted."},
+				"createPolicy":     map[string]any{"type": "string", "enum": []string{"pfrd", "mfs", "lfs", "epmfs"}, "description": "Where new files go."},
+				"minFreeGB":        map[string]any{"type": "integer", "description": "Skip disks with less free space than this for new files."},
+				"syncHour":         map[string]any{"type": "integer", "description": "Hour of the daily parity sync, 0-23, or -1 for off."},
+				"scrubDay":         map[string]any{"type": "integer", "description": "Weekday of the scrub after the sync, 0 = Sunday, or -1 for off."},
+				"scrubPercent":     map[string]any{"type": "integer", "description": "Percent of the array each scrub checks, 1-100."},
+				"deleteThreshold":  map[string]any{"type": "integer", "description": "Skip a scheduled sync when more files than this were deleted."},
+				"cacheReserveGB":   map[string]any{"type": "integer", "description": "New files skip the cache when it has less free space than this."},
+				"moverHour":        map[string]any{"type": "integer", "description": "Hour of the daily mover run, 0-23, or -1 for off."},
+				"moverMinAgeHours": map[string]any{"type": "integer", "description": "Only move files unchanged for this many hours (0 = all)."},
+				"moverThreshold":   map[string]any{"type": "integer", "description": "Scheduled mover only runs when the cache is at least this % full (0 = always)."},
+				"keepOnCache":      map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Top-level pool folders the mover leaves on the cache, e.g. appdata."},
 			}, "createPolicy", "minFreeGB", "syncHour", "scrubDay", "scrubPercent", "deleteThreshold"),
 			Confirm: true,
 			Run: func(ctx context.Context, input json.RawMessage) (any, error) {
@@ -235,6 +240,43 @@ func (m *Module) AITools() []ai.Tool {
 					return fmt.Sprintf("The system disk's free space is in the pool, keeping %d GB free for the system.", in.ReserveGB), nil
 				}
 				return "The system disk left the pool. Files on it stay in disk0.", nil
+			},
+		},
+		{
+			Name: "storage_cache_set",
+			Description: "Give the pool a cache: new files land on it first and the mover moves them to the data disks on a schedule. " +
+				"partition is a formatted partition from storage_pool candidates (an SSD is best), or \"system\" for spare room on the system disk. " +
+				"The cache isn't protected by parity.",
+			Schema:  obj(map[string]any{"partition": str(`Partition name, e.g. nvme1n1p1, or "system".`)}, "partition"),
+			Confirm: true,
+			Run: func(ctx context.Context, input json.RawMessage) (any, error) {
+				var in struct{ Partition string }
+				if err := decode(input, &in); err != nil {
+					return nil, err
+				}
+				return m.SetCache(ctx, in.Partition)
+			},
+		},
+		{
+			Name:        "storage_cache_remove",
+			Description: "Take the cache out of the pool. It must be empty: clear keepOnCache and run storage_mover_run first.",
+			Confirm:     true,
+			Run: func(ctx context.Context, _ json.RawMessage) (any, error) {
+				if err := m.RemoveCache(ctx); err != nil {
+					return nil, err
+				}
+				return "The cache left the pool.", nil
+			},
+		},
+		{
+			Name:        "storage_mover_run",
+			Description: "Run the mover now: move files from the cache to the data disks (except keepOnCache folders). Runs in the background; storage_pool shows the result.",
+			Confirm:     true,
+			Run: func(ctx context.Context, _ json.RawMessage) (any, error) {
+				if err := m.StartMover(); err != nil {
+					return nil, err
+				}
+				return "The mover started.", nil
 			},
 		},
 		{

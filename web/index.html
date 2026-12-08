@@ -20,8 +20,10 @@
     <img src="logo.png" alt="" class="auth-logo">
     <h1>SGIU <span>Procyon</span></h1>
     <p id="auth-msg" class="muted"></p>
+    <input id="auth-user" type="text" placeholder="User name" value="root" autocomplete="username" autocapitalize="off" spellcheck="false" required>
     <input id="auth-pass" type="password" placeholder="Password" autocomplete="current-password" required>
     <input id="auth-pass2" type="password" placeholder="Confirm password" autocomplete="new-password" class="hidden">
+    <input id="auth-code" type="text" placeholder="6-digit code" inputmode="numeric" autocomplete="one-time-code" class="hidden">
     <button class="btn primary" type="submit" id="auth-btn">Log in</button>
     <p id="auth-err" class="err"></p>
   </form>

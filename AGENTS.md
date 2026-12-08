@@ -24,6 +24,7 @@ internal/upgrade/     GitHub Releases check, download, checksum verification, bi
 internal/server/      HTTP routes, auth middleware, /proc readers
 web/                  static UI: app.js core plus one <module>.js per feature (auto-loaded), embedded with go:embed
 scripts/install.sh    installer and upgrader (Debian/Ubuntu, systemd)
+scripts/proxmox.sh    creates a Procyon LXC or VM on a Proxmox host (docs/PROXMOX.md)
 iso/                  installer ISO: build.sh, preseed, first-boot setup, QEMU install test (docs/ISO.md)
 docs/                 one doc per feature (STORE, TERMINAL, FILES, ...), plus architecture, templates, roadmap, handoff, screenshots
 ```

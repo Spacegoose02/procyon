@@ -26,14 +26,18 @@ Each step ships something usable on its own.
 - **Array:** a mergerfs pool of mixed-size data drives, mounted at `/mnt/user`. **Done** (Pool tab).
 - **Parity:** SnapRAID with one or two parity drives, a scheduled sync and scrub, and status in the UI. **Done** (Pool tab).
   Next: rebuilding a failed disk from the UI (`snapraid fix`).
-- **Cache pools:** multiple named pools (single or btrfs mirror). Each share picks a cache pool and
-  a "mover" policy (cache → array on a schedule), using mergerfs create policies plus a mover job.
+- **Cache:** an SSD or the system disk in front of the array, with a scheduled mover (cache → array) and folders that stay
+  on the cache. **Done** (Pool tab). Still to do: multiple named cache pools, btrfs mirrored cache, and a cache choice per share.
 - **Shares:** folders across the pool, with optional SMB/NFS export.
 
 ## v0.4: VMs and Proxmox
 - KVM/libvirt VM create, start and stop, a noVNC console in the browser, ISO library, and VFIO GPU passthrough helper.
+  **Done**, see [VMS.md](VMS.md): VMs page, ISO library with downloads, GPU/PCI/USB passthrough, a System Devices view
+  (IOMMU groups, vfio-pci at boot, bind now, turn on the IOMMU), CPU pinning, Windows 11 presets (Secure Boot, TPM).
 - Proxmox helper script: create a Debian LXC (or VM) and run the installer inside it, with notes on
-  passing `/dev/dri` or an NVIDIA GPU through to the LXC.
+  passing `/dev/dri` or an NVIDIA GPU through to the LXC. **Done**, see [PROXMOX.md](PROXMOX.md) (`scripts/proxmox.sh`).
+- Next: VM snapshots and backups, editing disks of a running VM (hot-plug), a GPU vBIOS ROM file option, and
+  trying passthrough on real NVIDIA, AMD and Intel cards.
 
 ## Installer ISO and config backup (in progress, PR 22)
 - Procyon ISO (Debian netinst + preseed + first-boot setup, NVIDIA driver when present), built and install-tested in CI, attached to releases.
@@ -45,5 +49,12 @@ Each step ships something usable on its own.
   manifest and icons). **Done**, see [MOBILE](MOBILE.md).
 
 ## Later
-- HTTPS (self-signed or ACME), multiple users, notifications, and container
-  resource limits and health in the UI.
+- Notifications, and container resource limits and health in the UI.
+- Reverse proxy follow-ups: wildcard certificates, more DNS providers than Cloudflare, and an optional Procyon login
+  in front of apps (forward auth).
+
+## Done
+- Reverse proxy with automatic HTTPS: per-app hostnames, Let's Encrypt (HTTP, TLS-ALPN and Cloudflare DNS
+  challenges), a local CA for LAN names, and Procyon served over HTTPS (see [PROXY](PROXY.md)).
+- Users like Unraid: root admin with optional two-factor sign-in, file-sharing users with per-share access
+  (see [USERS](USERS.md)).

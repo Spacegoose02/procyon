@@ -15,7 +15,9 @@ const state = { status: null, system: null, templates: null };
 //   Procyon.appFormSections.push((app, sys) => Node)       // extra install/edit form sections (single-container mode);
 //                                                          // mutate `app` directly. When any is registered, the
 //                                                          // built-in Network fields are hidden (network.js owns them).
-window.Procyon = { pages: {}, nav: [], appActions: [], dashboardSections: [], appFormSections: [], settingsSections: [], state };
+//   Procyon.appSaved.push(async (app, body) => {})       // after an install/edit succeeds, for settings a module keeps
+//                                                          // outside app.json (e.g. the app's proxy hostname)
+window.Procyon = { pages: {}, nav: [], appActions: [], dashboardSections: [], appFormSections: [], appSaved: [], settingsSections: [], state };
 
 function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
@@ -41,7 +43,7 @@ async function api(method, path, body) {
   const ct = res.headers.get("content-type") || "";
   const data = ct.includes("json") ? await res.json() : await res.text();
   if (res.status === 401 && path !== "/login") { showAuth(false); throw new Error("Please log in"); }
-  if (!res.ok) { const e = new Error((data && data.error) || res.statusText); e.output = data && data.output; throw e; }
+  if (!res.ok) { const e = new Error((data && data.error) || res.statusText); e.output = data && data.output; e.data = data; throw e; }
   return data;
 }
 
@@ -58,9 +60,12 @@ const fmtBytes = (n) => { if (!n) return "0 B"; const u = ["B","KB","MB","GB","T
 function showAuth(setup) {
   $("#shell").classList.add("hidden"); $("#auth").classList.remove("hidden");
   $("#auth-pass2").classList.toggle("hidden", !setup);
+  $("#auth-code").classList.add("hidden"); $("#auth-code").value = "";
+  // The admin account is root, like Unraid. Other users are for file sharing only.
+  $("#auth-user").disabled = setup; if (setup) $("#auth-user").value = "root";
   $("#auth-pass").autocomplete = setup ? "new-password" : "current-password";
   $("#auth-btn").textContent = setup ? "Create password" : "Log in";
-  $("#auth-msg").textContent = setup ? "Welcome! Choose an admin password to finish setup." : "Log in to manage your server.";
+  $("#auth-msg").textContent = setup ? "Welcome! Choose a password for root, the admin account." : "Log in to manage your server.";
   $("#auth-form").onsubmit = async (e) => {
     e.preventDefault(); $("#auth-err").textContent = "";
     const pw = $("#auth-pass").value;
@@ -68,10 +73,18 @@ function showAuth(setup) {
       if (setup) {
         if (pw !== $("#auth-pass2").value) throw new Error("Passwords don't match");
         await api("POST", "/setup", { password: pw });
-      } else await api("POST", "/login", { password: pw });
-      $("#auth-pass").value = $("#auth-pass2").value = "";
+      } else await api("POST", "/login", { username: $("#auth-user").value, password: pw, code: $("#auth-code").value });
+      $("#auth-pass").value = $("#auth-pass2").value = $("#auth-code").value = "";
       boot();
-    } catch (err) { $("#auth-err").textContent = err.message; }
+    } catch (err) {
+      if (err.data && err.data.twoFactor) {
+        // Right password; two-factor is on, so ask for the code.
+        $("#auth-code").classList.remove("hidden"); $("#auth-code").focus();
+        $("#auth-msg").textContent = "Enter the code from your authenticator app, or a recovery code.";
+        return;
+      }
+      $("#auth-err").textContent = err.message;
+    }
   };
 }
 $("#logout").onclick = async () => { await api("POST", "/logout"); showAuth(false); };
@@ -333,6 +346,7 @@ async function editPage(view, editName, templateName) {
       for (const k of ["source", "id", "category", "project", "state", "status", "containers"]) delete body[k];
       try {
         await api(editName ? "PUT" : "POST", editName ? "/apps/" + encodeURIComponent(editName) : "/apps", body);
+        for (const fn of Procyon.appSaved) { try { await fn(app, body); } catch (e) { toast(e.message, true); } }
         toast(`${body.name} ${editName ? "updated" : "installed"}`); location.hash = "#/";
       } catch (ex) { err.textContent = ex.message + (ex.output ? "\n\n" + ex.output : ""); save.disabled = false; save.textContent = editName ? "Apply" : "Install"; }
     } },
@@ -395,8 +409,6 @@ function sourcesSection() {
 async function settingsPage(view) {
   const set = await api("GET", "/settings");
   const appdata = h("input", { value: set.appDataRoot }), tz = h("input", { value: set.timezone || "" });
-  const cur = h("input", { type: "password", placeholder: "Current password", autocomplete: "current-password" });
-  const nxt = h("input", { type: "password", placeholder: "New password (8+ characters)", autocomplete: "new-password" });
   const upd = h("div", { class: "muted" }, "Checking for updates…");
   const row = (l, el) => h("div", { class: "row" }, h("label", {}, l), el);
 
@@ -406,9 +418,6 @@ async function settingsPage(view) {
         row("Default app data folder", appdata), row("Timezone", tz),
         h("div", { class: "foot" }, h("button", { class: "btn primary", onclick: async () => {
           try { await api("PUT", "/settings", { appDataRoot: appdata.value, timezone: tz.value }); toast("Settings saved"); state.templates = null; } catch (e) { toast(e.message, true); } } }, "Save")))),
-      h("div", { class: "section" }, h("h3", {}, "Password"), h("div", { class: "multi" }, row("Current", cur), row("New", nxt),
-        h("div", { class: "foot" }, h("button", { class: "btn", onclick: async () => {
-          try { await api("POST", "/password", { current: cur.value, next: nxt.value }); cur.value = nxt.value = ""; toast("Password changed"); } catch (e) { toast(e.message, true); } } }, "Change password")))),
       sourcesSection(),
       ...Procyon.settingsSections.map((fn) => { try { return fn(); } catch (e) { console.error(e); return null; } }),
       h("div", { class: "section" }, h("h3", {}, "Updates"), upd)));

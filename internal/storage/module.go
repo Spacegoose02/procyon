@@ -62,6 +62,7 @@ type Module struct {
 	Dir          string // Procyon state folder; the pool goes in Dir/storage.json
 	DiskRoot     string // pool members mount at DiskRoot/disk1, DiskRoot/parity1 (/mnt)
 	PoolPath     string // the merged pool, /mnt/user
+	ArrayPath    string // the data disks without the cache, /mnt/user0
 	SnapraidConf string // /etc/snapraid.conf
 	Now          func() time.Time
 	SetXattr     func(path, name, value string) error // tests replace it
@@ -86,7 +87,7 @@ type cachedHealth struct {
 // New returns a Module with the real system paths.
 func New(dir string) *Module {
 	return &Module{MountRoot: "/mnt/disks", Fstab: "/etc/fstab", MountsFile: "/proc/self/mounts",
-		Dir: dir, DiskRoot: "/mnt", PoolPath: "/mnt/user", SnapraidConf: "/etc/snapraid.conf",
+		Dir: dir, DiskRoot: "/mnt", PoolPath: "/mnt/user", ArrayPath: "/mnt/user0", SnapraidConf: "/etc/snapraid.conf",
 		SystemRoot: "/", DockerRoot: "/var/lib/docker"}
 }
 
