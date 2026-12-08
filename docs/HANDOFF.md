@@ -17,6 +17,8 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 - Monitoring page: resource and per-container history, events and threshold alerts (PR 24).
 - Scheduled backups with restic: repositories, schedules, keep rules, stop apps, browse and restore (PR 23).
   The installer now installs `restic` and `rclone`.
+- User Scripts: scripts written in the browser, run by hand, on a schedule, at server start or at pool start, with
+  live output and logs of the last 10 runs.
 
 | Feature | Docs | Notes |
 |---|---|---|
@@ -35,6 +37,7 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 | Migrate from CasaOS | [MIGRATE](MIGRATE.md) | |
 | AI assistant | [AI](AI.md) | Ollama or Claude. Every module registers tools |
 | Monitoring, events and alerts | [MONITORING](MONITORING.md) | NVIDIA and AMD GPU readers are unit-tested only. No outside notifications yet |
+| User Scripts | [SCRIPTS](SCRIPTS.md) | Runs as root. "At pool start" is checked once a minute; there is no "at pool stop" yet |
 
 **Verified:** `make test`, `GOOS=windows go vet`, `storegen -check`, and `node --check` on every web file. The install
 and upgrade path works on a real Debian 12 VM (procyonh1). Every page loads in headless Chrome with no JavaScript
@@ -89,3 +92,4 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 01–06 | first-run setup, dashboard, App Store, install form, multi-container form, import |
 | 07–14 | terminal, files, logs, networks, shares, assistant, migrate, settings |
 | 15–20 | widgets, add widget, app network section, file editor, logs Problems, share access |
+| 21–23 | User Scripts list, script editor, live script output |

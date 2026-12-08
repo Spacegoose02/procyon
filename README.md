@@ -29,6 +29,8 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
 - **Scheduled, encrypted backups.** Back up app data and folders to a USB disk, a NAS share,
   Dropbox/Google Drive/OneDrive (rclone), SFTP, S3 or B2 with restic. Apps are stopped during the
   backup, old snapshots are pruned, and you can browse and restore files. See [docs/BACKUPS.md](docs/BACKUPS.md).
+- **User Scripts.** Write shell scripts in the browser and run them by hand, on a schedule, at server start or
+  when the storage pool starts, with live output and the last runs' logs. See [docs/SCRIPTS.md](docs/SCRIPTS.md).
 - **Your data stays put.** Removing an app never deletes its data folders.
 - **Built-in AI assistant.** Ask "install Jellyfin with my GPU" or "why is Sonarr crashing?". It reads logs,
   fills in install forms and asks before changing anything. Use a private local model (Ollama, one click
@@ -117,6 +119,7 @@ See [docs/ISO.md](docs/ISO.md#configuration-backup-and-restore).
 | ![Shares](docs/screenshots/11-shares.png) | ![Assistant](docs/screenshots/12-assistant.png) |
 | **Multi-container apps** | **Settings** |
 | ![Stack](docs/screenshots/05-multi-container.png) | ![Settings](docs/screenshots/14-settings.png) |
+| ![User Scripts](docs/screenshots/21-user-scripts.png) | ![Script output](docs/screenshots/23-script-output.png) |
 
 More in [docs/screenshots](docs/screenshots).
 
@@ -130,6 +133,7 @@ More in [docs/screenshots](docs/screenshots).
 | `/var/lib/procyon/store-cache/` | Downloaded store catalogs (refreshed every 6 hours) |
 | `/var/lib/procyon/apps/<name>/app.json` | App definition (source of truth) |
 | `/var/lib/procyon/apps/<name>/compose.yaml` | Generated compose file |
+| `/var/lib/procyon/scripts/` | User Scripts and their run logs |
 | `/srv/appdata/<name>/` | Default app data |
 
 Logs: `journalctl -u procyon -f`
@@ -165,7 +169,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/H
 - [Terminal and SSH](docs/TERMINAL.md), [Files](docs/FILES.md), [Logs](docs/LOGS.md)
 - [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Widgets](docs/WIDGETS.md)
 - [Migrate from CasaOS](docs/MIGRATE.md), [AI assistant](docs/AI.md)
-- [Monitoring and alerts](docs/MONITORING.md)
+- [Monitoring and alerts](docs/MONITORING.md), [User Scripts](docs/SCRIPTS.md)
 - [Installer ISO and configuration backup](docs/ISO.md)
 - [Handoff and status](docs/HANDOFF.md)
 - [Roadmap](docs/ROADMAP.md)

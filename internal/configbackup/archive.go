@@ -74,10 +74,10 @@ const (
 )
 
 // excludedPaths are deeper paths that stay out: restic's cache and run
-// logs (Backups), and this server's own metrics history, events and active
+// logs (Backups and User Scripts), and this server's own metrics history, events and active
 // alerts (Monitoring). Alert rules (monitor/alerts.json) are kept.
 var excludedPaths = []string{
-	"backups/cache", "backups/logs",
+	"backups/cache", "backups/logs", "scripts/logs",
 	"monitor/history.json.gz", "monitor/events.json.gz", "monitor/active.json.gz",
 }
 
