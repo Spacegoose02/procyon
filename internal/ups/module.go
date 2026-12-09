@@ -539,3 +539,6 @@ func writeFile0600(dir, name string, b []byte) error {
 	}
 	return os.WriteFile(filepath.Join(dir, name), b, 0o600)
 }
+
+// Snapshot is what GET /api/ups returns, for other modules (Doctor).
+func (m *Module) Snapshot() State { return m.state() }

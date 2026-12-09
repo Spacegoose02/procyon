@@ -683,3 +683,6 @@ func (m *Module) Renew(ctx context.Context, host string) error {
 	}
 	return m.iss.Issue(ctx, s, host, true)
 }
+
+// Listeners reports the ports the proxy and Procyon listen on (for Doctor).
+func (m *Module) Listeners() map[string]ListenerStatus { return m.listenerStatus() }
