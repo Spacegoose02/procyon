@@ -139,6 +139,8 @@ Keys and peer configs are never given to the assistant.
 - No UPnP: the WireGuard port must be forwarded by hand. Tailscale needs no forwarding.
 - Inside a Proxmox LXC, WireGuard needs the module loaded on the host, and Tailscale needs `/dev/net/tun` passed in
   (`scripts/proxmox.sh` doesn't add it yet).
+- Access levels are enforced on the home network interface (the default route's, or the one set under Advanced). On a
+  server with a second network card, a "server only" device could still reach the network on that card.
 - If `ufw` or `firewalld` manage the firewall, their rules are left alone; Procyon's chains are inserted first.
 
 ## Development
