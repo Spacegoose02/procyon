@@ -36,7 +36,7 @@ func TestParseRef(t *testing.T) {
 			t.Errorf("%s: got %+v", c.in, r)
 		}
 	}
-	for _, bad := range []string{"", "-x", "Nginx", "a b", "nginx:bad tag", "x/../y", "nginx@sha256:zz", "${IMAGE}"} {
+	for _, bad := range []string{"", "-x", "Nginx", "a b", "nginx:bad tag", "x/../y", "nginx@sha256:zz", "${IMAGE}", "-o.x/foo:1"} {
 		if _, err := ParseRef(bad); err == nil {
 			t.Errorf("%q: expected an error", bad)
 		}
@@ -192,7 +192,7 @@ func (d *fakeDocker) run(_ context.Context, args ...string) (string, error) {
 		b, _ := json.Marshal([]string{"repo@" + d.digests[id]})
 		return string(b), nil
 	case args[0] == "tag":
-		d.tags[args[2]] = args[1]
+		d.tags[args[3]] = args[2]
 		return "", nil
 	case args[0] == "image" && args[1] == "ls":
 		var tags []string

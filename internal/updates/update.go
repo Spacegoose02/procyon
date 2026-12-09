@@ -182,7 +182,7 @@ func (m *Module) rollback(ctx context.Context, r Result, a apps.App, saved []Sav
 	m.markBad(ctx, a.Name, saved)
 	var errs []string
 	for _, s := range saved {
-		if o, err := m.docker(ctx, "tag", s.ID, s.Image); err != nil {
+		if o, err := m.docker(ctx, "tag", "--", s.ID, s.Image); err != nil {
 			errs = append(errs, fmt.Sprintf("restoring %s: %s", s.Image, o))
 		}
 	}
@@ -302,7 +302,7 @@ func (m *Module) imageIDs(ctx context.Context, images []string) []Saved {
 func (m *Module) keep(ctx context.Context, name string, saved []Saved) {
 	m.dropKept(ctx, name)
 	for i, s := range saved {
-		_, _ = m.docker(ctx, "tag", s.ID, rollbackRepo+":"+name+"."+strconv.Itoa(i))
+		_, _ = m.docker(ctx, "tag", "--", s.ID, rollbackRepo+":"+name+"."+strconv.Itoa(i))
 	}
 	m.mu.Lock()
 	m.appState(m.load(), name).Rollback = saved

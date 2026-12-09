@@ -27,7 +27,7 @@ var (
 	repoPartRe = regexp.MustCompile(`^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$`)
 	tagRe      = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$`)
 	digestRe   = regexp.MustCompile(`^sha256:[a-f0-9]{64}$`)
-	hostRe     = regexp.MustCompile(`^[A-Za-z0-9.-]+(?::[0-9]{1,5})?$`)
+	hostRe     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.-]*(?::[0-9]{1,5})?$`)
 )
 
 // ParseRef parses an image reference the way Docker does: no registry means
@@ -101,7 +101,19 @@ func (g *Registry) client() *http.Client {
 	if g.Client != nil {
 		return g.Client
 	}
-	return &http.Client{Timeout: 20 * time.Second}
+	return &http.Client{Timeout: 20 * time.Second, CheckRedirect: httpsOnly}
+}
+
+// httpsOnly stops a registry from redirecting Procyon to plain http (an
+// address on the local network, say). Registries redirect blobs to https CDNs.
+func httpsOnly(req *http.Request, via []*http.Request) error {
+	if req.URL.Scheme != "https" {
+		return errors.New("registry redirected to a non-https address")
+	}
+	if len(via) >= 5 {
+		return errors.New("too many redirects")
+	}
+	return nil
 }
 
 // Digest returns the registry's digest for r's tag.
