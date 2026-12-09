@@ -20,6 +20,8 @@ press Esc then Tab to move out of the editor.
 - Exit with a non-zero code to mark the run as failed. The exit code shows on the page.
 - **Stop after (minutes)** ends a run that takes too long. Leave it empty for no limit.
 - Windows line endings are converted when you save, so pasted scripts work.
+- `procyon notify -level warn -title "Title" "Message"` sends a notification through your channels
+  (see [NOTIFICATIONS](NOTIFICATIONS.md#from-scripts)).
 
 ## When scripts run
 

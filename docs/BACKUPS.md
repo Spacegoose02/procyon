@@ -77,6 +77,8 @@ Restoring never deletes files that aren't in the snapshot.
 - Deleting a backup keeps its snapshots. Removing a repository only removes it from Procyon; the
   data stays and can be added again with the same password.
 - The installer installs `restic` and `rclone` from apt. Skip with `PROCYON_BACKUPS=0`.
+- Each finished backup and restore is logged to Monitoring's event log: an error when it fails, a warning when it
+  finishes with warnings, info otherwise. Set up [Notifications](NOTIFICATIONS.md) to hear about failures.
 
 ## AI assistant tools
 

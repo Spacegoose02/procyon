@@ -48,4 +48,5 @@ cookie. Non-GET requests also require the `X-Procyon: 1` header.
 | POST | /api/password | `{current,next}` |
 | GET | /api/logs/{sources,read,stream,download,problems} | server and container logs, see [LOGS.md](LOGS.md) |
 | GET/PUT | /api/monitor/{now,history,events,alerts} | resource history, events and alerts, see [MONITORING.md](MONITORING.md) |
+| GET/PUT/POST | /api/notify/{settings,test} | notification channels (ntfy, email, Discord, webhook), see [NOTIFICATIONS.md](NOTIFICATIONS.md) |
 | GET/POST | /api/upgrade | check, then apply. The service exits and systemd restarts it |

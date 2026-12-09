@@ -17,7 +17,7 @@ internal/docker/      thin wrapper around the docker CLI (no SDK on purpose)
 internal/gpu/         GPU detection (nvidia-smi, /dev/dri, /dev/kfd)
 internal/config/      settings.json, bcrypt password, in-memory sessions
 internal/store/       templates: built-in set, Catalog (remote sources + cache), Unraid/compose/CasaOS parsers
-internal/<module>/    feature modules (terminal, files, widgets, migrate, network, ai, ...) implementing server.Module
+internal/<module>/    feature modules (terminal, files, widgets, migrate, network, notify, ai, ...) implementing server.Module
 cmd/storegen/         builds and validates store/index.json from store/apps/*.json
 store/                the Procyon Community store: apps/<name>.json + generated index.json
 plugins/              the Procyon Plugins source: index.json + one folder per plugin (docs/PLUGINS.md)
@@ -87,4 +87,6 @@ New features are modules, so they don't collide with each other:
 - Pages must work on a phone: check them at 390 × 844 as well as on a desktop, with no sideways scrolling (see docs/MOBILE.md).
 - Store templates: add `store/apps/<name>.json`, then run `go run ./cmd/storegen` (CI runs `-check`).
 - Plugins in `plugins/`: after editing, run `go test ./internal/plugins -run TestRepoIndex -update` to refresh hashes.
+- Events users should hear about (failures, things that need action) go to Monitoring's event log with
+  `Notify(level, kind, subject, text)`; that is also how they become notifications (docs/NOTIFICATIONS.md). Don't call `internal/notify` directly.
 - Use `Procyon.onLogin` hooks for anything that must wait for a session; plugin scripts load there, and the menu is rebuilt after.

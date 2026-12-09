@@ -65,6 +65,7 @@ var excluded = map[string]bool{
 	pendingFile:            true,
 	resultFile:             true,
 	"network-pending.json": true,
+	"storage-health.json":  true,
 }
 
 const (
@@ -80,7 +81,7 @@ const (
 var excludedPaths = []string{
 	"backups/cache", "backups/logs", "scripts/logs",
 	"monitor/history.json.gz", "monitor/events.json.gz", "monitor/active.json.gz",
-	"ups/history.json.gz",
+	"ups/history.json.gz", "notify/update.json",
 }
 
 // skip reports whether rel (slash-separated, relative to the state folder)

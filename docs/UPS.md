@@ -2,7 +2,7 @@
 
 The **UPS** page watches a battery backup and shuts the server down safely before the battery runs out, like
 Unraid's UPS settings. Battery, runtime and load show on the page, on the dashboard and in Monitoring, and power
-events go to the Monitoring event log and alerts. Backend: `internal/ups`. UI: `web/ups.js`.
+events go to the Monitoring event log and alerts, and out through [Notifications](NOTIFICATIONS.md). Backend: `internal/ups`. UI: `web/ups.js`.
 
 ![UPS](screenshots/34-ups.png)
 
@@ -54,7 +54,7 @@ Before powering off, Procyon:
    VM timeout (default 90 seconds),
 2. stops every running container (`docker stop -t <container timeout>`, default 30 seconds),
 3. stops Samba (`smbd`, `nmbd`) and unmounts the storage pool at `/mnt/user`, then runs `sync`,
-4. saves the event log and runs `systemctl poweroff`.
+4. saves the event log, waits up to 10 seconds for notifications to go out, and runs `systemctl poweroff`.
 
 Once it starts, the shutdown finishes even if power comes back. Each step shows on the UPS page.
 

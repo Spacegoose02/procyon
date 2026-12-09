@@ -4,6 +4,7 @@
 //	procyon upgrade    update to the latest release and exit
 //	procyon version    print the version
 //	procyon reset-2fa  turn off two-factor sign-in for root (lost phone)
+//	procyon notify     send a notification (for scripts): procyon notify [-level warn] [-title T] message
 package main
 
 import (
@@ -14,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/Spacegoose02/procyon/internal/ai"
@@ -28,6 +30,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/migrate"
 	"github.com/Spacegoose02/procyon/internal/monitor"
 	"github.com/Spacegoose02/procyon/internal/network"
+	"github.com/Spacegoose02/procyon/internal/notify"
 	"github.com/Spacegoose02/procyon/internal/plugins"
 	"github.com/Spacegoose02/procyon/internal/proxy"
 	"github.com/Spacegoose02/procyon/internal/scripts"
@@ -74,6 +77,8 @@ func main() {
 		fmt.Printf("Upgraded to %s. Restart with: systemctl restart procyon\n", tag)
 	case "serve":
 		serve()
+	case "notify":
+		os.Exit(notifyCmd())
 	case "reset-2fa":
 		data := flag.String("data", env("PROCYON_DATA", "/var/lib/procyon"), "Procyon state folder")
 		flag.Parse()
@@ -82,7 +87,7 @@ func main() {
 		}
 		fmt.Println("Two-factor sign-in is off for root. Restart with: systemctl restart procyon")
 	default:
-		fmt.Fprintf(os.Stderr, "unknown command %q (try serve, upgrade, version, reset-2fa)\n", cmd)
+		fmt.Fprintf(os.Stderr, "unknown command %q (try serve, upgrade, version, notify, reset-2fa)\n", cmd)
 		os.Exit(2)
 	}
 }
@@ -116,11 +121,31 @@ func serve() {
 		Web:     web.Files,
 	}
 	srv.Modules = append(srv.Modules, &migrate.Module{Apps: srv.Apps, StateDir: filepath.Join(*data, "migrate")})
+	// Monitoring's event log is the event bus: modules log events there, and
+	// each new event is offered to the notification channels.
+	mon := monitor.New(*data, func() string { return cfg.Get().AppDataRoot })
+	notifier := notify.New(*data, version)
+	go notifier.Run(context.Background())
+	mon.Events.OnAdd = func(e monitor.Event) {
+		if e.Kind == "container" && e.Level == "info" {
+			return // containers starting and stopping cleanly
+		}
+		subject := e.Subject
+		if subject == "host" {
+			subject = "" // "Alert" reads better than "Alert: host"
+		}
+		notifier.Send(notify.Message{Level: e.Level, Kind: e.Kind, Subject: subject, Text: e.Text, Time: e.T})
+	}
+	go upgrade.Watch(context.Background(), version, filepath.Join(*data, "notify", "update.json"), nil, func(c *upgrade.Check) {
+		mon.Notify("info", "update", "Procyon", "Procyon "+c.Latest+" is available (this server runs "+c.Current+"). Update in Settings, Updates.")
+	})
 	backupsMod := backups.New(*data, mgr)
+	backupsMod.Events = mon
 	go backupsMod.Scheduler(context.Background())
 	srv.Modules = append(srv.Modules, backupsMod)
 	stor := storageModule(*data)
 	stor.AppData = func() string { return cfg.Get().AppDataRoot }
+	stor.Events = mon
 	go stor.RunSchedule(context.Background()) // SnapRAID sync and scrub
 	srv.Modules = append(srv.Modules, stor)
 	userScripts := scripts.New(*data)
@@ -128,7 +153,6 @@ func serve() {
 	go userScripts.Start(context.Background()) // schedules, at boot, at pool start
 	srv.Modules = append(srv.Modules, userScripts)
 	srv.Modules = append(srv.Modules, files.New(*data, func() string { return cfg.Get().AppDataRoot }))
-	mon := monitor.New(*data, func() string { return cfg.Get().AppDataRoot })
 	go mon.Run(context.Background())
 	srv.Modules = append(srv.Modules, mon)
 	prx, err := proxy.New(*data, mgr, *listen)
@@ -140,8 +164,9 @@ func serve() {
 	go vmMod.RestoreAtBoot(context.Background()) // vfio-pci boot list, and VMs missing from libvirt
 	srv.Modules = append(srv.Modules, vmMod)
 	upsMod := upsModule(*data, stor.PoolPath, mon)
+	upsMod.Flush = func() { mon.Flush(); notifier.Drain(10 * time.Second) } // "shutting down" goes out first
 	go upsMod.RunLoop(context.Background())
-	srv.Modules = append(srv.Modules, upsMod)
+	srv.Modules = append(srv.Modules, upsMod, notifier)
 	plug := plugins.New(*data, func() string { return cfg.Get().AppDataRoot })
 	go plug.StartServices(context.Background()) // e.g. after a configuration restore
 	srv.Modules = append(srv.Modules, plug)
@@ -234,4 +259,42 @@ func upsModule(data, pool string, mon *monitor.Module) *ups.Module {
 	m.PoolPath = pool
 	m.Alerts, m.Flush = mon, mon.Flush
 	return m
+}
+
+// notifyCmd sends a notification to the configured channels, for User
+// Scripts and cron jobs. It reads the settings itself, so it works while
+// the service is stopped.
+func notifyCmd() int {
+	data := flag.String("data", env("PROCYON_DATA", "/var/lib/procyon"), "Procyon state folder")
+	level := flag.String("level", "info", "info, warn or err")
+	title := flag.String("title", "", "headline (default: Script)")
+	flag.Usage = func() {
+		fmt.Fprintln(os.Stderr, "usage: procyon notify [-level info|warn|err] [-title TEXT] MESSAGE")
+		flag.PrintDefaults()
+	}
+	flag.Parse()
+	text := strings.TrimSpace(strings.Join(flag.Args(), " "))
+	if text == "" || len(text) > 4000 || len(*title) > 200 {
+		flag.Usage()
+		return 2
+	}
+	if *level != "info" && *level != "warn" && *level != "err" {
+		fmt.Fprintln(os.Stderr, "level must be info, warn or err")
+		return 2
+	}
+	if _, err := notify.Load(*data); err != nil {
+		fmt.Fprintln(os.Stderr, "no notification channels are set up (Settings, Notifications):", err)
+		return 1
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	n, err := notify.New(*data, version).SendNow(ctx, notify.Message{Level: *level, Kind: "script", Title: *title, Text: text})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	if n == 0 {
+		fmt.Fprintln(os.Stderr, "no channel accepts this level and kind; nothing was sent")
+	}
+	return 0
 }
