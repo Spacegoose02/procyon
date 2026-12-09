@@ -1,0 +1,144 @@
+{
+  "id": "books",
+  "title": "Books and audiobooks",
+  "category": "Media",
+  "icon": "https://raw.githubusercontent.com/selfhst/icons/main/png/audiobookshelf.png",
+  "description": "A family library for ebooks, comics, audiobooks and podcasts. Bookbandit reads your ebooks and comics, and Audiobookshelf plays audiobooks and podcasts with progress synced between devices. Both use one folder under media/, shared over SMB so you can drop books in from any computer.",
+  "paths": [
+    {
+      "key": "DATA",
+      "label": "Data folder",
+      "desc": "Books go in media/books, audiobooks in media/audiobooks and podcasts in media/podcasts. The same folder as the Media server bundle works.",
+      "default": "{{POOL}}/data"
+    }
+  ],
+  "folders": [
+    "{{DATA}}/media",
+    "{{DATA}}/media/books",
+    "{{DATA}}/media/audiobooks",
+    "{{DATA}}/media/podcasts"
+  ],
+  "shares": [
+    {
+      "name": "media",
+      "path": "{{DATA}}/media",
+      "comment": "Movies, TV, music and books"
+    }
+  ],
+  "network": "media",
+  "apps": [
+    {
+      "name": "bookbandit",
+      "title": "Bookbandit",
+      "image": "ghcr.io/spacegoose02/bookbandit:latest",
+      "icon": "https://raw.githubusercontent.com/Spacegoose02/bookbandit/main/docker/unraid/bookbandit.png",
+      "description": "Family book library and reader for ebooks and comics.",
+      "role": "Ebooks and comics",
+      "default": true,
+      "webuiPort": 8085,
+      "ports": [
+        {
+          "host": 8085,
+          "container": 8080,
+          "protocol": "tcp",
+          "label": "Web UI"
+        }
+      ],
+      "volumes": [
+        {
+          "host": "{{APPDATA}}/bookbandit",
+          "container": "/config",
+          "label": "Config"
+        },
+        {
+          "host": "{{DATA}}/media/books",
+          "container": "/books",
+          "label": "Books"
+        },
+        {
+          "host": "{{DATA}}/media/audiobooks",
+          "container": "/audiobooks",
+          "label": "Audiobooks"
+        }
+      ],
+      "env": [
+        {
+          "key": "PUID",
+          "value": "{{PUID}}",
+          "label": "User ID"
+        },
+        {
+          "key": "PGID",
+          "value": "{{PGID}}",
+          "label": "Group ID"
+        },
+        {
+          "key": "UMASK",
+          "value": "002",
+          "label": "UMASK"
+        },
+        {
+          "key": "TZ",
+          "value": "{{TZ}}",
+          "label": "Timezone"
+        }
+      ],
+      "notes": [
+        {
+          "text": "open it and create the first (admin) account, then add family members."
+        }
+      ]
+    },
+    {
+      "name": "audiobookshelf",
+      "title": "Audiobookshelf",
+      "image": "ghcr.io/advplyr/audiobookshelf:latest",
+      "icon": "https://raw.githubusercontent.com/selfhst/icons/main/png/audiobookshelf.png",
+      "description": "Audiobook and podcast server with phone apps.",
+      "role": "Audiobooks and podcasts",
+      "default": true,
+      "webuiPort": 13378,
+      "ports": [
+        {
+          "host": 13378,
+          "container": 80,
+          "protocol": "tcp",
+          "label": "Web UI"
+        }
+      ],
+      "volumes": [
+        {
+          "host": "{{APPDATA}}/audiobookshelf/config",
+          "container": "/config",
+          "label": "Config"
+        },
+        {
+          "host": "{{APPDATA}}/audiobookshelf/metadata",
+          "container": "/metadata",
+          "label": "Metadata"
+        },
+        {
+          "host": "{{DATA}}/media/audiobooks",
+          "container": "/audiobooks",
+          "label": "Audiobooks"
+        },
+        {
+          "host": "{{DATA}}/media/podcasts",
+          "container": "/podcasts",
+          "label": "Podcasts"
+        }
+      ],
+      "env": [
+        {
+          "key": "TZ",
+          "value": "{{TZ}}"
+        }
+      ],
+      "notes": [
+        {
+          "text": "create the root user, then add libraries for /audiobooks and /podcasts."
+        }
+      ]
+    }
+  ]
+}

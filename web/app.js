@@ -256,6 +256,7 @@ async function storePage(view) {
       h("div", { style: "display:flex;gap:8px" },
         h("input", { placeholder: "Search apps…", style: "max-width:240px", oninput: (e) => { q = e.target.value.toLowerCase(); draw(); } }),
         catSel,
+        Procyon.pages.bundles ? h("a", { class: "btn", href: "#/bundles" }, "App Bundles") : null,
         h("button", { class: "btn", onclick: async (e) => { e.target.disabled = true; await loadTemplates(true); route(); } }, "Refresh"))),
     tabs, ...errs, importBox(), h("p", {}, count), grid);
 }

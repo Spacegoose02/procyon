@@ -1,0 +1,460 @@
+{
+  "id": "media-server",
+  "title": "Media server",
+  "category": "Media",
+  "icon": "https://raw.githubusercontent.com/selfhst/icons/main/png/jellyfin.png",
+  "description": "Watch your movies and TV anywhere, and have new episodes and films downloaded for you. Jellyfin plays your library; Sonarr (TV) and Radarr (movies) find releases through Prowlarr and send them to qBittorrent. Every app sees the same /data folder, so finished downloads are hardlinked into the library instead of copied, and the apps reach each other by name on a shared network.",
+  "paths": [
+    {
+      "key": "DATA",
+      "label": "Data folder",
+      "desc": "Holds media/ (your library) and torrents/ (downloads). Put it on the storage pool so hardlinks work.",
+      "default": "{{POOL}}/data"
+    }
+  ],
+  "folders": [
+    "{{DATA}}/media",
+    "{{DATA}}/media/movies",
+    "{{DATA}}/media/tv",
+    "{{DATA}}/media/music",
+    "{{DATA}}/torrents",
+    "{{DATA}}/torrents/movies",
+    "{{DATA}}/torrents/tv",
+    "{{DATA}}/torrents/music"
+  ],
+  "shares": [
+    {
+      "name": "media",
+      "path": "{{DATA}}/media",
+      "comment": "Movies, TV and music"
+    }
+  ],
+  "network": "media",
+  "apps": [
+    {
+      "name": "jellyfin",
+      "title": "Jellyfin",
+      "image": "lscr.io/linuxserver/jellyfin:latest",
+      "icon": "https://raw.githubusercontent.com/selfhst/icons/main/png/jellyfin.png",
+      "description": "Free media server: stream your library to TVs, phones and browsers.",
+      "webuiPort": 8096,
+      "role": "Plays your movies, TV and music",
+      "default": true,
+      "ports": [
+        {
+          "host": 8096,
+          "container": 8096,
+          "protocol": "tcp",
+          "label": "Web UI"
+        }
+      ],
+      "volumes": [
+        {
+          "host": "{{APPDATA}}/jellyfin",
+          "container": "/config",
+          "label": "Config"
+        },
+        {
+          "host": "{{DATA}}/media",
+          "container": "/data/media",
+          "label": "Media"
+        }
+      ],
+      "env": [
+        {
+          "key": "PUID",
+          "value": "{{PUID}}",
+          "label": "User ID"
+        },
+        {
+          "key": "PGID",
+          "value": "{{PGID}}",
+          "label": "Group ID"
+        },
+        {
+          "key": "TZ",
+          "value": "{{TZ}}",
+          "label": "Timezone"
+        }
+      ],
+      "hwaccel": true,
+      "notes": [
+        {
+          "text": "open it, create your account, and add libraries for /data/media/movies, /data/media/tv and /data/media/music."
+        }
+      ]
+    },
+    {
+      "name": "sonarr",
+      "title": "Sonarr",
+      "image": "lscr.io/linuxserver/sonarr:latest",
+      "icon": "https://raw.githubusercontent.com/selfhst/icons/main/png/sonarr.png",
+      "description": "Watches for new episodes of your shows, sends them to the download client and files them into your library.",
+      "webuiPort": 8989,
+      "role": "Finds and organizes TV shows",
+      "default": true,
+      "ports": [
+        {
+          "host": 8989,
+          "container": 8989,
+          "protocol": "tcp",
+          "label": "Web UI"
+        }
+      ],
+      "volumes": [
+        {
+          "host": "{{APPDATA}}/sonarr",
+          "container": "/config",
+          "label": "Config"
+        },
+        {
+          "host": "{{DATA}}",
+          "container": "/data",
+          "label": "Data",
+          "desc": "Media and downloads in one folder, so finished downloads are hardlinked into the library instead of copied."
+        }
+      ],
+      "env": [
+        {
+          "key": "PUID",
+          "value": "{{PUID}}",
+          "label": "User ID"
+        },
+        {
+          "key": "PGID",
+          "value": "{{PGID}}",
+          "label": "Group ID"
+        },
+        {
+          "key": "TZ",
+          "value": "{{TZ}}",
+          "label": "Timezone"
+        }
+      ],
+      "notes": [
+        {
+          "text": "Settings → Media Management → Root Folders: add /data/media/tv."
+        },
+        {
+          "text": "Settings → Download Clients → add qBittorrent: host qbittorrent, port 8080, your qBittorrent user name and password, category tv.",
+          "needs": [
+            "qbittorrent"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "radarr",
+      "title": "Radarr",
+      "image": "lscr.io/linuxserver/radarr:latest",
+      "icon": "https://raw.githubusercontent.com/selfhst/icons/main/png/radarr.png",
+      "description": "Like Sonarr, for movies.",
+      "webuiPort": 7878,
+      "role": "Finds and organizes movies",
+      "default": true,
+      "ports": [
+        {
+          "host": 7878,
+          "container": 7878,
+          "protocol": "tcp",
+          "label": "Web UI"
+        }
+      ],
+      "volumes": [
+        {
+          "host": "{{APPDATA}}/radarr",
+          "container": "/config",
+          "label": "Config"
+        },
+        {
+          "host": "{{DATA}}",
+          "container": "/data",
+          "label": "Data",
+          "desc": "Media and downloads in one folder, so finished downloads are hardlinked into the library instead of copied."
+        }
+      ],
+      "env": [
+        {
+          "key": "PUID",
+          "value": "{{PUID}}",
+          "label": "User ID"
+        },
+        {
+          "key": "PGID",
+          "value": "{{PGID}}",
+          "label": "Group ID"
+        },
+        {
+          "key": "TZ",
+          "value": "{{TZ}}",
+          "label": "Timezone"
+        }
+      ],
+      "notes": [
+        {
+          "text": "Settings → Media Management → Root Folders: add /data/media/movies."
+        },
+        {
+          "text": "Settings → Download Clients → add qBittorrent: host qbittorrent, port 8080, category movies.",
+          "needs": [
+            "qbittorrent"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "prowlarr",
+      "title": "Prowlarr",
+      "image": "lscr.io/linuxserver/prowlarr:latest",
+      "icon": "https://raw.githubusercontent.com/selfhst/icons/main/png/prowlarr.png",
+      "description": "One place to add indexers; it passes them to Sonarr, Radarr and Lidarr.",
+      "webuiPort": 9696,
+      "role": "Manages indexers for the others",
+      "default": true,
+      "ports": [
+        {
+          "host": 9696,
+          "container": 9696,
+          "protocol": "tcp",
+          "label": "Web UI"
+        }
+      ],
+      "volumes": [
+        {
+          "host": "{{APPDATA}}/prowlarr",
+          "container": "/config",
+          "label": "Config"
+        }
+      ],
+      "env": [
+        {
+          "key": "PUID",
+          "value": "{{PUID}}",
+          "label": "User ID"
+        },
+        {
+          "key": "PGID",
+          "value": "{{PGID}}",
+          "label": "Group ID"
+        },
+        {
+          "key": "TZ",
+          "value": "{{TZ}}",
+          "label": "Timezone"
+        }
+      ],
+      "notes": [
+        {
+          "text": "add your indexers. Then Settings → Apps → add Sonarr: Prowlarr server http://prowlarr:9696, Sonarr server http://sonarr:8989 and Sonarr's API key (Sonarr → Settings → General).",
+          "needs": [
+            "sonarr"
+          ]
+        },
+        {
+          "text": "Settings → Apps → add Radarr the same way, with Radarr server http://radarr:7878.",
+          "needs": [
+            "radarr"
+          ]
+        },
+        {
+          "text": "Settings → Apps → add Lidarr the same way, with Lidarr server http://lidarr:8686.",
+          "needs": [
+            "lidarr"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "qbittorrent",
+      "title": "qBittorrent",
+      "image": "lscr.io/linuxserver/qbittorrent:latest",
+      "icon": "https://raw.githubusercontent.com/selfhst/icons/main/png/qbittorrent.png",
+      "description": "BitTorrent client with a web UI.",
+      "webuiPort": 8080,
+      "role": "Downloads",
+      "default": true,
+      "ports": [
+        {
+          "host": 8080,
+          "container": 8080,
+          "protocol": "tcp",
+          "label": "Web UI"
+        },
+        {
+          "host": 6881,
+          "container": 6881,
+          "protocol": "tcp",
+          "label": "Torrenting"
+        },
+        {
+          "host": 6881,
+          "container": 6881,
+          "protocol": "udp",
+          "label": "Torrenting (UDP)"
+        }
+      ],
+      "volumes": [
+        {
+          "host": "{{APPDATA}}/qbittorrent",
+          "container": "/config",
+          "label": "Config"
+        },
+        {
+          "host": "{{DATA}}/torrents",
+          "container": "/data/torrents",
+          "label": "Downloads"
+        }
+      ],
+      "env": [
+        {
+          "key": "PUID",
+          "value": "{{PUID}}",
+          "label": "User ID"
+        },
+        {
+          "key": "PGID",
+          "value": "{{PGID}}",
+          "label": "Group ID"
+        },
+        {
+          "key": "TZ",
+          "value": "{{TZ}}",
+          "label": "Timezone"
+        },
+        {
+          "key": "WEBUI_PORT",
+          "value": "8080"
+        },
+        {
+          "key": "TORRENTING_PORT",
+          "value": "6881"
+        }
+      ],
+      "notes": [
+        {
+          "text": "the first start prints a temporary password for the user admin in its log (the Logs button on the dashboard). Sign in, then Tools → Options → WebUI: set your own password, and Downloads: set Default Save Path to /data/torrents."
+        }
+      ]
+    },
+    {
+      "name": "bazarr",
+      "title": "Bazarr",
+      "image": "lscr.io/linuxserver/bazarr:latest",
+      "icon": "https://raw.githubusercontent.com/selfhst/icons/main/png/bazarr.png",
+      "description": "Finds subtitles for everything Sonarr and Radarr bring in.",
+      "webuiPort": 6767,
+      "role": "Downloads subtitles",
+      "default": false,
+      "ports": [
+        {
+          "host": 6767,
+          "container": 6767,
+          "protocol": "tcp",
+          "label": "Web UI"
+        }
+      ],
+      "volumes": [
+        {
+          "host": "{{APPDATA}}/bazarr",
+          "container": "/config",
+          "label": "Config"
+        },
+        {
+          "host": "{{DATA}}/media",
+          "container": "/data/media",
+          "label": "Media"
+        }
+      ],
+      "env": [
+        {
+          "key": "PUID",
+          "value": "{{PUID}}",
+          "label": "User ID"
+        },
+        {
+          "key": "PGID",
+          "value": "{{PGID}}",
+          "label": "Group ID"
+        },
+        {
+          "key": "TZ",
+          "value": "{{TZ}}",
+          "label": "Timezone"
+        }
+      ],
+      "notes": [
+        {
+          "text": "Settings → Sonarr: address sonarr, port 8989 and Sonarr's API key.",
+          "needs": [
+            "sonarr"
+          ]
+        },
+        {
+          "text": "Settings → Radarr: address radarr, port 7878 and Radarr's API key.",
+          "needs": [
+            "radarr"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "lidarr",
+      "title": "Lidarr",
+      "image": "lscr.io/linuxserver/lidarr:latest",
+      "icon": "https://raw.githubusercontent.com/selfhst/icons/main/png/lidarr.png",
+      "description": "Like Sonarr, for music.",
+      "webuiPort": 8686,
+      "role": "Finds and organizes music",
+      "default": false,
+      "ports": [
+        {
+          "host": 8686,
+          "container": 8686,
+          "protocol": "tcp",
+          "label": "Web UI"
+        }
+      ],
+      "volumes": [
+        {
+          "host": "{{APPDATA}}/lidarr",
+          "container": "/config",
+          "label": "Config"
+        },
+        {
+          "host": "{{DATA}}",
+          "container": "/data",
+          "label": "Data",
+          "desc": "Media and downloads in one folder, so finished downloads are hardlinked into the library instead of copied."
+        }
+      ],
+      "env": [
+        {
+          "key": "PUID",
+          "value": "{{PUID}}",
+          "label": "User ID"
+        },
+        {
+          "key": "PGID",
+          "value": "{{PGID}}",
+          "label": "Group ID"
+        },
+        {
+          "key": "TZ",
+          "value": "{{TZ}}",
+          "label": "Timezone"
+        }
+      ],
+      "notes": [
+        {
+          "text": "Settings → Media Management → Root Folders: add /data/media/music."
+        },
+        {
+          "text": "Settings → Download Clients → add qBittorrent: host qbittorrent, port 8080, category music.",
+          "needs": [
+            "qbittorrent"
+          ]
+        }
+      ]
+    }
+  ]
+}

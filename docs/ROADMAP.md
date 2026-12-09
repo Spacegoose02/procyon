@@ -51,6 +51,11 @@ Each step ships something usable on its own.
   starter apps. **Done**, see [WELCOME](WELCOME.md).
 - **Phone layout:** every page works on a phone (a drawer menu, touch-sized controls), and Procyon installs as an
   app (web app manifest and icons). **Done**, see [MOBILE](MOBILE.md).
+- **One-click app bundles:** a media server (Jellyfin, Sonarr, Radarr, Prowlarr, qBittorrent, optional Bazarr and
+  Lidarr) and a books and audiobooks bundle, with the data folder, container paths, network, folder owners and an
+  SMB share wired up. **Done**, see [BUNDLES](BUNDLES.md). Next: set the apps' own links automatically (pre-seeded
+  API keys, root folders, download client, Prowlarr apps), and bundles served from the store index so new ones
+  reach servers without a release.
 
 ## Power
 - **UPS support (done, see [UPS](UPS.md)):** USB UPS through NUT, network NUT and apcupsd, status and history,
