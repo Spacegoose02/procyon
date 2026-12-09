@@ -6,7 +6,7 @@
 #
 # Options (environment variables or flags):
 #   PROCYON_VERSION=v0.1.0     install a specific release instead of the latest
-#   PROCYON_PORT=80            web UI port (falls back to 8080 if 80 is taken)
+#   PROCYON_PORT=80            web UI port (if taken, the first free one from 8080 up is used)
 #   PROCYON_GITHUB_TOKEN=...   only needed while the GitHub repo is private
 #   PROCYON_SAMBA=0            skip installing Samba (SMB file sharing)
 #   PROCYON_BACKUPS=0          skip installing restic and rclone (Backups)
@@ -169,12 +169,21 @@ elif [ -n "${PROCYON_PORT:-}" ]; then PROCYON_LISTEN=""; fi
 TOKEN="${PROCYON_GITHUB_TOKEN:-}"
 
 port_in_use() { ss -ltnH "sport = :$1" 2>/dev/null | grep -q . ; }
+# First free port: the one asked for, then 8080, then 8081-8099, then 18080-18099.
+pick_port() {
+  local p
+  for p in "$@" 8080 $(seq 8081 8099) $(seq 18080 18099); do
+    port_in_use "$p" || { echo "$p"; return 0; }
+  done
+  return 1
+}
 if [ -z "${PROCYON_LISTEN:-}" ]; then
   PORT="${PROCYON_PORT:-80}"
+  case "$PORT" in ''|*[!0-9]*) die "PROCYON_PORT must be a number, got '$PORT'." ;; esac
   if port_in_use "$PORT" && ! systemctl is-active --quiet procyon; then
-    warn "Port $PORT is already in use (CasaOS or another web server?). Using 8080 instead."
-    PORT=8080
-    port_in_use "$PORT" && die "Port 8080 is also in use. Re-run with PROCYON_PORT=<free port>."
+    WANTED="$PORT"
+    PORT="$(pick_port "$PORT")" || die "No free port found between 8080 and 18099. Re-run with PROCYON_PORT=<free port>."
+    warn "Port $WANTED is already in use (CasaOS or another web server?). Using port $PORT instead."
   fi
   PROCYON_LISTEN=":$PORT"
 fi

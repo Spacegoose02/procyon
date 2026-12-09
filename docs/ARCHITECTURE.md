@@ -24,7 +24,9 @@ Browser ──HTTP──▶ procyon (Go, systemd, root)
 - **A built-in reverse proxy instead of a proxy container.** Procyon already owns port 80, so routing by hostname
   in the same process avoids a port handover and a second web server to configure. Certificates use
   `golang.org/x/crypto/acme`, which is part of an allowed dependency.
-- **In-memory sessions.** Restarting the service logs everyone out. That's acceptable for a single-admin box and needs no session store.
+- **Sessions in a file.** Sign-ins are kept in `<data>/sessions.json` (mode 0600), so a restart or an upgrade doesn't
+  sign anyone out. The file holds the SHA-256 of each token and its expiry, never the token, so reading it doesn't let
+  anyone sign in. Changing the password clears it. Configuration backups leave it out.
 
 ## API
 

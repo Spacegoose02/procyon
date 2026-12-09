@@ -13,6 +13,8 @@ import (
 	"sync"
 	"time"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/Spacegoose02/procyon/internal/apps"
 	"github.com/Spacegoose02/procyon/internal/docker"
 )
@@ -27,6 +29,7 @@ type Module struct {
 	run    func(ctx context.Context, args ...string) (string, error)
 	save   func(ctx context.Context, a *apps.App) (string, error)
 	action func(ctx context.Context, name, action string) (string, error)
+	sleep  func(time.Duration) // between pull attempts
 
 	mu sync.Mutex // one migration at a time
 }
@@ -47,7 +50,37 @@ type Candidate struct {
 	Error      string    `json:"error,omitempty"`
 	Warnings   []string  `json:"warnings,omitempty"`
 	App        *apps.App `json:"app,omitempty"`
+	// LastError is why the last attempt failed, and LastStage where:
+	// "pull" (the CasaOS copy was never touched) or "start" (it was put
+	// back). The app can be tried again; a success clears both.
+	LastError   string     `json:"lastError,omitempty"`
+	LastStage   string     `json:"lastStage,omitempty"`
+	LastAttempt *time.Time `json:"lastAttempt,omitempty"`
 }
+
+// Attempt is written to StateDir/attempts/<name>.json when a migration fails.
+type Attempt struct {
+	Stage string    `json:"stage"`
+	Error string    `json:"error"`
+	At    time.Time `json:"at"`
+}
+
+// PullError means an image couldn't be downloaded. Nothing was changed:
+// the CasaOS copy is still as it was, and the app can be retried.
+type PullError struct {
+	Image string
+	Err   error
+}
+
+func (e *PullError) Error() string {
+	return fmt.Sprintf("couldn't download %s: %v. The CasaOS copy was left as it was; try again later, "+
+		"or add a registry login in Settings if the image is private", e.Image, e.Err)
+}
+
+func (e *PullError) Unwrap() error { return e.Err }
+
+// pullDelays are the waits before each pull try: a flaky connection gets three.
+var pullDelays = []time.Duration{0, 3 * time.Second, 10 * time.Second}
 
 // Record is written to StateDir/<name>.json after a successful migration.
 type Record struct {
@@ -140,6 +173,9 @@ func (m *Module) inspect(ctx context.Context, path string) Candidate {
 		c.Status = "migrated"
 		return c
 	}
+	if at, ok := m.attempt(c.Name); ok {
+		c.LastError, c.LastStage, c.LastAttempt = at.Error, at.Stage, &at.At
+	}
 	if _, err := m.Apps.Get(c.Name); err == nil {
 		c.Status, c.Error = "conflict", fmt.Sprintf("Procyon already has an app named %q", c.Name)
 		return c
@@ -202,6 +238,21 @@ func (m *Module) Migrate(ctx context.Context, name string) (string, error) {
 	case c.Status != "ready":
 		return "", fmt.Errorf("%s can't be migrated: %s", name, firstNonEmpty(c.Error, c.Status))
 	}
+	out, err := m.migrate(ctx, c)
+	if err != nil {
+		stage := "start"
+		var pe *PullError
+		if errors.As(err, &pe) {
+			stage = "pull"
+		}
+		_ = m.writeAttempt(c.Name, Attempt{Stage: stage, Error: err.Error(), At: time.Now().UTC()})
+		return out, err
+	}
+	m.clearAttempt(c.Name)
+	return out, nil
+}
+
+func (m *Module) migrate(ctx context.Context, c *Candidate) (string, error) {
 	wasRunning := c.State == "running" || c.State == "partial"
 	var log strings.Builder
 	step := func(title, out string) {
@@ -209,6 +260,12 @@ func (m *Module) Migrate(ctx context.Context, name string) (string, error) {
 		if out != "" {
 			log.WriteString(out + "\n")
 		}
+	}
+
+	// 0. Make sure every image is on this server before CasaOS is touched,
+	// so a failed download costs no downtime.
+	if err := m.ensureImages(ctx, imagesOf(c.App), step); err != nil {
+		return log.String(), err
 	}
 
 	// 1. Stop the CasaOS copy so the ports and container names are free.
@@ -259,6 +316,135 @@ func (m *Module) Migrate(ctx context.Context, name string) (string, error) {
 	return log.String(), nil
 }
 
+// imagesOf lists the images an app needs: its image, or every service's
+// image in a stack, in order and without repeats.
+func imagesOf(a *apps.App) []string {
+	if a == nil {
+		return nil
+	}
+	if !a.IsStack() {
+		if a.Image == "" {
+			return nil
+		}
+		return []string{a.Image}
+	}
+	var doc struct {
+		Services map[string]struct {
+			Image string `yaml:"image"`
+		} `yaml:"services"`
+	}
+	if yaml.Unmarshal([]byte(a.Compose), &doc) != nil {
+		return nil // compose up reports it with a better message
+	}
+	seen := map[string]bool{}
+	var out []string
+	for _, name := range sortedServiceNames(doc.Services) {
+		img := strings.TrimSpace(doc.Services[name].Image)
+		if img != "" && !seen[img] {
+			seen[img] = true
+			out = append(out, img)
+		}
+	}
+	return out
+}
+
+func sortedServiceNames[V any](m map[string]V) []string {
+	names := make([]string, 0, len(m))
+	for k := range m {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// ensureImages pulls each image that isn't on this server yet, with a few
+// tries. Registry logins saved in Settings apply, because the docker CLI
+// reads them.
+func (m *Module) ensureImages(ctx context.Context, images []string, step func(title, out string)) error {
+	for _, img := range images {
+		if strings.HasPrefix(img, "-") {
+			return &PullError{Image: img, Err: errors.New("not a valid image name")}
+		}
+		if _, err := m.docker(ctx, "image", "inspect", "--format", "{{.Id}}", img); err == nil {
+			continue
+		}
+		var last error
+		for i, d := range pullDelays {
+			if d > 0 {
+				m.wait(d)
+			}
+			if ctx.Err() != nil {
+				return &PullError{Image: img, Err: ctx.Err()}
+			}
+			out, err := m.docker(ctx, "pull", img)
+			title := "Downloading " + img
+			if i > 0 {
+				title += fmt.Sprintf(" (try %d of %d)", i+1, len(pullDelays))
+			}
+			step(title, tail(out, 5))
+			if err == nil {
+				last = nil
+				break
+			}
+			last = err
+		}
+		if last != nil {
+			return &PullError{Image: img, Err: last}
+		}
+	}
+	return nil
+}
+
+func (m *Module) wait(d time.Duration) {
+	if m.sleep != nil {
+		m.sleep(d)
+		return
+	}
+	time.Sleep(d)
+}
+
+// tail keeps the last n lines of pull progress output.
+func tail(s string, n int) string {
+	lines := strings.Split(strings.TrimSpace(s), "\n")
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return strings.Join(lines, "\n")
+}
+
+func (m *Module) attemptPath(name string) string {
+	return filepath.Join(m.StateDir, "attempts", name+".json")
+}
+
+func (m *Module) attempt(name string) (Attempt, bool) {
+	var a Attempt
+	if m.StateDir == "" {
+		return a, false
+	}
+	b, err := os.ReadFile(m.attemptPath(name))
+	if err != nil || json.Unmarshal(b, &a) != nil {
+		return a, false
+	}
+	return a, true
+}
+
+func (m *Module) writeAttempt(name string, a Attempt) error {
+	if m.StateDir == "" {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(m.attemptPath(name)), 0o755); err != nil {
+		return err
+	}
+	b, _ := json.MarshalIndent(a, "", "  ")
+	return os.WriteFile(m.attemptPath(name), b, 0o644)
+}
+
+func (m *Module) clearAttempt(name string) {
+	if m.StateDir != "" {
+		_ = os.Remove(m.attemptPath(name))
+	}
+}
+
 func (m *Module) recordPath(name string) string {
 	return filepath.Join(m.StateDir, name+".json")
 }
@@ -300,11 +486,16 @@ func (m *Module) handleMigrate(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 20*time.Minute)
 	defer cancel()
 	out, err := m.Migrate(ctx, r.PathValue("name"))
+	var pe *PullError
 	switch {
 	case errors.Is(err, apps.ErrNotFound):
 		writeJSON(w, 404, map[string]string{"error": "no CasaOS app with that name"})
+	case errors.As(err, &pe):
+		// 502: the registry, not Procyon, failed. stage tells the UI that
+		// CasaOS was never touched, so the app can simply be retried.
+		writeJSON(w, 502, map[string]string{"error": err.Error(), "output": out, "stage": "pull", "image": pe.Image})
 	case err != nil:
-		writeJSON(w, 500, map[string]string{"error": err.Error(), "output": out})
+		writeJSON(w, 500, map[string]string{"error": err.Error(), "output": out, "stage": "start"})
 	default:
 		writeJSON(w, 200, map[string]string{"output": out})
 	}

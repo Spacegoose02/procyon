@@ -47,6 +47,9 @@ Each step ships something usable on its own.
 - Later, after v0.3 storage: a USB-boot, run-from-RAM live image with config on the stick (see docs/ISO.md).
 
 ## Easier setup
+- **Install and migration reliability (done):** the installer picks a free port when 80 is taken, the CasaOS migration
+  skips an app whose image download fails and lets you retry it, registry logins for private images
+  ([REGISTRIES](REGISTRIES.md)), and sign-ins that survive restarts.
 - **Welcome wizard** after the first password: server name, timezone, network check, storage, AI assistant and
   starter apps. **Done**, see [WELCOME](WELCOME.md).
 - **Phone layout:** every page works on a phone (a drawer menu, touch-sized controls), and Procyon installs as an

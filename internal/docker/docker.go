@@ -26,6 +26,22 @@ func Run(ctx context.Context, args ...string) (string, error) {
 	return s, nil
 }
 
+// RunInput is Run with stdin, for secrets such as `docker login
+// --password-stdin` that must not appear in the process list.
+func RunInput(ctx context.Context, stdin string, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, "docker", args...)
+	cmd.Stdin = strings.NewReader(stdin)
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &out
+	err := cmd.Run()
+	s := strings.TrimSpace(out.String())
+	if err != nil {
+		return s, fmt.Errorf("%s (%v)", lastLine(s), err)
+	}
+	return s, nil
+}
+
 // Compose runs `docker compose -p <project> -f <file> <args...>`.
 func Compose(ctx context.Context, project, file string, args ...string) (string, error) {
 	full := append([]string{"compose", "-p", project, "-f", file}, args...)

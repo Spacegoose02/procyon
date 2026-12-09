@@ -3,6 +3,7 @@ package config
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -33,10 +34,14 @@ type Settings struct {
 
 // Store loads and saves settings and tracks login sessions.
 type Store struct {
-	path     string
-	mu       sync.Mutex
-	s        Settings
-	sessions map[string]time.Time
+	path string
+	mu   sync.Mutex
+	s    Settings
+	// sessions maps the SHA-256 of each session token to its expiry. They
+	// are saved to sessionsFile so a restart or upgrade doesn't sign anyone
+	// out. Only hashes are stored: the file can't be used to sign in.
+	sessions     map[string]time.Time
+	sessionsPath string
 	// Two-factor: the secret being set up, the last TOTP step used (so a
 	// code works once), and a clock for tests.
 	pendingTOTP string
@@ -50,9 +55,15 @@ type Store struct {
 // SessionTTL is how long a login lasts.
 const SessionTTL = 7 * 24 * time.Hour
 
+// SessionsFile holds the live sessions (token hashes and expiry) in the
+// data folder. Configuration backups leave it out.
+const SessionsFile = "sessions.json"
+
 // Load reads settings from dataDir, creating defaults on first run.
 func Load(dataDir, defaultAppData string) (*Store, error) {
-	st := &Store{path: filepath.Join(dataDir, "config.json"), sessions: map[string]time.Time{}}
+	st := &Store{path: filepath.Join(dataDir, "config.json"), sessions: map[string]time.Time{},
+		sessionsPath: filepath.Join(dataDir, SessionsFile)}
+	st.loadSessions()
 	b, err := os.ReadFile(st.path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
@@ -164,6 +175,9 @@ func (st *Store) SetPassword(current, next string) error {
 	}
 	st.s.PasswordHash = string(h)
 	st.sessions = map[string]time.Time{} // log out everywhere
+	if err := st.saveSessionsLocked(); err != nil {
+		return err
+	}
 	return st.saveLocked()
 }
 
@@ -202,20 +216,68 @@ func (st *Store) newSessionLocked() string {
 	b := make([]byte, 32)
 	_, _ = rand.Read(b)
 	tok := hex.EncodeToString(b)
-	st.sessions[tok] = time.Now().Add(SessionTTL)
+	st.sessions[hashToken(tok)] = time.Now().Add(SessionTTL)
+	_ = st.saveSessionsLocked() // a failed write only costs a sign-in after a restart
 	return tok
+}
+
+func hashToken(tok string) string {
+	sum := sha256.Sum256([]byte(tok))
+	return hex.EncodeToString(sum[:])
+}
+
+// loadSessions reads the saved sessions, dropping expired ones. A missing
+// or unreadable file just means nobody is signed in.
+func (st *Store) loadSessions() {
+	b, err := os.ReadFile(st.sessionsPath)
+	if err != nil {
+		return
+	}
+	var saved map[string]time.Time
+	if json.Unmarshal(b, &saved) != nil {
+		return
+	}
+	now := time.Now()
+	for h, exp := range saved {
+		if len(h) == sha256.Size*2 && now.Before(exp) && exp.Before(now.Add(SessionTTL+time.Minute)) {
+			st.sessions[h] = exp
+		}
+	}
+}
+
+func (st *Store) saveSessionsLocked() error {
+	if st.sessionsPath == "" {
+		return nil
+	}
+	now := time.Now()
+	for h, exp := range st.sessions {
+		if now.After(exp) {
+			delete(st.sessions, h)
+		}
+	}
+	if err := os.MkdirAll(filepath.Dir(st.sessionsPath), 0o700); err != nil {
+		return err
+	}
+	b, _ := json.Marshal(st.sessions)
+	tmp := st.sessionsPath + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, st.sessionsPath)
 }
 
 // Valid reports whether a session token is live.
 func (st *Store) Valid(tok string) bool {
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	exp, ok := st.sessions[tok]
+	h := hashToken(tok)
+	exp, ok := st.sessions[h]
 	if !ok {
 		return false
 	}
 	if time.Now().After(exp) {
-		delete(st.sessions, tok)
+		delete(st.sessions, h)
+		_ = st.saveSessionsLocked()
 		return false
 	}
 	return true
@@ -225,5 +287,8 @@ func (st *Store) Valid(tok string) bool {
 func (st *Store) Logout(tok string) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	delete(st.sessions, tok)
+	if _, ok := st.sessions[hashToken(tok)]; ok {
+		delete(st.sessions, hashToken(tok))
+		_ = st.saveSessionsLocked()
+	}
 }

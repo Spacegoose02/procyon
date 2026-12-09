@@ -72,8 +72,11 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
   See [docs/NETWORKING.md](docs/NETWORKING.md).
 - **Dashboard widgets.** Live tiles from your apps and servers (sports, weather, media and more).
   See [docs/WIDGETS.md](docs/WIDGETS.md).
-- **Migrate from CasaOS.** Install Procyon on the CasaOS machine and move its apps over, keeping their data.
+- **Migrate from CasaOS.** Install Procyon on the CasaOS machine and move its apps over, keeping their data. An app
+  whose image can't be downloaded is skipped, with CasaOS left as it was, and can be retried.
   See [docs/MIGRATE.md](docs/MIGRATE.md).
+- **Registry logins.** Sign in to private registries (ghcr.io, your own, Docker Hub) in Settings so apps can pull
+  private images. See [docs/REGISTRIES.md](docs/REGISTRIES.md).
 
 ## Install
 
@@ -95,8 +98,8 @@ The installer:
 2. Installs `nvidia-container-toolkit` if an NVIDIA driver is present.
 3. Installs Samba for SMB shares and adds one include line to `smb.conf`.
 4. Downloads the Procyon binary for your CPU (amd64 or arm64) and verifies its SHA-256.
-5. Sets up the `procyon` systemd service on port 80. It falls back to 8080 if port 80 is taken,
-   for example by CasaOS.
+5. Sets up the `procyon` systemd service on port 80. If port 80 is taken, for example by CasaOS, it uses the first
+   free port from 8080 up (8080 to 8099, then 18080 to 18099) and prints the address to open.
 
 | Option | Example | Purpose |
 |---|---|---|
@@ -206,7 +209,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/H
 - [Terminal and SSH](docs/TERMINAL.md), [Files](docs/FILES.md), [Logs](docs/LOGS.md)
 - [Reverse proxy and HTTPS](docs/PROXY.md)
 - [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Users and two-factor sign-in](docs/USERS.md), [Widgets](docs/WIDGETS.md)
-- [Migrate from CasaOS](docs/MIGRATE.md), [AI assistant](docs/AI.md)
+- [Migrate from CasaOS](docs/MIGRATE.md), [Registry logins](docs/REGISTRIES.md), [AI assistant](docs/AI.md)
 - [Monitoring and alerts](docs/MONITORING.md), [UPS](docs/UPS.md), [User Scripts](docs/SCRIPTS.md)
 - [VMs and GPU passthrough](docs/VMS.md), [Proxmox](docs/PROXMOX.md)
 - [Phone layout and installing the app](docs/MOBILE.md)
