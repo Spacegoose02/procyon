@@ -1,0 +1,3 @@
+#!/bin/bash
+S=${STUB_STATE:-/tmp/procyon-remote-stubs}; mkdir -p "$S"
+echo "iptables $*" >> ${STUB_STATE:-/tmp/procyon-remote-stubs}/log

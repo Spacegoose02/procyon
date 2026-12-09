@@ -1,6 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-07 (v0.2.1 released)_
+_Last updated: 2026-12-09 (v0.2.1 released; Remote access added on main)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next.
 
@@ -34,6 +34,9 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 - Plugins: a Plugins page with sources (default: `plugins/index.json` on main), review of permissions, SHA-256
   checked install and update, enable/disable, settings, a container service proxied under `/api/plugins/<id>/api/`,
   plugin assistant tools, and `?safemode`.
+- Remote access: a Remote access page with Tailscale (installed from Tailscale's apt repository, login link with a
+  QR code or an auth key, subnet router, exit node, devices) and a WireGuard server (keys made by Procyon, a QR code
+  per device, access enforced with iptables, brought back up at boot and after a configuration restore).
 - User Scripts: scripts written in the browser, run by hand, on a schedule, at server start or at pool start, with
   live output and logs of the last 10 runs.
 
@@ -62,6 +65,7 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 | VMs, GPU passthrough, System Devices | [VMS](VMS.md) | VMs boot and the console works against real libvirt 10 (software emulation). Passthrough and vfio-at-boot are fixture-tested only |
 | Proxmox LXC or VM | [PROXMOX](PROXMOX.md) | Dry-run against stub `pct`/`qm`; not yet run on a real Proxmox host |
 | UPS (NUT, apcupsd) and safe shutdown | [UPS](UPS.md) | Tested against fake NUT and apcupsd servers only. Not yet with a real USB UPS |
+| Remote access: Tailscale and a WireGuard server | [REMOTE](REMOTE.md) | Fixture-tested with stub `tailscale`, `wg` and `ip`; the firewall rules were loaded into real iptables (nf_tables) in a network namespace. Not yet with a real tailnet or a phone over WireGuard |
 | User Scripts | [SCRIPTS](SCRIPTS.md) | Runs as root. "At pool start" is checked once a minute; there is no "at pool stop" yet |
 
 **Verified:** `make test`, `GOOS=windows go vet`, `storegen -check`, and `node --check` on every web file. The install
@@ -90,7 +94,10 @@ download anonymously.
 6. Try the UPS page with a real USB UPS (check the driver starts and `upsc ups@localhost` reads it) and a Synology
    NUT server. Pull the plug once with a short "time on battery" rule to watch the whole shutdown.
 7. v0.3 storage: try the Storage page on real disks (format, pool, a parity sync, a cache with Move now), then per-share cache settings (see [ROADMAP](ROADMAP.md)).
-8. Publish a first plugin with a service (a small image on ghcr.io) to try the plugin service path on a real server.
+8. Try Remote access on a real server: install Tailscale, log in with the link, approve the subnet route and the
+   exit node, and open Procyon from a phone on mobile data. Then turn on WireGuard, forward the UDP port, scan a
+   peer's QR code, and check that a "server only" peer can't reach the router.
+9. Publish a first plugin with a service (a small image on ghcr.io) to try the plugin service path on a real server.
 
 ## Adding an app to the Procyon Community store
 
@@ -133,10 +140,11 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 23–27 | users, edit user, two-factor setup, recovery codes, sign-in with a code |
 | 28–33 | VMs, VM console, create VM, VM passthrough and pinning, ISO library, system devices |
 | 34–35 | UPS page, dashboard on battery (seed `.dev/data/ups/history.json.gz` and run a fake NUT server, see [UPS](UPS.md#development)) |
+| 36–39 | Remote access (Tailscale connected, WireGuard with peers), Tailscale login link, WireGuard QR code, add a device. Run the dev server with stub `tailscale`, `wg`, `ip` and `iptables` first on `PATH` (see [REMOTE](REMOTE.md#development)) |
 | 40–42 | User Scripts list, script editor, live script output |
 | 50–55 `welcome-*` | welcome wizard: server, network, storage, assistant, apps, done (log in on a fresh `.dev` and the wizard opens) |
 | 43–45 | Plugins (installed), plugin review before install, Quick Links plugin on the dashboard |
-| 56–58 `phone-*` | dashboard, open menu and install form at 390×844 (deviceScaleFactor 2, `isMobile: true`) |
+| 56–59 `phone-*` | dashboard, open menu, install form and Remote access at 390×844 (deviceScaleFactor 2, `isMobile: true`) |
 
 For the VM screenshots, run the dev server with `PROCYON_VM_SYS`, `PROCYON_VM_ETC` and `PROCYON_VM_DEV` pointing at a
 fixture tree (fake PCI devices, IOMMU groups and CPU topology), and a stub `lspci` first on `PATH` for device names.
