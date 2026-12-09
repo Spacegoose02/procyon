@@ -48,6 +48,18 @@ func List() ([]Template, error) {
 	return res, nil
 }
 
+// SafeLink returns u if it is an http(s) URL, otherwise "". Template links
+// come from third-party catalogs; a javascript: link would run in Procyon's
+// page when clicked.
+func SafeLink(u string) string {
+	u = strings.TrimSpace(u)
+	l := strings.ToLower(u)
+	if strings.HasPrefix(l, "https://") || strings.HasPrefix(l, "http://") {
+		return u
+	}
+	return ""
+}
+
 // Fill replaces the {{APPDATA}} and {{TZ}} placeholders in a template's
 // volume paths, environment values and stack compose.
 func Fill(a *apps.App, appData, tz string) {

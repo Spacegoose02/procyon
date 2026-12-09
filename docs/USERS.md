@@ -14,6 +14,8 @@ The **Users** page works the way accounts work on Unraid:
   too. Older API clients that send no user name still work.
 - **Change password** is on the Users page and under **Settings → Admin account**. Changing it signs you out
   everywhere.
+- After 5 wrong passwords from one address, sign-in from that address pauses for 30 seconds, doubling up to 15
+  minutes. Other addresses can still sign in. See [SECURITY](SECURITY.md).
 - root in Procyon is not the Linux root account. Procyon never changes the server's own root password.
 
 ### Two-factor sign-in

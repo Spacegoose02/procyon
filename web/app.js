@@ -267,7 +267,7 @@ function templateCard(t) {
     h("div", { class: "actions" }, h("a", { class: "btn sm primary", href: "#/new/" + encodeURIComponent(t.id) }, "Install"),
       t.featured ? h("span", { class: "pill" }, "Featured") : null,
       t.compose ? h("span", { class: "pill" }, "multi-container") : null,
-      t.project ? h("a", { class: "btn sm", href: t.project, target: "_blank", rel: "noopener" }, "Project site") : null));
+      /^https?:\/\//i.test(t.project || "") ? h("a", { class: "btn sm", href: t.project, target: "_blank", rel: "noopener" }, "Project site") : null));
 }
 
 function importBox() {

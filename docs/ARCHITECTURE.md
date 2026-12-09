@@ -29,13 +29,14 @@ Browser ──HTTP──▶ procyon (Go, systemd, root)
 ## API
 
 All endpoints except `/api/status`, `/api/setup`, `/api/login` and `/api/logout` require the session
-cookie. Non-GET requests also require the `X-Procyon: 1` header.
+cookie. Every non-GET request, including those four public ones, requires the `X-Procyon: 1` header. See
+[SECURITY](SECURITY.md).
 
 | Method | Path | Notes |
 |---|---|---|
 | GET | /api/status | version, hostname, needsSetup, loggedIn, docker health |
 | POST | /api/setup | `{password}`. Only works before a password exists |
-| POST | /api/login, /api/logout | |
+| POST | /api/login, /api/logout | Login: 429 after repeated wrong passwords from one address (see [SECURITY](SECURITY.md)) |
 | GET | /api/apps | apps plus live state |
 | POST | /api/apps | create, then pull and start. Rolled back on failure |
 | GET/PUT/DELETE | /api/apps/{name} | read, edit and recreate, remove (data kept) |

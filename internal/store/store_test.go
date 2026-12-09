@@ -155,3 +155,25 @@ func TestParseUnraidRepoZip(t *testing.T) {
 		t.Fatal("bad zip accepted")
 	}
 }
+
+func TestSafeLink(t *testing.T) {
+	for in, want := range map[string]string{
+		"https://example.com":     "https://example.com",
+		" HTTP://example.com/x ":  "HTTP://example.com/x",
+		"javascript:alert(1)":     "",
+		" JavaScript:alert(1)":    "",
+		"data:text/html,<script>": "",
+		"//example.com":           "",
+	} {
+		if got := SafeLink(in); got != want {
+			t.Errorf("SafeLink(%q) = %q, want %q", in, got, want)
+		}
+	}
+	tpl, err := ParseAny([]byte(`{"name":"x","title":"X","image":"nginx","project":"javascript:alert(document.cookie)"}`), "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tpl.Project != "" {
+		t.Fatalf("imported template kept project %q", tpl.Project)
+	}
+}
