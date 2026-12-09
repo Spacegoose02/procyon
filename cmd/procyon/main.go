@@ -36,6 +36,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/storage"
 	"github.com/Spacegoose02/procyon/internal/store"
 	"github.com/Spacegoose02/procyon/internal/terminal"
+	"github.com/Spacegoose02/procyon/internal/updates"
 	"github.com/Spacegoose02/procyon/internal/upgrade"
 	"github.com/Spacegoose02/procyon/internal/ups"
 	"github.com/Spacegoose02/procyon/internal/users"
@@ -131,6 +132,11 @@ func serve() {
 	mon := monitor.New(*data, func() string { return cfg.Get().AppDataRoot })
 	go mon.Run(context.Background())
 	srv.Modules = append(srv.Modules, mon)
+	upd := updates.New(*data, mgr)
+	upd.Notify = mon            // update and rollback events go to Monitoring
+	mgr.Updater = upd.UpdateApp // the app card's Update button rolls back too
+	go upd.Run(context.Background())
+	srv.Modules = append(srv.Modules, upd)
 	prx, err := proxy.New(*data, mgr, *listen)
 	if err != nil {
 		log.Fatalf("loading proxy config: %v", err)

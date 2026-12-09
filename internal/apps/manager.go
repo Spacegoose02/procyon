@@ -20,7 +20,10 @@ var ErrNotFound = errors.New("app not found")
 // Manager stores apps on disk under Dir/<name>/ and drives docker compose.
 type Manager struct {
 	Dir string // e.g. /var/lib/procyon/apps
-	mu  sync.Mutex
+	// Updater, when set, runs the "update" action instead of a plain pull
+	// and up (internal/updates sets it: health check and rollback).
+	Updater func(ctx context.Context, name string) (string, error)
+	mu      sync.Mutex
 }
 
 // Status combines an app definition with its live container state.
@@ -188,6 +191,9 @@ func (m *Manager) Action(ctx context.Context, name, action string) (string, erro
 	case "restart":
 		return docker.Compose(ctx, p, f, "restart")
 	case "update":
+		if m.Updater != nil {
+			return m.Updater(ctx, name)
+		}
 		out, err := docker.Compose(ctx, p, f, "pull")
 		if err != nil {
 			return out, err
@@ -196,6 +202,14 @@ func (m *Manager) Action(ctx context.Context, name, action string) (string, erro
 		return out + "\n" + out2, err
 	}
 	return "", fmt.Errorf("unknown action %q", action)
+}
+
+// Compose runs a docker compose command on an existing app's project.
+func (m *Manager) Compose(ctx context.Context, name string, args ...string) (string, error) {
+	if _, err := m.Get(name); err != nil {
+		return "", err
+	}
+	return docker.Compose(ctx, ProjectName(name), m.composeFile(name), args...)
 }
 
 // Logs returns the last lines of the container log.

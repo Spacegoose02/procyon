@@ -40,6 +40,9 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
   System Devices view with IOMMU groups, like Unraid. See [docs/VMS.md](docs/VMS.md).
 - **Proxmox friendly.** One script on the Proxmox host creates a Procyon LXC (with the host's Intel, AMD or NVIDIA GPU
   shared for Docker apps) or a Procyon VM. See [docs/PROXMOX.md](docs/PROXMOX.md).
+- **App updates with automatic rollback.** Apps show an "update available" badge when their image has a newer
+  version. Update by hand or on a schedule; if the new version doesn't come up healthy, Procyon goes back to the
+  previous one. See [docs/UPDATES.md](docs/UPDATES.md).
 - **User Scripts.** Write shell scripts in the browser and run them by hand, on a schedule, at server start or
   when the storage pool starts, with live output and the last runs' logs. See [docs/SCRIPTS.md](docs/SCRIPTS.md).
 - **Plugins.** Add pages, dashboard sections, settings, a backend container and assistant tools from plugin
@@ -146,6 +149,8 @@ See [docs/ISO.md](docs/ISO.md#configuration-backup-and-restore).
 | ![Proxy](docs/screenshots/21-proxy.png) | ![Add hostname](docs/screenshots/22-proxy-add-hostname.png) |
 | **VMs** | **System devices (GPU passthrough)** |
 | ![VMs](docs/screenshots/28-vms.png) | ![System devices](docs/screenshots/33-system-devices.png) |
+| **App updates** | **Update badges on the dashboard** |
+| ![App Updates](docs/screenshots/59-app-updates.png) | ![Update badges](docs/screenshots/60-update-badges.png) |
 | **User Scripts** | **Live script output** |
 | ![User Scripts](docs/screenshots/40-user-scripts.png) | ![Script output](docs/screenshots/42-script-output.png) |
 | **Plugins** | **Review before install** |
@@ -166,6 +171,7 @@ More in [docs/screenshots](docs/screenshots).
 | `/var/lib/procyon/proxy/` | Reverse proxy settings, hostnames and certificates |
 | `/var/lib/procyon/ups/settings.json` | UPS connection and shutdown rules |
 | `/var/lib/procyon/scripts/` | User Scripts and their run logs |
+| `/var/lib/procyon/updates/` | App update settings, check results, rollback records and history |
 | `/var/lib/procyon/plugins/` | Installed plugins (`plugins.json` holds sources and settings) |
 | `/srv/appdata/<name>/` | Default app data |
 | `/var/lib/procyon/vms/<name>.json` | VM definition (source of truth for the libvirt domain) |
@@ -207,6 +213,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/H
 - [Reverse proxy and HTTPS](docs/PROXY.md)
 - [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Users and two-factor sign-in](docs/USERS.md), [Widgets](docs/WIDGETS.md)
 - [Migrate from CasaOS](docs/MIGRATE.md), [AI assistant](docs/AI.md)
+- [App updates and rollback](docs/UPDATES.md)
 - [Monitoring and alerts](docs/MONITORING.md), [UPS](docs/UPS.md), [User Scripts](docs/SCRIPTS.md)
 - [VMs and GPU passthrough](docs/VMS.md), [Proxmox](docs/PROXMOX.md)
 - [Phone layout and installing the app](docs/MOBILE.md)

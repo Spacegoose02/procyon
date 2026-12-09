@@ -1,0 +1,109 @@
+# App Updates
+
+Procyon checks whether newer images exist for your apps, shows an **update available** badge on their dashboard cards,
+and updates them by hand or on a schedule. After an update it watches the app; if the new version doesn't come up
+healthy, Procyon puts the previous version back on its own.
+
+![App Updates](screenshots/59-app-updates.png)
+
+## Where to find it
+
+- **Dashboard:** a banner says how many apps have updates, and each app card has an **update available** pill (or
+  **update rolled back** after a failed update). The card's **Update** button uses the same health check and rollback.
+- **App Updates** in the menu: every app with its status, an **Auto** switch per app, **Update**, **Roll back**,
+  **Check now**, **Update all**, the settings, and a history of the last updates.
+- **Monitoring → Events:** every "update available", update, rollback and failure is logged with kind `updates`, so
+  outside notifications built on Monitoring events pick them up too.
+
+![Dashboard badges](screenshots/60-update-badges.png)
+
+## How a check works
+
+For each image an app uses (one for a single-container app, one per service for a multi-container app), Procyon asks
+the image's registry for the digest of the tag, and compares it with the image the app's containers are running.
+It uses the Docker Registry HTTP API directly (`HEAD /v2/<repo>/manifests/<tag>`), with an anonymous pull token when
+the registry asks for one (Docker Hub, ghcr.io, lscr.io, quay.io and most others). Nothing is downloaded during a
+check, and Docker Hub doesn't count these requests against its pull limit.
+
+| Status | Meaning |
+|---|---|
+| up to date | The registry has the same image the app runs. |
+| update available | The registry has a newer image for the tag. |
+| skipped | The newer image failed its health check before. Automatic updates skip it until the registry has a newer one; **Try again** updates by hand. |
+| pinned | The image is pinned by digest (`image@sha256:…`), so it never changes. |
+| not pulled | The image isn't on the server yet. |
+| can't check | The registry needs a sign-in (a private image), can't be reached, or the image name uses compose variables. |
+
+Checks run every 12 hours by default (**Look for updates**: by hand, 6 or 12 hours, daily or weekly). Procyon
+never sends registry credentials: private images show "can't check", and you can still update them by hand.
+
+## How an update works
+
+1. Procyon notes the image each container runs and runs `docker compose pull`. If nothing changed, it stops there.
+2. The old images are tagged `procyon-rollback:<app>.<n>` so Docker keeps them.
+3. `docker compose up -d` recreates the containers. A stopped app is recreated without starting (`up --no-start`)
+   and stays stopped, with no health check.
+4. **Health check:** for up to the health check time (90 seconds by default), Procyon samples every container of the
+   app. It fails as soon as a container is `unhealthy`, restarts, or exits with a non-zero code. It passes once every
+   container has been running for a settle time (up to 30 seconds, half the health check time when that is shorter)
+   and those with a Docker `HEALTHCHECK` report `healthy`. Containers that finish with exit code 0 (one-shot
+   jobs in a stack) are fine. Still `starting` at the end of the time counts as a failure.
+5. **Rollback:** on a failure the image tags are pointed back at the old images and the containers are recreated
+   again. The digests that failed are remembered, so automatic updates don't retry the same version every night.
+
+After a successful update the old images stay tagged, and **Roll back** goes back to them by hand. The next update
+replaces them. `app.json` and `compose.yaml` are never changed by updates or rollbacks: they point at the same tags.
+
+**Images shared by apps.** If two apps use the same image tag, updating one pulls the tag for both. The other app
+keeps running its version and shows **update available** until it is updated too (with its own health check). Rolling
+an app back points the shared tag at the old image, so other apps on that tag get the old version the next time
+their containers are recreated.
+
+## Automatic updates
+
+**Automatic updates** is off by default. Choose **Every day** or **Every week** at a time, or a **Custom (cron)**
+expression in the server's time zone (the same format as Backups and User Scripts). At that time Procyon checks every
+app, then updates the apps with the **Auto** switch on (or every app, with **Update every app**) one at a time, with the
+health check and rollback above.
+
+## API
+
+All under the usual session and `X-Procyon: 1` header.
+
+| Method and path | What |
+|---|---|
+| `GET /api/updates` | Settings, last check, next automatic run, and every app with its images and status |
+| `POST /api/updates/check` | Check every app now |
+| `POST /api/updates/apps/{name}/check` | Check one app |
+| `POST /api/updates/apps/{name}/update` | Update one app with the health check and rollback; waits for the result |
+| `POST /api/updates/apps/{name}/rollback` | Go back to the images from before the last update |
+| `POST /api/updates/update-all` | Update every app that has an update, one at a time, in the background (202) |
+| `PUT /api/updates/settings` | `checkHours` (0 to 168), `autoSchedule` (cron or ""), `autoAll`, `autoApps`, `healthSeconds` (10 to 900) |
+| `GET /api/updates/history` | The last 100 updates and rollbacks |
+
+`POST /api/apps/{name}/update` (the card's Update button and the assistant's `app_action`) runs the same update.
+
+## Assistant tools
+
+| Tool | Approval |
+|---|---|
+| `updates_list`: every app's update status and the settings | no |
+| `updates_check`: ask the registries, for one app or all | no |
+| `updates_update`: update one app with the health check and rollback | yes |
+| `updates_rollback`: go back to the version before the last update | yes |
+| `updates_settings`: check interval, automatic schedule and apps, health check time | yes |
+
+## Files
+
+- `/var/lib/procyon/updates/settings.json`: the settings. Included in configuration backups.
+- `/var/lib/procyon/updates/state.json`: check results, kept rollback images, failed digests and history. Left out of
+  configuration backups, because the images it names are on this server only.
+
+## Limits
+
+- Only images with a tag are checked; `build:` isn't supported by Procyon anyway.
+- A tag that moves between major versions (`latest`) can bring breaking changes that still pass a health check (a
+  database that migrated its files). The rollback puts the old image back but can't undo changes the new version made
+  to the app's data. Pin a major version tag (`postgres:16`) for databases, and keep Backups on.
+- An app without a Docker `HEALTHCHECK` passes when its containers stay up through the settle time; Procyon doesn't
+  open the app's web page.

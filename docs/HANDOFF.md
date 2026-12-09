@@ -1,6 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-07 (v0.2.1 released)_
+_Last updated: 2026-12-09 (v0.2.1 released)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next.
 
@@ -36,6 +36,9 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
   plugin assistant tools, and `?safemode`.
 - User Scripts: scripts written in the browser, run by hand, on a schedule, at server start or at pool start, with
   live output and logs of the last 10 runs.
+- App Updates: "update available" badges on app cards and a dashboard banner, an App Updates page, checks against
+  the image registries every 12 hours, automatic updates on a schedule (all apps or chosen ones), and a health check
+  after every update (including the card's Update button) that rolls back to the previous images when it fails.
 
 | Feature | Docs | Notes |
 |---|---|---|
@@ -62,6 +65,7 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 | VMs, GPU passthrough, System Devices | [VMS](VMS.md) | VMs boot and the console works against real libvirt 10 (software emulation). Passthrough and vfio-at-boot are fixture-tested only |
 | Proxmox LXC or VM | [PROXMOX](PROXMOX.md) | Dry-run against stub `pct`/`qm`; not yet run on a real Proxmox host |
 | UPS (NUT, apcupsd) and safe shutdown | [UPS](UPS.md) | Tested against fake NUT and apcupsd servers only. Not yet with a real USB UPS |
+| App updates, automatic updates and rollback | [UPDATES](UPDATES.md) | Checked against Docker Hub with real Docker 29 (containerd image store): update, automatic rollback of a stack whose new image crash-loops, and Roll back by hand. Not yet with the classic image store, ghcr.io or lscr.io |
 | User Scripts | [SCRIPTS](SCRIPTS.md) | Runs as root. "At pool start" is checked once a minute; there is no "at pool stop" yet |
 
 **Verified:** `make test`, `GOOS=windows go vet`, `storegen -check`, and `node --check` on every web file. The install
@@ -91,6 +95,8 @@ download anonymously.
    NUT server. Pull the plug once with a short "time on battery" rule to watch the whole shutdown.
 7. v0.3 storage: try the Storage page on real disks (format, pool, a parity sync, a cache with Move now), then per-share cache settings (see [ROADMAP](ROADMAP.md)).
 8. Publish a first plugin with a service (a small image on ghcr.io) to try the plugin service path on a real server.
+9. Turn on automatic updates on a real server for a few apps and watch a week of nightly runs (Monitoring → Events,
+   kind `updates`). Check an lscr.io and a ghcr.io app show the right status.
 
 ## Adding an app to the Procyon Community store
 
@@ -137,6 +143,7 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 50–55 `welcome-*` | welcome wizard: server, network, storage, assistant, apps, done (log in on a fresh `.dev` and the wizard opens) |
 | 43–45 | Plugins (installed), plugin review before install, Quick Links plugin on the dashboard |
 | 56–58 `phone-*` | dashboard, open menu and install form at 390×844 (deviceScaleFactor 2, `isMobile: true`) |
+| 59–61 | App Updates page, update badges on the dashboard, App Updates on a phone (install an app whose tag is retagged to an older image, e.g. `docker tag nginx:1.27-alpine nginx:alpine`, then Check now) |
 
 For the VM screenshots, run the dev server with `PROCYON_VM_SYS`, `PROCYON_VM_ETC` and `PROCYON_VM_DEV` pointing at a
 fixture tree (fake PCI devices, IOMMU groups and CPU topology), and a stub `lspci` first on `PATH` for device names.
