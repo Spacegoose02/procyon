@@ -61,6 +61,15 @@ var DefaultSources = []Source{
 type Index struct {
 	Version int        `json:"version"`
 	Apps    []Template `json:"apps"`
+	// Bundles are community app bundles (see docs/BUNDLES.md). They are
+	// kept as JSON here and read and validated by the bundles module.
+	Bundles []json.RawMessage `json:"bundles,omitempty"`
+}
+
+// Bundle is a community bundle definition and the source it came from.
+type Bundle struct {
+	Source string
+	Data   json.RawMessage
 }
 
 // SourceStatus reports how a source loaded.
@@ -82,9 +91,10 @@ type Catalog struct {
 }
 
 type cached struct {
-	at   time.Time
-	list []Template
-	err  error
+	at      time.Time
+	list    []Template
+	bundles []json.RawMessage
+	err     error
 }
 
 // Load returns built-in templates plus every enabled source's templates.
@@ -108,7 +118,7 @@ func (c *Catalog) Load(ctx context.Context, sources []Source, refresh bool) ([]T
 		wg.Add(1)
 		go func(i int, s Source) {
 			defer wg.Done()
-			list, at, err := c.get(ctx, s, refresh)
+			list, _, at, err := c.get(ctx, s, refresh)
 			mu.Lock()
 			defer mu.Unlock()
 			statuses[i].Count, statuses[i].Updated = len(list), at
@@ -139,7 +149,38 @@ func (c *Catalog) Load(ctx context.Context, sources []Source, refresh bool) ([]T
 	return all, statuses
 }
 
-func (c *Catalog) get(ctx context.Context, s Source, refresh bool) ([]Template, time.Time, error) {
+// Bundles returns the community bundles of every enabled Procyon source, from
+// the same cache as Load.
+func (c *Catalog) Bundles(ctx context.Context, sources []Source) []Bundle {
+	var (
+		wg  sync.WaitGroup
+		mu  sync.Mutex
+		res = make([][]Bundle, len(sources))
+	)
+	for i, s := range sources {
+		if !s.Enabled || (s.Kind != KindProcyon && s.Kind != "") {
+			continue
+		}
+		wg.Add(1)
+		go func(i int, s Source) {
+			defer wg.Done()
+			_, bundles, _, _ := c.get(ctx, s, false)
+			mu.Lock()
+			defer mu.Unlock()
+			for _, b := range bundles {
+				res[i] = append(res[i], Bundle{Source: s.Name, Data: b})
+			}
+		}(i, s)
+	}
+	wg.Wait()
+	var all []Bundle
+	for _, r := range res {
+		all = append(all, r...)
+	}
+	return all
+}
+
+func (c *Catalog) get(ctx context.Context, s Source, refresh bool) ([]Template, []json.RawMessage, time.Time, error) {
 	ttl := c.TTL
 	if ttl == 0 {
 		ttl = 6 * time.Hour
@@ -150,19 +191,22 @@ func (c *Catalog) get(ctx context.Context, s Source, refresh bool) ([]Template, 
 	}
 	if e, ok := c.loaded[s.URL]; ok && !refresh && time.Since(e.at) < ttl && e.err == nil {
 		c.mu.Unlock()
-		return e.list, e.at, nil
+		return e.list, e.bundles, e.at, nil
 	}
 	c.mu.Unlock()
 
 	data, at, err := c.fetch(ctx, s.URL, ttl, refresh)
-	var list []Template
+	var (
+		list    []Template
+		bundles []json.RawMessage
+	)
 	if err == nil {
-		list, err = parseSource(s.Kind, data)
+		list, bundles, err = parseSource(s.Kind, data)
 	}
 	c.mu.Lock()
-	c.loaded[s.URL] = cached{at: at, list: list, err: err}
+	c.loaded[s.URL] = cached{at: at, list: list, bundles: bundles, err: err}
 	c.mu.Unlock()
-	return list, at, err
+	return list, bundles, at, err
 }
 
 // fetch downloads a URL, using an on-disk cache so the store still works
@@ -223,26 +267,37 @@ func Download(ctx context.Context, client *http.Client, url string, limit int64)
 	return b, nil
 }
 
-func parseSource(kind string, data []byte) ([]Template, error) {
+// maxBundles caps the community bundles one source may publish.
+const maxBundles = 100
+
+func parseSource(kind string, data []byte) ([]Template, []json.RawMessage, error) {
+	var (
+		list []Template
+		err  error
+	)
 	switch kind {
 	case KindProcyon, "":
 		var idx Index
 		if err := json.Unmarshal(data, &idx); err != nil {
-			return nil, fmt.Errorf("index.json: %v", err)
+			return nil, nil, fmt.Errorf("index.json: %v", err)
 		}
-		return idx.Apps, nil
+		if len(idx.Bundles) > maxBundles {
+			idx.Bundles = idx.Bundles[:maxBundles]
+		}
+		return idx.Apps, idx.Bundles, nil
 	case KindUnraid:
-		t, err := ParseUnraid(data)
-		if err != nil {
-			return nil, err
+		var t *Template
+		if t, err = ParseUnraid(data); err == nil {
+			list = []Template{*t}
 		}
-		return []Template{*t}, nil
 	case KindCasaOS:
-		return parseCasaOSZip(data)
+		list, err = parseCasaOSZip(data)
 	case KindUnraidRepo:
-		return parseUnraidRepoZip(data)
+		list, err = parseUnraidRepoZip(data)
+	default:
+		err = fmt.Errorf("unknown source kind %q", kind)
 	}
-	return nil, fmt.Errorf("unknown source kind %q", kind)
+	return list, nil, err
 }
 
 var casaosAppRe = regexp.MustCompile(`(?i)/Apps/([^/]+)/docker-compose\.ya?ml$`)

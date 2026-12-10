@@ -18,12 +18,12 @@ func (m *Module) Routes(mux *http.ServeMux, authed func(http.HandlerFunc) http.H
 }
 
 func (m *Module) hList(w http.ResponseWriter, r *http.Request) {
-	l, err := m.List(r.Context())
+	l, problems, err := m.List(r.Context())
 	if err != nil {
 		writeErr(w, 500, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"bundles": l, "job": m.CurrentJob()})
+	writeJSON(w, 200, map[string]any{"bundles": l, "problems": problems, "job": m.CurrentJob()})
 }
 
 func (m *Module) hJob(w http.ResponseWriter, r *http.Request) {
@@ -51,7 +51,7 @@ func (m *Module) hPlan(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, code(err), err)
 		return
 	}
-	writeJSON(w, 200, p)
+	writeJSON(w, 200, p.Redacted())
 }
 
 func (m *Module) hInstall(w http.ResponseWriter, r *http.Request) {

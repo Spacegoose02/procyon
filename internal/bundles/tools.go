@@ -49,6 +49,8 @@ type aiBundle struct {
 	DefaultApps            []string          `json:"defaultApps"`
 	Folders                map[string]string `json:"defaultFolders"`
 	Installed              []string          `json:"installed,omitempty"`
+	// Source names the App Store source of a community bundle.
+	Source string `json:"source,omitempty"`
 }
 
 // AITools exposes bundles to the assistant. Installing and removing change
@@ -57,15 +59,15 @@ func (m *Module) AITools() []ai.Tool {
 	return []ai.Tool{
 		{
 			Name:        "bundles_list",
-			Description: "List app bundles: sets of apps installed together and wired up (shared data folder, a Docker network so they reach each other by name, an SMB share), such as a media server with Jellyfin, Sonarr, Radarr, Prowlarr and qBittorrent. Shows which are installed and their finishing steps.",
+			Description: "List app bundles: sets of apps installed together and wired up (shared data folder, a Docker network so they reach each other by name, an SMB share), such as a media server with Jellyfin, Sonarr, Radarr, Prowlarr and qBittorrent, photos (Immich), home automation (Home Assistant), a password manager (Vaultwarden) or a private cloud (Nextcloud). Community bundles from App Store sources have a source. Shows which are installed and their finishing steps.",
 			Run: func(ctx context.Context, _ json.RawMessage) (any, error) {
-				l, err := m.List(ctx)
+				l, _, err := m.List(ctx)
 				if err != nil {
 					return nil, err
 				}
 				res := []aiBundle{}
 				for _, v := range l {
-					b := aiBundle{ID: v.ID, Title: v.Title, Description: v.Description, Folders: v.Defaults, Installed: v.Installed}
+					b := aiBundle{ID: v.ID, Title: v.Title, Description: v.Description, Folders: v.Defaults, Installed: v.Installed, Source: v.Source}
 					for _, a := range v.Apps {
 						b.Apps = append(b.Apps, a.Name+" ("+a.Role+")")
 						if a.Default {

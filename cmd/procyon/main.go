@@ -160,7 +160,7 @@ func serve() {
 	userScripts.PoolPath, userScripts.MountsFile = stor.PoolPath, stor.MountsFile
 	go userScripts.Start(context.Background()) // schedules, at boot, at pool start
 	srv.Modules = append(srv.Modules, userScripts)
-	srv.Modules = append(srv.Modules, bundlesModule(*data, mgr, sharesMod, netMod, stor, cfg))
+	srv.Modules = append(srv.Modules, bundlesModule(*data, mgr, sharesMod, netMod, stor, cfg, srv.Catalog))
 	srv.Modules = append(srv.Modules, files.New(*data, func() string { return cfg.Get().AppDataRoot }))
 	go mon.Run(context.Background())
 	srv.Modules = append(srv.Modules, mon)
@@ -321,7 +321,7 @@ func notifyCmd() int {
 
 // bundlesModule wires app bundles: apps, an SMB share, a bridge network and
 // the storage pool as the default home for the bundle's data folder.
-func bundlesModule(data string, mgr *apps.Manager, sh *shares.Module, nm *network.Module, stor *storage.Module, cfg *config.Store) *bundles.Module {
+func bundlesModule(data string, mgr *apps.Manager, sh *shares.Module, nm *network.Module, stor *storage.Module, cfg *config.Store, cat *store.Catalog) *bundles.Module {
 	m := bundles.New(data, mgr)
 	m.Shares = sh
 	m.AppData = func() string { return cfg.Get().AppDataRoot }
@@ -343,6 +343,15 @@ func bundlesModule(data string, mgr *apps.Manager, sh *shares.Module, nm *networ
 		return err
 	}
 	m.NvidiaReady = func() bool { return gpu.Detect().NvidiaRuntime }
+	// Community bundles come from the App Store sources (Procyon index.json
+	// files), through the same download cache as the store.
+	m.Community = func(ctx context.Context) []bundles.Remote {
+		var res []bundles.Remote
+		for _, b := range cat.Bundles(ctx, cfg.Get().StoreSources) {
+			res = append(res, bundles.Remote{Source: b.Source, Data: b.Data})
+		}
+		return res
+	}
 	return m
 }
 

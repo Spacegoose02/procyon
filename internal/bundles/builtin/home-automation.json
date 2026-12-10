@@ -1,0 +1,132 @@
+{
+  "id": "home-automation",
+  "title": "Home automation",
+  "category": "Home",
+  "icon": "https://raw.githubusercontent.com/selfhst/icons/main/png/home-assistant.png",
+  "description": "Control lights, heating, sensors and plugs from one app, with automations that run at home and keep working without the internet. Home Assistant runs on the host network so it can discover devices on your LAN, Mosquitto is the MQTT broker that Zigbee and Wi-Fi gadgets talk to, and Node-RED builds automations by drawing flows. ESPHome is there if you make your own sensors.",
+  "network": "smarthome",
+  "apps": [
+    {
+      "name": "homeassistant",
+      "title": "Home Assistant",
+      "image": "ghcr.io/home-assistant/home-assistant:stable",
+      "icon": "https://raw.githubusercontent.com/selfhst/icons/main/png/home-assistant.png",
+      "description": "Open-source home automation that puts local control first.",
+      "role": "The hub: devices, dashboards and automations",
+      "default": true,
+      "network": "host",
+      "webuiPort": 8123,
+      "volumes": [
+        {
+          "host": "{{APPDATA}}/homeassistant",
+          "container": "/config",
+          "label": "Config"
+        },
+        {
+          "host": "/run/dbus",
+          "container": "/run/dbus",
+          "readOnly": true,
+          "label": "D-Bus",
+          "desc": "Lets Home Assistant use the server's Bluetooth."
+        }
+      ],
+      "env": [
+        {
+          "key": "TZ",
+          "value": "{{TZ}}",
+          "label": "Timezone"
+        }
+      ],
+      "notes": [
+        {
+          "text": "open it and create your account. It finds many devices on your network by itself (Settings → Devices & services)."
+        },
+        {
+          "text": "Settings → Devices & services → Add integration → MQTT: broker localhost, port 1883, no user name or password.",
+          "needs": [
+            "mosquitto"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mosquitto",
+      "title": "Mosquitto",
+      "image": "",
+      "icon": "https://raw.githubusercontent.com/selfhst/icons/main/png/mosquitto.png",
+      "description": "MQTT message broker for sensors and smart plugs.",
+      "role": "MQTT broker for Zigbee and Wi-Fi devices",
+      "default": true,
+      "compose": "services:\n  mosquitto:\n    image: eclipse-mosquitto:2\n    command: mosquitto -c /mosquitto-no-auth.conf\n    ports:\n      - \"127.0.0.1:1883:1883\"\n    networks:\n      - smarthome\nnetworks:\n  smarthome:\n    external: true\n",
+      "notes": [
+        {
+          "text": "it only listens on this server (127.0.0.1:1883) and on the smarthome network as mosquitto:1883, so nothing else on your LAN can reach it without a password. To let Wi-Fi devices such as Tasmota or Shelly plugs connect, add a password file and a listener; see the Mosquitto docs."
+        }
+      ]
+    },
+    {
+      "name": "node-red",
+      "title": "Node-RED",
+      "image": "",
+      "icon": "https://raw.githubusercontent.com/selfhst/icons/main/png/node-red.png",
+      "description": "Wire devices and services together by drawing flows.",
+      "role": "Automations as flows",
+      "default": false,
+      "webuiPort": 1880,
+      "compose": "services:\n  node-red:\n    image: nodered/node-red:latest\n    user: \"{{PUID}}:{{PGID}}\"\n    ports:\n      - \"1880:1880\"\n    volumes:\n      - \"{{APPDATA}}/node-red:/data\"\n    environment:\n      TZ: \"{{TZ}}\"\n    extra_hosts:\n      - \"host.docker.internal:host-gateway\"\n    networks:\n      - smarthome\nnetworks:\n  smarthome:\n    external: true\n",
+      "folders": [
+        "{{APPDATA}}/node-red"
+      ],
+      "notes": [
+        {
+          "text": "open it and set an admin password first: anyone on your network can open it until you do (see \"Securing Node-RED\" in its docs)."
+        },
+        {
+          "text": "Menu → Manage palette → install node-red-contrib-home-assistant-websocket, then add a server with base URL http://host.docker.internal:8123 and a long-lived access token from your Home Assistant profile.",
+          "needs": [
+            "homeassistant"
+          ]
+        },
+        {
+          "text": "MQTT nodes: server mosquitto, port 1883.",
+          "needs": [
+            "mosquitto"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "esphome",
+      "title": "ESPHome",
+      "image": "ghcr.io/esphome/esphome:stable",
+      "icon": "https://raw.githubusercontent.com/selfhst/icons/main/png/esphome.png",
+      "description": "Build firmware for your own ESP32 and ESP8266 sensors.",
+      "role": "Firmware for DIY sensors",
+      "default": false,
+      "network": "host",
+      "webuiPort": 6052,
+      "volumes": [
+        {
+          "host": "{{APPDATA}}/esphome",
+          "container": "/config",
+          "label": "Config"
+        }
+      ],
+      "env": [
+        {
+          "key": "TZ",
+          "value": "{{TZ}}",
+          "label": "Timezone"
+        }
+      ],
+      "notes": [
+        {
+          "text": "devices you flash show up in Home Assistant by themselves (Settings → Devices & services → ESPHome).",
+          "needs": [
+            "homeassistant"
+          ]
+        }
+      ]
+    }
+  ]
+}

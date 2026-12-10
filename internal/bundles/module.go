@@ -53,6 +53,9 @@ type Module struct {
 	PortFree func(port int, proto string) bool
 	// Chown sets a new folder's owner. Tests replace it.
 	Chown func(path string, uid, gid int) error
+	// Community returns the bundles published by the enabled App Store
+	// sources (the "bundles" list of a Procyon index.json). nil: none.
+	Community func(ctx context.Context) []Remote
 
 	mu  sync.Mutex // state file
 	job *Job
@@ -62,6 +65,60 @@ type Module struct {
 // New returns a module with production defaults.
 func New(dir string, a AppStore) *Module {
 	return &Module{Dir: dir, Apps: a, PortFree: portFree, Chown: defaultChown}
+}
+
+// Remote is a bundle definition from an App Store source.
+type Remote struct {
+	Source string          // the source's name
+	Data   json.RawMessage // the bundle, as JSON
+}
+
+// Catalog returns the built-in bundles and the community bundles from the
+// store sources, sorted by title. Built-in bundles come first. Community
+// bundles that don't pass Validate, or whose id is already taken, are left
+// out and described in problems.
+func (m *Module) Catalog(ctx context.Context) (list []Bundle, problems []string, err error) {
+	list, err = Builtin()
+	if err != nil {
+		return nil, nil, err
+	}
+	if m.Community == nil {
+		return list, nil, nil
+	}
+	ids := map[string]string{}
+	for _, b := range list {
+		ids[b.ID] = "Built-in"
+	}
+	var extra []Bundle
+	for _, r := range m.Community(ctx) {
+		b, err := ParseCommunity(r.Source, r.Data)
+		if err != nil {
+			problems = append(problems, r.Source+": "+err.Error())
+			continue
+		}
+		if other, ok := ids[b.ID]; ok {
+			problems = append(problems, fmt.Sprintf("%s: bundle %s is skipped, %s already has a bundle with that id", r.Source, b.ID, other))
+			continue
+		}
+		ids[b.ID] = r.Source
+		extra = append(extra, *b)
+	}
+	slices.SortStableFunc(extra, func(a, b Bundle) int { return strings.Compare(a.Title, b.Title) })
+	return append(list, extra...), problems, nil
+}
+
+// find returns the bundle with this id, built-in or community.
+func (m *Module) find(ctx context.Context, id string) (*Bundle, error) {
+	list, _, err := m.Catalog(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range list {
+		if list[i].ID == id {
+			return &list[i], nil
+		}
+	}
+	return nil, ErrNotFound
 }
 
 // State is saved to StateFile.
@@ -449,17 +506,21 @@ type View struct {
 	Installed []string `json:"installed,omitempty"`
 	Notes     []string `json:"notes,omitempty"`
 	Install   *Install `json:"install,omitempty"`
+	// Missing is true for an installed bundle that is no longer offered
+	// (its store source was removed or disabled). It can only be removed.
+	Missing bool `json:"missing,omitempty"`
 }
 
-// List returns every bundle with what is installed.
-func (m *Module) List(ctx context.Context) ([]View, error) {
-	list, err := Builtin()
+// List returns every bundle with what is installed, and the problems with
+// community bundles that were left out.
+func (m *Module) List(ctx context.Context) ([]View, []string, error) {
+	list, problems, err := m.Catalog(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	st, err := m.loadState()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	have := map[string]bool{}
 	if as, err := m.Apps.List(ctx); err == nil {
@@ -486,7 +547,27 @@ func (m *Module) List(ctx context.Context) ([]View, error) {
 		}
 		res = append(res, v)
 	}
-	return res, nil
+	// Installed bundles whose definition is gone still need a Remove button.
+	var gone []string
+	for id := range st.Installs {
+		if !slices.ContainsFunc(list, func(b Bundle) bool { return b.ID == id }) {
+			gone = append(gone, id)
+		}
+	}
+	slices.Sort(gone)
+	for _, id := range gone {
+		in := st.Installs[id]
+		v := View{Bundle: Bundle{ID: id, Title: id, Description: "This bundle is no longer offered by any App Store source. Its apps keep running; you can remove them here or one by one on the dashboard."},
+			Defaults: map[string]string{}, Install: in, Missing: true}
+		for _, n := range in.Apps {
+			v.Apps = append(v.Apps, Member{App: apps.App{Name: n}})
+			if have[n] {
+				v.Installed = append(v.Installed, n)
+			}
+		}
+		res = append(res, v)
+	}
+	return res, problems, nil
 }
 
 // portFree tries to bind the port on all addresses.

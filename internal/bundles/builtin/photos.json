@@ -1,0 +1,51 @@
+{
+  "id": "photos",
+  "title": "Photos",
+  "category": "Media",
+  "icon": "https://raw.githubusercontent.com/selfhst/icons/main/png/immich.png",
+  "description": "Back up the photos and videos from every phone in the house and browse them like Google Photos: face and object search, albums, maps and shared links. Immich runs with its own database and machine learning, and can also show photos you already have in media/photos, which is shared over SMB so you can copy old albums in from any computer.",
+  "paths": [
+    {
+      "key": "DATA",
+      "label": "Data folder",
+      "desc": "Phone uploads go in photos/ (Immich manages it). Photos you already have go in media/photos and show up as an external library. The same folder as the Media server bundle works.",
+      "default": "{{POOL}}/data"
+    }
+  ],
+  "folders": [
+    "{{DATA}}/photos",
+    "{{DATA}}/media",
+    "{{DATA}}/media/photos"
+  ],
+  "shares": [
+    {
+      "name": "media",
+      "path": "{{DATA}}/media",
+      "comment": "Movies, TV, music, books and photos"
+    }
+  ],
+  "apps": [
+    {
+      "name": "immich",
+      "title": "Immich",
+      "icon": "https://raw.githubusercontent.com/selfhst/icons/main/png/immich.png",
+      "image": "",
+      "description": "Photo and video backup with phone apps, search, faces, albums and sharing.",
+      "role": "Backs up and organizes photos and videos",
+      "default": true,
+      "webuiPort": 2283,
+      "compose": "services:\n  immich-server:\n    image: ghcr.io/immich-app/immich-server:v3\n    ports:\n      - \"2283:2283\"\n    volumes:\n      - \"{{DATA}}/photos:/data\"\n      - \"{{DATA}}/media/photos:/mnt/media/photos:ro\"\n      - \"/etc/localtime:/etc/localtime:ro\"\n    environment:\n      TZ: \"{{TZ}}\"\n      DB_HOSTNAME: database\n      DB_USERNAME: postgres\n      DB_PASSWORD: \"{{SECRET_DB}}\"\n      DB_DATABASE_NAME: immich\n      REDIS_HOSTNAME: redis\n    depends_on:\n      - redis\n      - database\n  immich-machine-learning:\n    image: ghcr.io/immich-app/immich-machine-learning:v3\n    volumes:\n      - \"{{APPDATA}}/immich/model-cache:/cache\"\n    environment:\n      TZ: \"{{TZ}}\"\n      MACHINE_LEARNING_MODEL_REVISION: v2\n  redis:\n    image: docker.io/valkey/valkey:9\n    healthcheck:\n      test: redis-cli ping | grep -q PONG || exit 1\n  database:\n    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0\n    shm_size: 128mb\n    volumes:\n      - \"{{APPDATA}}/immich/postgres:/var/lib/postgresql/data\"\n    environment:\n      POSTGRES_USER: postgres\n      POSTGRES_PASSWORD: \"{{SECRET_DB}}\"\n      POSTGRES_DB: immich\n      POSTGRES_INITDB_ARGS: \"--data-checksums\"\n",
+      "notes": [
+        {
+          "text": "open it and create the admin account. Then install the Immich app on each phone, sign in with server address http://<this server>:2283 and turn on backup."
+        },
+        {
+          "text": "to show photos you already have: copy them into the media share's photos folder, then Administration → External Libraries → Create, add the folder /mnt/media/photos and scan."
+        },
+        {
+          "text": "the database password was generated for this install and is kept in the app's settings; you never need to type it."
+        }
+      ]
+    }
+  ]
+}

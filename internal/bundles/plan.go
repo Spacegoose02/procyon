@@ -2,6 +2,7 @@ package bundles
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"os"
@@ -35,6 +36,35 @@ type Plan struct {
 	PGID           int               `json:"pgid"`
 	Notes          []string          `json:"notes,omitempty"`
 	Warnings       []string          `json:"warnings,omitempty"`
+	// Source is the store source of a community bundle.
+	Source string `json:"source,omitempty"`
+
+	// secrets are the passwords generated for this install. They are in
+	// the apps' compose and env, and Redacted hides them.
+	secrets []string
+}
+
+// Redacted returns a copy of the plan with the generated secrets hidden, for
+// showing it. An install makes new ones.
+func (p *Plan) Redacted() *Plan {
+	c := *p
+	if len(p.secrets) == 0 {
+		return &c
+	}
+	pairs := []string{}
+	for _, s := range p.secrets {
+		pairs = append(pairs, s, "(generated)")
+	}
+	r := strings.NewReplacer(pairs...)
+	c.Apps = slices.Clone(p.Apps)
+	for i := range c.Apps {
+		c.Apps[i].Compose = r.Replace(c.Apps[i].Compose)
+		c.Apps[i].Env = slices.Clone(c.Apps[i].Env)
+		for j := range c.Apps[i].Env {
+			c.Apps[i].Env[j].Value = r.Replace(c.Apps[i].Env[j].Value)
+		}
+	}
+	return &c
 }
 
 // Folder is one folder the install needs.
@@ -84,7 +114,7 @@ func (m *Module) defaultPath(def string) string {
 // Plan checks a request and works out everything an install would do,
 // without changing anything. All problems are returned together.
 func (m *Module) Plan(ctx context.Context, id string, req Request) (*Plan, error) {
-	b, err := Find(id)
+	b, err := m.find(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +122,7 @@ func (m *Module) Plan(ctx context.Context, id string, req Request) (*Plan, error
 	var errs []string
 	add := func(f string, a ...any) { errs = append(errs, fmt.Sprintf(f, a...)) }
 
-	p := &Plan{Bundle: b.ID, Title: b.Title, Paths: req.Paths, PUID: req.PUID, PGID: req.PGID, Folders: []Folder{}, Apps: []apps.App{}}
+	p := &Plan{Bundle: b.ID, Title: b.Title, Source: b.Source, Paths: req.Paths, PUID: req.PUID, PGID: req.PGID, Folders: []Folder{}, Apps: []apps.App{}}
 
 	// Which apps.
 	selected := map[string]bool{}
@@ -156,7 +186,17 @@ func (m *Module) Plan(ctx context.Context, id string, req Request) (*Plan, error
 		}
 	}
 
-	repl := m.replacer(req)
+	secrets := map[string]string{}
+	for _, mb := range b.Apps {
+		for _, s := range secretRe.FindAllString(mb.Compose+fmt.Sprint(mb.Env), -1) {
+			if _, ok := secrets[s]; !ok {
+				secrets[s] = randomSecret()
+				p.secrets = append(p.secrets, secrets[s])
+			}
+		}
+	}
+	repl := m.replacer(req, secrets)
+	var memberFolders []string
 	for _, mb := range b.Apps {
 		if !selected[mb.Name] {
 			continue
@@ -170,6 +210,7 @@ func (m *Module) Plan(ctx context.Context, id string, req Request) (*Plan, error
 			continue
 		}
 		a := fill(mb, repl)
+		memberFolders = append(memberFolders, mb.Folders...)
 		if b.Network != "" && a.Network == "" && !a.IsStack() {
 			a.Network = b.Network
 		}
@@ -233,7 +274,7 @@ func (m *Module) Plan(ctx context.Context, id string, req Request) (*Plan, error
 	for _, pv := range b.Paths {
 		addFolder(req.Paths[pv.Key])
 	}
-	for _, f := range b.Folders {
+	for _, f := range append(slices.Clone(b.Folders), memberFolders...) {
 		f = repl.Replace(f)
 		if err := validPath(f); err != nil {
 			add("folder %s: %v", f, err)
@@ -307,7 +348,7 @@ func notesFor(b *Bundle, have map[string]bool) []string {
 	return res
 }
 
-func (m *Module) replacer(req Request) *strings.Replacer {
+func (m *Module) replacer(req Request, secrets map[string]string) *strings.Replacer {
 	tz, appData := "", "/srv/appdata"
 	if m.Timezone != nil {
 		tz = m.Timezone()
@@ -324,8 +365,20 @@ func (m *Module) replacer(req Request) *strings.Replacer {
 			pairs = append(pairs, "{{"+k+"}}", strings.TrimRight(v, "/"))
 		}
 	}
+	return replacerWith(pairs, secrets)
+}
+
+func replacerWith(pairs []string, secrets map[string]string) *strings.Replacer {
+	pairs = slices.Clone(pairs)
+	for k, v := range secrets {
+		pairs = append(pairs, k, v)
+	}
 	return strings.NewReplacer(pairs...)
 }
+
+// randomSecret is a random password of 26 letters and digits (128 bits),
+// safe in compose files, env values and database URLs.
+func randomSecret() string { return rand.Text() }
 
 // fill copies a member's app with the placeholders filled in.
 func fill(mb Member, repl *strings.Replacer) apps.App {

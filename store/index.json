@@ -1837,5 +1837,81 @@
    "category": "Productivity",
    "project": "https://github.com/Spacegoose02/wishes"
   }
+ ],
+ "bundles": [
+  {
+   "id": "documents",
+   "title": "Paperwork",
+   "category": "Productivity",
+   "icon": "https://raw.githubusercontent.com/selfhst/icons/main/png/paperless-ngx.png",
+   "description": "Scan letters, bills and receipts once and find them again in seconds. Paperless-ngx reads the text of every document (OCR), tags and files it, and keeps the originals. Drop files into the scans share from any computer, or point your scanner at it, and they are imported within a minute.",
+   "paths": [
+    {
+     "key": "DATA",
+     "label": "Data folder",
+     "desc": "Documents are kept in documents/archive; new scans go in documents/consume.",
+     "default": "{{POOL}}/data"
+    }
+   ],
+   "folders": [
+    "{{DATA}}/documents",
+    "{{DATA}}/documents/archive",
+    "{{DATA}}/documents/consume",
+    "{{DATA}}/documents/export"
+   ],
+   "shares": [
+    {
+     "name": "scans",
+     "path": "{{DATA}}/documents/consume",
+     "comment": "Drop documents here for Paperless to import"
+    }
+   ],
+   "apps": [
+    {
+     "name": "paperless",
+     "title": "Paperless-ngx",
+     "image": "",
+     "icon": "https://raw.githubusercontent.com/selfhst/icons/main/png/paperless-ngx.png",
+     "description": "Document management with OCR, tags and full-text search.",
+     "role": "Reads, tags and files your documents",
+     "default": true,
+     "webuiPort": 8000,
+     "compose": "services:\n  webserver:\n    image: ghcr.io/paperless-ngx/paperless-ngx:latest\n    ports:\n      - \"8000:8000\"\n    volumes:\n      - \"{{APPDATA}}/paperless/data:/usr/src/paperless/data\"\n      - \"{{DATA}}/documents/archive:/usr/src/paperless/media\"\n      - \"{{DATA}}/documents/export:/usr/src/paperless/export\"\n      - \"{{DATA}}/documents/consume:/usr/src/paperless/consume\"\n    environment:\n      USERMAP_UID: \"{{PUID}}\"\n      USERMAP_GID: \"{{PGID}}\"\n      PAPERLESS_TIME_ZONE: \"{{TZ}}\"\n      PAPERLESS_REDIS: redis://broker:6379\n      PAPERLESS_DBENGINE: postgresql\n      PAPERLESS_DBHOST: db\n      PAPERLESS_DBPASS: \"{{SECRET_DB}}\"\n      PAPERLESS_SECRET_KEY: \"{{SECRET_KEY}}\"\n      PAPERLESS_CONSUMER_POLLING: \"60\"\n    depends_on:\n      - db\n      - broker\n  db:\n    image: docker.io/library/postgres:18\n    volumes:\n      - \"{{APPDATA}}/paperless/db:/var/lib/postgresql\"\n    environment:\n      POSTGRES_DB: paperless\n      POSTGRES_USER: paperless\n      POSTGRES_PASSWORD: \"{{SECRET_DB}}\"\n  broker:\n    image: docker.io/valkey/valkey:9-alpine\n    volumes:\n      - \"{{APPDATA}}/paperless/redis:/data\"\n",
+     "notes": [
+      {
+       "text": "open it and create the admin account on the first page."
+      },
+      {
+       "text": "files in the scans share are imported and then removed from it; the originals are kept in documents/archive."
+      }
+     ]
+    },
+    {
+     "name": "stirling-pdf",
+     "title": "Stirling PDF",
+     "image": "stirlingtools/stirling-pdf:latest",
+     "icon": "https://raw.githubusercontent.com/selfhst/icons/main/png/stirling-pdf.png",
+     "description": "Merge, split, rotate, compress and convert PDFs in the browser.",
+     "role": "PDF tools",
+     "default": false,
+     "webuiPort": 8086,
+     "ports": [
+      {
+       "host": 8086,
+       "container": 8080,
+       "protocol": "tcp",
+       "label": "Web UI"
+      }
+     ],
+     "volumes": [
+      {
+       "host": "{{APPDATA}}/stirling-pdf/configs",
+       "container": "/configs",
+       "label": "Config"
+      }
+     ]
+    }
+   ]
+  }
  ]
 }

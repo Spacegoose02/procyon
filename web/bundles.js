@@ -21,6 +21,7 @@
 .bd-steps pre{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:var(--muted);max-height:160px;overflow:auto}
 .bd-plan{display:grid;gap:10px}.bd-plan ul{margin:4px 0 0;padding-left:18px}.bd-plan li{overflow-wrap:anywhere}
 .bd-warn{color:var(--amber)}
+.bd-card .pill.community{border-color:var(--amber);color:var(--amber)}
 .bd-notes{margin:0;padding-left:20px;display:grid;gap:6px}
 @media(max-width:760px){.bd-member{grid-template-columns:auto 36px 1fr}.bd-member .port{grid-column:3}}
 `;
@@ -40,21 +41,26 @@
       h("div", { class: "head" }, h("h2", {}, "App Bundles"), h("a", { class: "btn", href: "#/store" }, "App Store")),
       h("p", { class: "muted" }, "Install a set of apps that work together in one step. Procyon creates the folders, puts every app on the same network so they find each other by name, mounts the same data folder in each app, and shares the library over SMB."),
       jobBox,
-      h("div", { class: "grid" }, r.bundles.map(card)));
+      h("div", { class: "grid" }, r.bundles.map(card)),
+      h("p", { class: "hint", style: "margin-top:14px" }, "Bundles marked Community come from your App Store sources (Settings → App Store sources). Anyone can publish one; see docs/BUNDLES.md."),
+      r.problems && r.problems.length ? h("details", { class: "hint" }, h("summary", { style: "cursor:pointer" }, `${r.problems.length} community bundles were skipped`),
+        h("ul", {}, r.problems.map((p) => h("li", {}, p)))) : "");
     showJob(jobBox, r.job);
   };
 
   function card(b) {
     const installed = b.installed || [];
+    const n = b.apps.length;
     return h("div", { class: "card bd-card" },
       h("div", { class: "card-top" }, P.icon(b.icon), h("div", {}, h("h3", {}, b.title),
-        h("div", { class: "sub" }, `${b.category || "Bundle"} · ${b.apps.length} apps`))),
+        h("div", { class: "sub" }, `${b.category || "Bundle"} · ${n} ${n === 1 ? "app" : "apps"}`),
+        b.source ? h("span", { class: "pill community", title: "From the App Store source " + b.source }, "Community · " + b.source) : null)),
       h("p", {}, b.description || ""),
       h("div", { class: "apps" }, b.apps.map((a) => h("span", { class: "pill" + (installed.includes(a.name) ? " running" : "") }, a.title || a.name))),
       installed.length && b.notes && b.notes.length ? h("details", {}, h("summary", { class: "muted", style: "cursor:pointer" }, "Finishing steps"),
         h("ol", { class: "bd-notes", style: "margin-top:8px" }, b.notes.map((n) => h("li", { class: "hint" }, n)))) : null,
       h("div", { class: "actions" },
-        h("a", { class: "btn sm primary", href: "#/bundles/" + enc(b.id) }, installed.length ? "Add apps" : "Set up"),
+        b.missing ? null : h("a", { class: "btn sm primary", href: "#/bundles/" + enc(b.id) }, installed.length ? "Add apps" : "Set up"),
         installed.length ? h("span", { class: "pill running" }, `${installed.length} installed`) : null,
         installed.length ? h("button", { class: "btn sm danger", onclick: (e) => remove(e.target, b, installed) }, "Remove apps") : null));
   }
@@ -104,7 +110,10 @@
 
     const members = h("div", { class: "bd-members" }, b.apps.map((a) => {
       const have = installed.includes(a.name);
-      const port = h("input", { type: "number", min: 1, max: 65535, class: "port", value: a.webuiPort || "", disabled: have || !a.webuiPort, title: "Web UI port",
+      // Multi-container apps and host networking keep the ports they come with.
+      const fixed = !!a.compose || a.network === "host";
+      const port = h("input", { type: "number", min: 1, max: 65535, class: "port", value: a.webuiPort || "", disabled: have || !a.webuiPort || fixed,
+        title: fixed ? "This app's port is fixed" : "Web UI port",
         oninput: (e) => { if (+e.target.value && +e.target.value !== a.webuiPort) req.ports[a.name] = +e.target.value; else delete req.ports[a.name]; reset(); } });
       return h("label", { class: "bd-member" },
         h("input", { type: "checkbox", checked: req.apps.includes(a.name), disabled: have, onchange: (e) => {
@@ -141,9 +150,11 @@
     const drawPlan = (p) => {
       const newFolders = p.folders.filter((f) => !f.exists);
       planBox.replaceChildren(h("div", { class: "section bd-plan" }, h("h3", {}, "What will happen"),
-        h("div", {}, h("b", {}, `Install ${p.apps.length} apps`), h("ul", {}, p.apps.map((a) => h("li", {}, `${a.title || a.name}: `,
-          a.ports.filter((x) => x.host).map((x) => `${x.host}/${x.protocol}`).join(", ") || "no ports",
-          a.gpu ? ` · GPU ${a.gpu}` : "", " · ", a.volumes.map((v) => `${v.host} → ${v.container}`).join(", "))))),
+        h("div", {}, h("b", {}, `Install ${p.apps.length} ${p.apps.length === 1 ? "app" : "apps"}`), h("ul", {}, p.apps.map((a) => h("li", {}, `${a.title || a.name}: `,
+          a.compose ? `multi-container app${a.webuiPort ? `, web UI on port ${a.webuiPort}` : ""}`
+            : a.network === "host" ? `host network${a.webuiPort ? `, web UI on port ${a.webuiPort}` : ""}`
+              : (a.ports || []).filter((x) => x.host).map((x) => `${x.host}/${x.protocol}`).join(", ") || "no ports",
+          a.gpu ? ` · GPU ${a.gpu}` : "", (a.volumes || []).length ? " · " + a.volumes.map((v) => `${v.host} → ${v.container}`).join(", ") : "")))),
         p.skipped && p.skipped.length ? h("div", { class: "hint" }, `Already installed, skipped: ${p.skipped.join(", ")}`) : null,
         p.network ? h("div", {}, h("b", {}, "Network: "), p.network + (p.networkExists ? " (already there)" : " (new bridge network)"),
           h("div", { class: "hint" }, `The apps reach each other by name, for example http://${(p.apps[1] || p.apps[0] || {}).name || "app"}:port.`)) : null,
@@ -157,6 +168,7 @@
     view.replaceChildren(h("div", { class: "head" }, h("h2", {}, "Set up " + b.title), h("a", { class: "btn", href: "#/bundles" }, "Back")),
       h("div", { class: "form" },
         h("p", { class: "muted" }, b.description || ""),
+        b.source ? h("p", { class: "bd-warn" }, `This is a community bundle from ${b.source}, not made by Procyon. Procyon checks that it stays inside the folders you pick, but review the apps before you install them.`) : null,
         h("div", { class: "section" }, h("h3", {}, "Apps"), h("p", { class: "hint" }, "Untick what you don't need. The number is the port each web UI opens on; change it if another app already uses it."), members),
         h("div", { class: "section" }, h("h3", {}, "Folders"), h("div", { class: "multi" },
           ...(b.paths || []).map((pv) => field(pv.label, h("input", { value: req.paths[pv.key] || "", oninput: (e) => { req.paths[pv.key] = e.target.value; reset(); } }), pv.desc)),
