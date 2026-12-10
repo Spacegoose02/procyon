@@ -21,11 +21,13 @@ import (
 	"github.com/Spacegoose02/procyon/internal/ai"
 	"github.com/Spacegoose02/procyon/internal/apps"
 	"github.com/Spacegoose02/procyon/internal/backups"
+	"github.com/Spacegoose02/procyon/internal/bundles"
 	"github.com/Spacegoose02/procyon/internal/config"
 	"github.com/Spacegoose02/procyon/internal/configbackup"
 	"github.com/Spacegoose02/procyon/internal/docker"
 	"github.com/Spacegoose02/procyon/internal/files"
 	"github.com/Spacegoose02/procyon/internal/firstrun"
+	"github.com/Spacegoose02/procyon/internal/gpu"
 	"github.com/Spacegoose02/procyon/internal/logs"
 	"github.com/Spacegoose02/procyon/internal/migrate"
 	"github.com/Spacegoose02/procyon/internal/monitor"
@@ -157,6 +159,7 @@ func serve() {
 	userScripts.PoolPath, userScripts.MountsFile = stor.PoolPath, stor.MountsFile
 	go userScripts.Start(context.Background()) // schedules, at boot, at pool start
 	srv.Modules = append(srv.Modules, userScripts)
+	srv.Modules = append(srv.Modules, bundlesModule(*data, mgr, sharesMod, netMod, stor, cfg))
 	srv.Modules = append(srv.Modules, files.New(*data, func() string { return cfg.Get().AppDataRoot }))
 	go mon.Run(context.Background())
 	srv.Modules = append(srv.Modules, mon)
@@ -310,4 +313,31 @@ func notifyCmd() int {
 		fmt.Fprintln(os.Stderr, "no channel accepts this level and kind; nothing was sent")
 	}
 	return 0
+}
+
+// bundlesModule wires app bundles: apps, an SMB share, a bridge network and
+// the storage pool as the default home for the bundle's data folder.
+func bundlesModule(data string, mgr *apps.Manager, sh *shares.Module, nm *network.Module, stor *storage.Module, cfg *config.Store) *bundles.Module {
+	m := bundles.New(data, mgr)
+	m.Shares = sh
+	m.AppData = func() string { return cfg.Get().AppDataRoot }
+	m.Timezone = func() string { return cfg.Get().Timezone }
+	m.PoolPath = func() string {
+		// The pool counts once something is mounted there (mergerfs, or a
+		// single disk while the pool is being set up).
+		b, _ := os.ReadFile(stor.MountsFile)
+		for _, line := range strings.Split(string(b), "\n") {
+			if f := strings.Fields(line); len(f) > 2 && f[1] == stor.PoolPath {
+				return stor.PoolPath
+			}
+		}
+		return ""
+	}
+	m.NetworkExists = func(ctx context.Context, name string) bool { _, err := nm.Get(ctx, name); return err == nil }
+	m.CreateNetwork = func(ctx context.Context, name string) error {
+		_, err := nm.Create(ctx, network.Spec{Name: name, Driver: "bridge"})
+		return err
+	}
+	m.NvidiaReady = func() bool { return gpu.Detect().NvidiaRuntime }
+	return m
 }

@@ -44,6 +44,8 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
   a test button, dedupe (15 min) and an hourly limit. Monitoring's event log is the bus: every event (except clean
   container starts and stops) is offered to the channels. New events: backups and restores, disk S.M.A.R.T. changes
   every 30 minutes, parity and mover results, and a new Procyon release. `procyon notify` for scripts.
+- App Bundles: a media server and a books bundle installed in one step, with a shared data folder (hardlinks), a
+  `media` network, folders owned by PUID:PGID and a private SMB share. Install runs in the background with progress.
 - User Scripts: scripts written in the browser, run by hand, on a schedule, at server start or at pool start, with
   live output and logs of the last 10 runs.
 - Install and migration reliability: the installer picks the first free port from 8080 up when port 80 is taken
@@ -84,6 +86,7 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 | Doctor (health checks, Fix, Diagnose) | [DOCTOR](DOCTOR.md) | Checked against real Docker with a crashed, a crash-looping and a running app (Fix started the crashed one). Pool, parity, certificates, UPS and failed-service checks are tested with fakes only |
 | Notifications: ntfy, email (SMTP), Discord, webhooks; `procyon notify` | [NOTIFICATIONS](NOTIFICATIONS.md) | ntfy and webhooks tested end to end against local fake servers, SMTP against a fake server in tests. Not yet sent to real ntfy.sh, Gmail or Discord (the sandbox can't reach them) |
 | App updates, automatic updates and rollback | [UPDATES](UPDATES.md) | Checked against Docker Hub with real Docker 29 (containerd image store): update, automatic rollback of a stack whose new image crash-loops, and Roll back by hand. Not yet with the classic image store, ghcr.io or lscr.io |
+| App Bundles (media server, books) | [BUNDLES](BUNDLES.md) | Media server installed end to end against real Docker (images from Docker Hub tagged as lscr.io, which the sandbox can't reach): all five apps up on the `media` network, Sonarr reaches qBittorrent and Prowlarr by name, a hardlink from `/data/torrents` into `/data/media` works, the `media` share served by Samba 4. The books bundle is unit-tested only (ghcr.io blobs blocked in the sandbox) |
 | User Scripts | [SCRIPTS](SCRIPTS.md) | Runs as root. "At pool start" is checked once a minute; there is no "at pool stop" yet |
 
 **Verified:** `make test`, `GOOS=windows go vet`, `storegen -check`, and `node --check` on every web file. The install
@@ -118,6 +121,8 @@ download anonymously.
 10. Publish a first plugin with a service (a small image on ghcr.io) to try the plugin service path on a real server.
 11. Turn on automatic updates on a real server for a few apps and watch a week of nightly runs (Monitoring → Events,
    kind `updates`). Check an lscr.io and a ghcr.io app show the right status.
+12. Try the Media server bundle on a real server with the pool mounted (`/mnt/user/data`), then automate the
+   finishing steps (see [BUNDLES](BUNDLES.md#what-is-not-automatic-yet)).
 
 ## Adding an app to the Procyon Community store
 
@@ -165,6 +170,7 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 43–45 | Plugins (installed), plugin review before install, Quick Links plugin on the dashboard |
 | 59–60 | Doctor, Doctor on a phone (install an app, stop it with `docker kill -s SIGSEGV <name>` and set `"restart":"no"` so it shows a Fix) |
 | 46–47 | Settings → Notifications with channels and recent deliveries, the add-channel dialog (email). Element captures of `#notifications` and `.nt-dlg`; see [NOTIFICATIONS](NOTIFICATIONS.md) |
+| 59–63 | App Bundles list, media server setup with Review, install in progress, installed with finishing steps, phone (Docker images present locally; run `smbd` for the share step) |
 | 56–58 `phone-*` | dashboard, open menu and install form at 390×844 (deviceScaleFactor 2, `isMobile: true`) |
 | 59 | Settings → Registry logins |
 | 59–61 | App Updates page, update badges on the dashboard, App Updates on a phone (install an app whose tag is retagged to an older image, e.g. `docker tag nginx:1.27-alpine nginx:alpine`, then Check now) |

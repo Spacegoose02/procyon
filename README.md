@@ -32,6 +32,10 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
 - **Scheduled, encrypted backups.** Back up app data and folders to a USB disk, a NAS share,
   Dropbox/Google Drive/OneDrive (rclone), SFTP, S3 or B2 with restic. Apps are stopped during the
   backup, old snapshots are pruned, and you can browse and restore files. See [docs/BACKUPS.md](docs/BACKUPS.md).
+- **One-click app bundles.** Set up a whole media server (Jellyfin, Sonarr, Radarr, Prowlarr, qBittorrent) or a
+  books and audiobooks library in one step, with one data folder mounted the same way in every app (so downloads
+  are hardlinked, not copied), a shared network so the apps find each other by name, folders created with the right
+  owner and an SMB share. See [docs/BUNDLES.md](docs/BUNDLES.md).
 - **A welcome wizard.** After you choose a password, a short wizard names the server, sets the timezone, checks
   the network, picks where app data lives, turns on the assistant and installs a few starter apps. Skip any step.
   See [docs/WELCOME.md](docs/WELCOME.md).
@@ -162,6 +166,8 @@ See [docs/ISO.md](docs/ISO.md#configuration-backup-and-restore).
 | ![App Updates](docs/screenshots/59-app-updates.png) | ![Update badges](docs/screenshots/60-update-badges.png) |
 | **User Scripts** | **Live script output** |
 | ![User Scripts](docs/screenshots/40-user-scripts.png) | ![Script output](docs/screenshots/42-script-output.png) |
+| **App Bundles** | **Set up a media server** |
+| ![App Bundles](docs/screenshots/59-bundles.png) | ![Bundle setup](docs/screenshots/60-bundle-setup.png) |
 | **Plugins** | **Review before install** |
 | ![Plugins](docs/screenshots/43-plugins.png) | ![Plugin review](docs/screenshots/44-plugin-review.png) |
 
@@ -181,6 +187,7 @@ More in [docs/screenshots](docs/screenshots).
 | `/var/lib/procyon/ups/settings.json` | UPS connection and shutdown rules |
 | `/var/lib/procyon/scripts/` | User Scripts and their run logs |
 | `/var/lib/procyon/updates/` | App update settings, check results, rollback records and history |
+| `/var/lib/procyon/bundles.json` | Which apps each app bundle installed |
 | `/var/lib/procyon/plugins/` | Installed plugins (`plugins.json` holds sources and settings) |
 | `/srv/appdata/<name>/` | Default app data |
 | `/var/lib/procyon/vms/<name>.json` | VM definition (source of truth for the libvirt domain) |
@@ -217,7 +224,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/H
 - [Architecture](docs/ARCHITECTURE.md), [Security](docs/SECURITY.md)
 - [Welcome wizard](docs/WELCOME.md)
 - [App template format](docs/TEMPLATES.md)
-- [App Store and sources](docs/STORE.md)
+- [App Store and sources](docs/STORE.md), [App Bundles](docs/BUNDLES.md)
 - [Terminal and SSH](docs/TERMINAL.md), [Files](docs/FILES.md), [Logs](docs/LOGS.md)
 - [Reverse proxy and HTTPS](docs/PROXY.md)
 - [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Users and two-factor sign-in](docs/USERS.md), [Widgets](docs/WIDGETS.md)
