@@ -6,9 +6,9 @@
   const P = window.Procyon;
 
   const css = `
-.up-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid #2d3270;background:#14173a;border-radius:10px;padding:10px 14px;margin-bottom:16px}
-.pill.up-avail,.pill.up-skip{cursor:pointer;text-decoration:none}.pill.up-avail{color:var(--mint);border-color:#1d4f4a}
-.pill.up-busy{color:var(--indigo);border-color:#2d3270}.pill.up-skip{color:var(--amber);border-color:#5a4a1a}
+.up-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid var(--sel-line);background:var(--sel);border-radius:10px;padding:10px 14px;margin-bottom:16px}
+.pill.up-avail,.pill.up-skip{cursor:pointer;text-decoration:none}.pill.up-avail{color:var(--mint);border-color:var(--mint-line)}
+.pill.up-busy{color:var(--indigo);border-color:var(--sel-line)}.pill.up-skip{color:var(--amber);border-color:var(--warn-line)}
 .up-table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .up-table th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;padding:10px 12px;border-bottom:1px solid var(--line)}
 .up-table td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:middle}

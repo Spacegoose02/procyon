@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "reactor",
+  "name": "Reactor",
+  "description": "Nuclear: Cherenkov blue glow and hazard-yellow warnings in the control room.",
+  "author": "Procyon",
+  "base": "dark",
+  "colors": {
+    "bg": "#04111a",
+    "panel": "#071a26",
+    "panel2": "#0b2434",
+    "line": "#12384d",
+    "text": "#dff6ff",
+    "muted": "#7fa9bd",
+    "accent": "#2ee6ff",
+    "accent2": "#c6ff3d",
+    "onAccent": "#021018",
+    "red": "#ff4d6d",
+    "amber": "#ffd400",
+    "green": "#7dff5a"
+  },
+  "font": "condensed",
+  "effects": [
+    "glow",
+    "hazard"
+  ]
+}

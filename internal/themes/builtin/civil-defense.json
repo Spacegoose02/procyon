@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "id": "civil-defense",
+  "name": "Civil Defense",
+  "description": "Nuclear fallout: a 1950s shelter in olive drab with hazard-yellow stencils.",
+  "author": "Procyon",
+  "base": "dark",
+  "colors": {
+    "bg": "#1b1d14",
+    "panel": "#23261a",
+    "panel2": "#2e3222",
+    "line": "#454a32",
+    "text": "#ece6c8",
+    "muted": "#a7a585",
+    "accent": "#f2c200",
+    "accent2": "#ff8a1f",
+    "onAccent": "#14140c",
+    "red": "#e04a2f",
+    "amber": "#f2c200",
+    "green": "#8fb339"
+  },
+  "font": "condensed",
+  "effects": [
+    "grain",
+    "caps",
+    "square",
+    "hazard"
+  ]
+}

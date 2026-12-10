@@ -27,6 +27,35 @@ const state = { status: null, system: null, templates: null };
 const DOCS_URL = "https://notes.sgiu.net/procyon";
 window.Procyon = { docsURL: DOCS_URL, pages: {}, nav: [], appActions: [], appBadges: [], dashboardSections: [], appFormSections: [], appSaved: [], settingsSections: [], onLogin: [], state };
 
+// ---------- theme ----------
+// A theme (internal/themes) is a list of hex colors, a font name and effect
+// names. applyTheme maps them onto the CSS custom properties and html classes
+// that style.css defines, checking every value again, so a theme can never
+// add CSS of its own. The last theme is kept in localStorage and applied here,
+// before the first paint; themes.js fetches the server's choice after.
+// ?theme=default skips the saved theme for one page load (an escape hatch).
+const THEME_VARS = { bg: "--bg", panel: "--panel", panel2: "--panel2", line: "--line", text: "--text", muted: "--muted",
+  accent: "--indigo", accent2: "--mint", onAccent: "--on-accent", red: "--red", amber: "--amber", green: "--green" };
+const THEME_FONTS = ["system", "mono", "rounded", "serif", "condensed"];
+const THEME_EFFECTS = ["scanlines", "glow", "pixel", "square", "grain", "caps", "hazard"];
+function applyTheme(t, remember = true) {
+  const root = document.documentElement;
+  for (const v of Object.values(THEME_VARS)) root.style.removeProperty(v);
+  root.className = root.className.split(/\s+/).filter((c) => c && !/^(fx-|font-|base-)/.test(c)).join(" ");
+  if (!t || typeof t !== "object") return;
+  for (const [k, v] of Object.entries(t.colors || {})) {
+    if (THEME_VARS[k] && /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(v)) root.style.setProperty(THEME_VARS[k], v);
+  }
+  root.classList.add(t.base === "light" ? "base-light" : "base-dark");
+  if (THEME_FONTS.includes(t.font) && t.font !== "system") root.classList.add("font-" + t.font);
+  for (const e of Array.isArray(t.effects) ? t.effects : []) if (THEME_EFFECTS.includes(e)) root.classList.add("fx-" + e);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta && t.colors && /^#[0-9a-f]{6}$/i.test(t.colors.panel)) meta.content = t.colors.panel;
+  if (remember) try { localStorage.setItem("procyon.theme", JSON.stringify({ base: t.base, font: t.font, effects: t.effects, colors: t.colors })); } catch { /* private mode */ }
+}
+const themeOverride = new URLSearchParams(location.search).get("theme") === "default";
+if (!themeOverride) { try { applyTheme(JSON.parse(localStorage.getItem("procyon.theme") || "null"), false); } catch { /* ignore */ } }
+
 function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -131,7 +160,7 @@ async function loadModules(names) {
 }
 
 async function boot() {
-  Object.assign(Procyon, { h, api, toast, modal, icon, fmtBytes, route });
+  Object.assign(Procyon, { h, api, toast, modal, icon, fmtBytes, route, applyTheme, themeOverride });
   const st = await (await fetch("/api/status")).json();
   state.status = st;
   await loadModules(st.modules);

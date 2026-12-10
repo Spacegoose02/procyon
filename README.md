@@ -39,6 +39,9 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
   way in every app (so downloads are hardlinked, not copied), a shared network so the apps find each other by name,
   folders created with the right owner, generated database passwords and an SMB share. Store sources can publish
   community bundles too. See [docs/BUNDLES.md](docs/BUNDLES.md).
+- **Themes, including a retro pack.** Procyon, Light and Modern, plus Phosphor (green CRT terminal), Wasteland,
+  Reactor, Civil Defense, 8-Bit Arcade and Atomic Age. Make your own in the browser, export and import theme files,
+  and get community themes from store sources. See [docs/THEMES.md](docs/THEMES.md).
 - **A welcome wizard.** After you choose a password, a short wizard names the server, sets the timezone, checks
   the network, picks where app data lives, turns on the assistant and installs a few starter apps. Skip any step.
   See [docs/WELCOME.md](docs/WELCOME.md).
@@ -178,6 +181,8 @@ See [docs/ISO.md](docs/ISO.md#configuration-backup-and-restore).
 | ![User Scripts](docs/screenshots/40-user-scripts.png) | ![Script output](docs/screenshots/42-script-output.png) |
 | **App Bundles** | **Set up a media server** |
 | ![App Bundles](docs/screenshots/66-bundles.png) | ![Bundle setup](docs/screenshots/67-bundle-setup.png) |
+| **Themes (Settings → Appearance)** | **Phosphor theme** |
+| ![Appearance](docs/screenshots/79-appearance.png) | ![Phosphor](docs/screenshots/81-theme-phosphor.png) |
 | **Plugins** | **Review before install** |
 | ![Plugins](docs/screenshots/43-plugins.png) | ![Plugin review](docs/screenshots/44-plugin-review.png) |
 
@@ -198,6 +203,7 @@ More in [docs/screenshots](docs/screenshots).
 | `/var/lib/procyon/scripts/` | User Scripts and their run logs |
 | `/var/lib/procyon/updates/` | App update settings, check results, rollback records and history |
 | `/var/lib/procyon/bundles.json` | Which apps each app bundle installed |
+| `/var/lib/procyon/themes.json` | The active theme and your own themes |
 | `/var/lib/procyon/plugins/` | Installed plugins (`plugins.json` holds sources and settings) |
 | `/srv/appdata/<name>/` | Default app data |
 | `/var/lib/procyon/vms/<name>.json` | VM definition (source of truth for the libvirt domain) |
@@ -240,7 +246,7 @@ the web UI links to them from the sidebar (**Help and docs**) and **Settings →
 - [Architecture](docs/ARCHITECTURE.md), [Security](docs/SECURITY.md)
 - [Storage, pool and parity](docs/STORAGE.md), [Backups](docs/BACKUPS.md), [Plugins](docs/PLUGINS.md)
 - [App template format](docs/TEMPLATES.md)
-- [App Store and sources](docs/STORE.md), [App Bundles](docs/BUNDLES.md)
+- [App Store and sources](docs/STORE.md), [App Bundles](docs/BUNDLES.md), [Themes](docs/THEMES.md)
 - [Terminal and SSH](docs/TERMINAL.md), [Files](docs/FILES.md), [Logs](docs/LOGS.md)
 - [Reverse proxy and HTTPS](docs/PROXY.md), [Remote access (Tailscale, WireGuard)](docs/REMOTE.md)
 - [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Users and two-factor sign-in](docs/USERS.md), [Widgets](docs/WIDGETS.md), [Dashboard layouts](docs/LAYOUT.md)

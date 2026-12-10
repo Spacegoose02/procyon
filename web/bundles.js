@@ -9,7 +9,7 @@
 .bd-card .apps{display:flex;flex-wrap:wrap;gap:6px}
 .bd-members{display:grid;gap:8px}
 .bd-member{display:grid;grid-template-columns:auto 40px 1fr 110px;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
-.bd-member:has(input[type=checkbox]:checked){border-color:var(--indigo);background:#1c1f3d}
+.bd-member:has(input[type=checkbox]:checked){border-color:var(--indigo);background:var(--sel)}
 .bd-member input[type=checkbox]{width:auto;margin:0}.bd-member .icon{width:36px;height:36px}
 .bd-member .t{font-weight:600}.bd-member .r{font-size:12px;color:var(--muted)}
 .bd-steps{list-style:none;padding:0;margin:0;display:grid;gap:6px}

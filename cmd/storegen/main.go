@@ -1,7 +1,7 @@
 // Command storegen maintains the community store in store/.
 //
 //	go run ./cmd/storegen              rebuild store/index.json from store/apps/*.json
-//	                                   and store/bundles/*.json
+//	                                   store/bundles/*.json and store/themes/*.json
 //	go run ./cmd/storegen -check       fail if index.json is out of date or a template is invalid
 //	go run ./cmd/storegen -convert F   print a Procyon template converted from an Unraid XML
 //	                                   or compose file (path or URL), to start a new app
@@ -22,6 +22,7 @@ import (
 
 	"github.com/Spacegoose02/procyon/internal/bundles"
 	"github.com/Spacegoose02/procyon/internal/store"
+	"github.com/Spacegoose02/procyon/internal/themes"
 )
 
 func main() {
@@ -68,6 +69,7 @@ func main() {
 	}
 	bundleIDs, bprob := addBundles(&idx, *dir)
 	problems = append(problems, bprob...)
+	problems = append(problems, addThemes(&idx, *dir)...)
 	if len(problems) > 0 {
 		fmt.Fprintln(os.Stderr, strings.Join(problems, "\n"))
 		os.Exit(1)
@@ -81,11 +83,11 @@ func main() {
 			fmt.Fprintln(os.Stderr, "store/index.json is out of date: run go run ./cmd/storegen")
 			os.Exit(1)
 		}
-		fmt.Printf("store OK: %d apps, %d bundles\n", len(idx.Apps), bundleIDs)
+		fmt.Printf("store OK: %d apps, %d bundles, %d themes\n", len(idx.Apps), bundleIDs, len(idx.Themes))
 		return
 	}
 	must(os.WriteFile(path, out, 0o644))
-	fmt.Printf("wrote %s with %d apps and %d bundles\n", path, len(idx.Apps), bundleIDs)
+	fmt.Printf("wrote %s with %d apps, %d bundles and %d themes\n", path, len(idx.Apps), bundleIDs, len(idx.Themes))
 }
 
 // addBundles validates the community bundles in store/bundles/*.json the way
@@ -127,6 +129,41 @@ func addBundles(idx *store.Index, dir string) (int, []string) {
 		idx.Bundles = append(idx.Bundles, json.RawMessage(buf.Bytes()))
 	}
 	return len(idx.Bundles), problems
+}
+
+// addThemes validates the community themes in store/themes/*.json the way
+// Procyon does when it loads them, and adds them to the index.
+func addThemes(idx *store.Index, dir string) []string {
+	files, err := filepath.Glob(filepath.Join(dir, "themes", "*.json"))
+	must(err)
+	sort.Strings(files)
+	builtin, err := themes.Builtin()
+	must(err)
+	taken := map[string]string{}
+	for _, t := range builtin {
+		taken[t.ID] = "a built-in theme"
+	}
+	var problems []string
+	for _, f := range files {
+		raw, err := os.ReadFile(f)
+		must(err)
+		t, err := themes.Parse(raw)
+		if err != nil {
+			problems = append(problems, fmt.Sprintf("%s: %v", f, err))
+			continue
+		}
+		if want := strings.TrimSuffix(filepath.Base(f), ".json"); t.ID != want {
+			problems = append(problems, fmt.Sprintf("%s: id %q must match the file name", f, t.ID))
+		}
+		if prev, ok := taken[t.ID]; ok {
+			problems = append(problems, fmt.Sprintf("%s: id %s is already used by %s", f, t.ID, prev))
+		}
+		taken[t.ID] = f
+		var buf bytes.Buffer
+		must(json.Compact(&buf, raw))
+		idx.Themes = append(idx.Themes, json.RawMessage(buf.Bytes()))
+	}
+	return problems
 }
 
 func readSource(s string) ([]byte, error) {

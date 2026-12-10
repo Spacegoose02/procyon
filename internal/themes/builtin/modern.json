@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "modern",
+  "name": "Modern",
+  "description": "Graphite glass with electric blue and violet. Soft, rounded and quiet.",
+  "author": "Procyon",
+  "base": "dark",
+  "colors": {
+    "bg": "#0a0a0c",
+    "panel": "#131317",
+    "panel2": "#1c1c22",
+    "line": "#2a2a33",
+    "text": "#f4f4f5",
+    "muted": "#9d9daa",
+    "accent": "#3b82f6",
+    "accent2": "#a78bfa",
+    "onAccent": "#0a0a0c",
+    "red": "#f43f5e",
+    "amber": "#f59e0b",
+    "green": "#22c55e"
+  },
+  "font": "rounded"
+}

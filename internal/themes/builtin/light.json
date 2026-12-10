@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "light",
+  "name": "Light",
+  "description": "Clean and bright, for daytime and sunny rooms.",
+  "author": "Procyon",
+  "base": "light",
+  "colors": {
+    "bg": "#f4f6fa",
+    "panel": "#ffffff",
+    "panel2": "#eef1f6",
+    "line": "#d5dbe5",
+    "text": "#1a2230",
+    "muted": "#586376",
+    "accent": "#4f54e0",
+    "accent2": "#0d9488",
+    "onAccent": "#ffffff",
+    "red": "#dc2626",
+    "amber": "#b45309",
+    "green": "#15803d"
+  },
+  "font": "system"
+}

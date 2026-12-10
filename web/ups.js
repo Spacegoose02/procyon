@@ -16,10 +16,10 @@
 .ups-form label.check{display:flex;gap:8px;align-items:center;color:var(--text);font-size:13px}.ups-form label.check input{width:auto}
 .ups-form .u{position:relative}.ups-form .u span{position:absolute;right:10px;top:9px;color:var(--muted);font-size:12px;pointer-events:none}
 .ups-banner{border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center}
-.ups-banner.warn{border:1px solid #5a4a1a;background:#2a230f;color:#fde68a}.ups-banner.err{border:1px solid #5a2424;background:#2a1010;color:#fecaca}
+.ups-banner.warn{border:1px solid var(--warn-line);background:var(--warn-bg);color:var(--warn-text)}.ups-banner.err{border:1px solid var(--bad-line);background:var(--bad-bg);color:var(--bad-text)}
 .ups-state{font-weight:600}.ups-state.ok{color:var(--green)}.ups-state.warn{color:var(--amber)}.ups-state.err{color:var(--red)}
 .ups-dev{display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:13px}
-.ups-dev.on{border-color:var(--indigo);background:#1c1f3d}.ups-dev input{width:auto}
+.ups-dev.on{border-color:var(--indigo);background:var(--sel)}.ups-dev input{width:auto}
 .ups-steps{margin:0;padding-left:18px;color:var(--muted);font-size:13px;line-height:1.6}
 @media(max-width:600px){.ups-form .two{grid-template-columns:1fr}}`;
   document.head.append(Object.assign(document.createElement("style"), { textContent: css }));

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "wasteland",
+  "name": "Wasteland",
+  "description": "Post-apocalyptic: amber CRT readouts over sun-bleached rust and dust.",
+  "author": "Procyon",
+  "base": "dark",
+  "colors": {
+    "bg": "#14100b",
+    "panel": "#1d1710",
+    "panel2": "#282015",
+    "line": "#3d3020",
+    "text": "#f2dcb3",
+    "muted": "#a8916b",
+    "accent": "#ffb000",
+    "accent2": "#e8743b",
+    "onAccent": "#1a1206",
+    "red": "#e5533d",
+    "amber": "#ffb000",
+    "green": "#9bc53d"
+  },
+  "font": "mono",
+  "effects": [
+    "scanlines",
+    "grain",
+    "caps"
+  ]
+}

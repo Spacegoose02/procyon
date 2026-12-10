@@ -21,6 +21,9 @@ type fakeApps struct {
 	saved   []apps.App
 	removed []string
 	failOn  string
+	// gate, when set, holds every Save until it is closed, so a test can
+	// act while an install is still running.
+	gate chan struct{}
 }
 
 func (f *fakeApps) List(context.Context) ([]apps.Status, error) {
@@ -30,6 +33,9 @@ func (f *fakeApps) List(context.Context) ([]apps.Status, error) {
 }
 
 func (f *fakeApps) Save(_ context.Context, a *apps.App, create bool) (string, error) {
+	if f.gate != nil {
+		<-f.gate
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if !create {
@@ -284,13 +290,17 @@ func TestInstallRunsAndResumes(t *testing.T) {
 		t.Fatal(err)
 	}
 	fa.failOn = "prowlarr"
+	fa.gate = make(chan struct{}) // keep the job running until the second Start is checked
 	req := Request{Paths: map[string]string{"DATA": data}, PUID: 99, PGID: 100}
 	j, err := m.Start(context.Background(), "media-server", req)
 	if err != nil {
+		close(fa.gate)
 		t.Fatal(err)
 	}
-	if _, err := m.Start(context.Background(), "media-server", req); err != nil && !errors.Is(err, ErrBusy) {
-		t.Fatalf("second start: %v", err)
+	_, err = m.Start(context.Background(), "media-server", req)
+	close(fa.gate)
+	if !errors.Is(err, ErrBusy) {
+		t.Fatalf("second start while the first runs: %v, want ErrBusy", err)
 	}
 	if len(j.Steps) != 1+1+5+1 {
 		t.Fatalf("steps = %+v", j.Steps)
