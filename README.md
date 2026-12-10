@@ -32,10 +32,12 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
 - **Scheduled, encrypted backups.** Back up app data and folders to a USB disk, a NAS share,
   Dropbox/Google Drive/OneDrive (rclone), SFTP, S3 or B2 with restic. Apps are stopped during the
   backup, old snapshots are pruned, and you can browse and restore files. See [docs/BACKUPS.md](docs/BACKUPS.md).
-- **One-click app bundles.** Set up a whole media server (Jellyfin, Sonarr, Radarr, Prowlarr, qBittorrent) or a
-  books and audiobooks library in one step, with one data folder mounted the same way in every app (so downloads
-  are hardlinked, not copied), a shared network so the apps find each other by name, folders created with the right
-  owner and an SMB share. See [docs/BUNDLES.md](docs/BUNDLES.md).
+- **One-click app bundles.** Set up a whole media server (Jellyfin, Sonarr, Radarr, Prowlarr, qBittorrent), a
+  books and audiobooks library, photo backup (Immich), home automation (Home Assistant, Mosquitto, Node-RED), a
+  password manager (Vaultwarden) or a private cloud (Nextcloud) in one step, with one data folder mounted the same
+  way in every app (so downloads are hardlinked, not copied), a shared network so the apps find each other by name,
+  folders created with the right owner, generated database passwords and an SMB share. Store sources can publish
+  community bundles too. See [docs/BUNDLES.md](docs/BUNDLES.md).
 - **A welcome wizard.** After you choose a password, a short wizard names the server, sets the timezone, checks
   the network, picks where app data lives, turns on the assistant and installs a few starter apps. Skip any step.
   See [docs/WELCOME.md](docs/WELCOME.md).

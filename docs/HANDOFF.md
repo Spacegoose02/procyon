@@ -46,6 +46,11 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
   every 30 minutes, parity and mover results, and a new Procyon release. `procyon notify` for scripts.
 - App Bundles: a media server and a books bundle installed in one step, with a shared data folder (hardlinks), a
   `media` network, folders owned by PUID:PGID and a private SMB share. Install runs in the background with progress.
+- More bundles: photos (Immich), home automation (Home Assistant, Mosquitto, Node-RED, ESPHome), a password manager
+  (Vaultwarden) and a private cloud (Nextcloud). `{{SECRET_<NAME>}}` placeholders give each install random database
+  passwords, and members can have their own folders. Community bundles come from the `bundles` list of Procyon store
+  sources, validated on load (folders must stay inside the picked folders), and `storegen` builds and checks
+  `store/bundles/*.json`; Paperwork (Paperless-ngx, Stirling PDF) is the first one.
 - Remote access: a Remote access page with Tailscale (installed from Tailscale's apt repository, login link with a
   QR code or an auth key, subnet router, exit node, devices) and a WireGuard server (keys made by Procyon, a QR code
   per device, access enforced with iptables, brought back up at boot and after a configuration restore).
@@ -89,7 +94,7 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 | Doctor (health checks, Fix, Diagnose) | [DOCTOR](DOCTOR.md) | Checked against real Docker with a crashed, a crash-looping and a running app (Fix started the crashed one). Pool, parity, certificates, UPS and failed-service checks are tested with fakes only |
 | Notifications: ntfy, email (SMTP), Discord, webhooks; `procyon notify` | [NOTIFICATIONS](NOTIFICATIONS.md) | ntfy and webhooks tested end to end against local fake servers, SMTP against a fake server in tests. Not yet sent to real ntfy.sh, Gmail or Discord (the sandbox can't reach them) |
 | App updates, automatic updates and rollback | [UPDATES](UPDATES.md) | Checked against Docker Hub with real Docker 29 (containerd image store): update, automatic rollback of a stack whose new image crash-loops, and Roll back by hand. Not yet with the classic image store, ghcr.io or lscr.io |
-| App Bundles (media server, books) | [BUNDLES](BUNDLES.md) | Media server installed end to end against real Docker (images from Docker Hub tagged as lscr.io, which the sandbox can't reach): all five apps up on the `media` network, Sonarr reaches qBittorrent and Prowlarr by name, a hardlink from `/data/torrents` into `/data/media` works, the `media` share served by Samba 4. The books bundle is unit-tested only (ghcr.io blobs blocked in the sandbox) |
+| App Bundles (media server, books, photos, home automation, passwords, cloud, community) | [BUNDLES](BUNDLES.md) | Media server installed end to end against real Docker (images from Docker Hub tagged as lscr.io, which the sandbox can't reach): all five apps up on the `media` network, Sonarr reaches qBittorrent and Prowlarr by name, a hardlink from `/data/torrents` into `/data/media` works, the `media` share served by Samba 4. The books bundle is unit-tested only (ghcr.io blobs blocked in the sandbox). Against real Docker: Vaultwarden answers on 8222; Mosquitto and Node-RED installed, Node-RED runs as 1000 and reaches `mosquitto:1883` on `smarthome`; Nextcloud's setup page asked only for the admin account and installed with MariaDB and Redis, its data folder handed to `www-data`; Stirling PDF from the community Paperwork bundle (a local store source). Immich, Home Assistant, ESPHome and Paperless-ngx are on ghcr.io, so they are only validated, not run |
 | Remote access: Tailscale and a WireGuard server | [REMOTE](REMOTE.md) | Fixture-tested with stub `tailscale`, `wg` and `ip`; the firewall rules were loaded into real iptables (nf_tables) in a network namespace. Not yet with a real tailnet or a phone over WireGuard |
 | User Scripts | [SCRIPTS](SCRIPTS.md) | Runs as root. "At pool start" is checked once a minute; there is no "at pool stop" yet |
 
@@ -126,7 +131,9 @@ download anonymously.
 11. Turn on automatic updates on a real server for a few apps and watch a week of nightly runs (Monitoring → Events,
    kind `updates`). Check an lscr.io and a ghcr.io app show the right status.
 12. Try the Media server bundle on a real server with the pool mounted (`/mnt/user/data`), then automate the
-   finishing steps (see [BUNDLES](BUNDLES.md#what-is-not-automatic-yet)).
+   finishing steps (see [BUNDLES](BUNDLES.md#what-is-not-automatic-yet)). Install the Photos, Home automation and
+   Paperwork bundles there too (their images are on ghcr.io, which the sandbox can't pull), and check the phone apps
+   connect to Immich and Vaultwarden (behind the proxy with HTTPS).
 13. Try Remote access on a real server: install Tailscale, log in with the link, approve the subnet route and the
    exit node, and open Procyon from a phone on mobile data. Then turn on WireGuard, forward the UDP port, scan a
    peer's QR code, and check that a "server only" peer can't reach the router.
@@ -178,7 +185,7 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 43–45 | Plugins (installed), plugin review before install, Quick Links plugin on the dashboard |
 | 61–62 | Doctor, Doctor on a phone (install an app, stop it with `docker kill -s SIGSEGV <name>` and set `"restart":"no"` so it shows a Fix) |
 | 46–47 | Settings → Notifications with channels and recent deliveries, the add-channel dialog (email). Element captures of `#notifications` and `.nt-dlg`; see [NOTIFICATIONS](NOTIFICATIONS.md) |
-| 66–70 | App Bundles list, media server setup with Review, install in progress, installed with finishing steps, phone (Docker images present locally; run `smbd` for the share step) |
+| 66–71 | App Bundles list, media server setup with Review, install in progress, installed with finishing steps, phone, a community bundle (Paperwork) with Review (Docker images present locally; run `smbd` for the share step; for 71, serve `store/` with `python3 -m http.server` and add it as a Procyon source) |
 | 60 | Settings → Registry logins |
 | 63–65 | App Updates page, update badges on the dashboard, App Updates on a phone (install an app whose tag is retagged to an older image, e.g. `docker tag nginx:1.27-alpine nginx:alpine`, then Check now) |
 | 56–59 `phone-*` | dashboard, open menu, install form and Remote access at 390×844 (deviceScaleFactor 2, `isMobile: true`) |

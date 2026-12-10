@@ -1,0 +1,39 @@
+{
+  "id": "cloud",
+  "title": "Private cloud",
+  "category": "Productivity",
+  "icon": "https://raw.githubusercontent.com/selfhst/icons/main/png/nextcloud.png",
+  "description": "Your own Dropbox and Google Drive: sync files from every computer and phone, share links, and keep calendars, contacts and notes at home. Nextcloud runs with a MariaDB database, Redis for speed and its background jobs already scheduled, so the setup page only asks for your admin account.",
+  "paths": [
+    {
+      "key": "DATA",
+      "label": "Data folder",
+      "desc": "Everyone's files go in nextcloud/ inside it. Nextcloud owns that folder; add files through Nextcloud, not over SMB.",
+      "default": "{{POOL}}/data"
+    }
+  ],
+  "apps": [
+    {
+      "name": "nextcloud",
+      "title": "Nextcloud",
+      "image": "",
+      "icon": "https://raw.githubusercontent.com/selfhst/icons/main/png/nextcloud.png",
+      "description": "File sync and sharing, calendar, contacts and office apps.",
+      "role": "Files, calendar and contacts",
+      "default": true,
+      "webuiPort": 8090,
+      "compose": "services:\n  app:\n    image: nextcloud:stable-apache\n    ports:\n      - \"8090:80\"\n    volumes:\n      - \"{{APPDATA}}/nextcloud/html:/var/www/html\"\n      - \"{{DATA}}/nextcloud:/var/www/html/data\"\n    environment:\n      TZ: \"{{TZ}}\"\n      MYSQL_HOST: db\n      MYSQL_DATABASE: nextcloud\n      MYSQL_USER: nextcloud\n      MYSQL_PASSWORD: \"{{SECRET_DB}}\"\n      REDIS_HOST: redis\n      PHP_UPLOAD_LIMIT: 16G\n      PHP_MEMORY_LIMIT: 1G\n    depends_on:\n      - db\n      - redis\n  cron:\n    image: nextcloud:stable-apache\n    entrypoint: /cron.sh\n    volumes:\n      - \"{{APPDATA}}/nextcloud/html:/var/www/html\"\n      - \"{{DATA}}/nextcloud:/var/www/html/data\"\n    depends_on:\n      - db\n      - redis\n  db:\n    image: mariadb:lts\n    command: --transaction-isolation=READ-COMMITTED\n    volumes:\n      - \"{{APPDATA}}/nextcloud/db:/var/lib/mysql\"\n    environment:\n      MYSQL_ROOT_PASSWORD: \"{{SECRET_DB_ROOT}}\"\n      MYSQL_DATABASE: nextcloud\n      MYSQL_USER: nextcloud\n      MYSQL_PASSWORD: \"{{SECRET_DB}}\"\n  redis:\n    image: redis:alpine\n",
+      "notes": [
+        {
+          "text": "open it and create the admin account. The database is already set up (the setup page doesn't ask for it), and the first start takes a minute or two."
+        },
+        {
+          "text": "for the phone and desktop apps, give it a web address with HTTPS on the Proxy page, then add that name to Nextcloud's trusted domains in the Terminal: docker exec -u www-data procyon-nextcloud-app-1 php occ config:system:set trusted_domains 1 --value=cloud.example.com"
+        },
+        {
+          "text": "Administration settings → Overview lists anything Nextcloud still wants; background jobs already run every 5 minutes."
+        }
+      ]
+    }
+  ]
+}

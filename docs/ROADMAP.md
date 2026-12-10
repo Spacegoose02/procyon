@@ -58,9 +58,13 @@ Each step ships something usable on its own.
   app (web app manifest and icons). **Done**, see [MOBILE](MOBILE.md).
 - **One-click app bundles:** a media server (Jellyfin, Sonarr, Radarr, Prowlarr, qBittorrent, optional Bazarr and
   Lidarr) and a books and audiobooks bundle, with the data folder, container paths, network, folder owners and an
-  SMB share wired up. **Done**, see [BUNDLES](BUNDLES.md). Next: set the apps' own links automatically (pre-seeded
-  API keys, root folders, download client, Prowlarr apps), and bundles served from the store index so new ones
-  reach servers without a release.
+  SMB share wired up. **Done**, see [BUNDLES](BUNDLES.md).
+- **More bundles and community bundles:** photos (Immich), home automation (Home Assistant, Mosquitto, Node-RED,
+  ESPHome), a password manager (Vaultwarden) and a private cloud (Nextcloud), with generated database passwords;
+  bundles served from store sources' `index.json` so new ones reach servers without a release (Paperwork, with
+  Paperless-ngx, is the first in Procyon Community). **Done**, see [BUNDLES](BUNDLES.md#community-bundles). Next: set
+  the apps' own links automatically (pre-seeded API keys, root folders, download client, Prowlarr apps), Zigbee2MQTT
+  with an adapter picker, and hardware acceleration for Immich.
 
 ## Power
 - **UPS support (done, see [UPS](UPS.md)):** USB UPS through NUT, network NUT and apcupsd, status and history,

@@ -3,6 +3,9 @@ package store
 import (
 	"archive/zip"
 	"bytes"
+	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -144,14 +147,14 @@ func TestParseUnraidRepoZip(t *testing.T) {
 	add("templates-main/README.md", []byte("hi"))
 	zw.Close()
 
-	list, err := parseSource(KindUnraidRepo, buf.Bytes())
+	list, _, err := parseSource(KindUnraidRepo, buf.Bytes())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(list) != 1 || list[0].Name != "bingebandit" {
 		t.Fatalf("got %+v", list)
 	}
-	if _, err := parseSource(KindUnraidRepo, []byte("not a zip")); err == nil {
+	if _, _, err := parseSource(KindUnraidRepo, []byte("not a zip")); err == nil {
 		t.Fatal("bad zip accepted")
 	}
 }
@@ -175,5 +178,21 @@ func TestSafeLink(t *testing.T) {
 	}
 	if tpl.Project != "" {
 		t.Fatalf("imported template kept project %q", tpl.Project)
+	}
+}
+
+func TestCatalogBundles(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"version":1,"apps":[],"bundles":[{"id":"one"},{"id":"two"}]}`))
+	}))
+	defer srv.Close()
+	c := &Catalog{}
+	got := c.Bundles(context.Background(), []Source{
+		{Name: "Friends", URL: srv.URL, Kind: KindProcyon, Enabled: true},
+		{Name: "Off", URL: srv.URL + "/off", Kind: KindProcyon},
+		{Name: "Unraid", URL: srv.URL + "/x.xml", Kind: KindUnraid, Enabled: true},
+	})
+	if len(got) != 2 || got[0].Source != "Friends" || string(got[1].Data) != `{"id":"two"}` {
+		t.Fatalf("bundles = %+v", got)
 	}
 }
