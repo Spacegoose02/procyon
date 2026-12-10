@@ -2,6 +2,7 @@
 
 <h1 align="center">SGIU Procyon</h1>
 <p align="center">A simple home server OS for Docker apps, inspired by Unraid. A friendlier alternative to CasaOS.</p>
+<p align="center"><b><a href="https://notes.sgiu.net/procyon">📖 Read the docs</a></b> · <a href="docs/GETTING-STARTED.md">Getting started</a> · <a href="https://github.com/Spacegoose02/procyon/releases">Releases</a></p>
 
 ---
 
@@ -122,11 +123,11 @@ The installer:
 | Option | Example | Purpose |
 |---|---|---|
 | `PROCYON_PORT` | `PROCYON_PORT=8088` | Use a different web UI port |
-| `PROCYON_VERSION` | `PROCYON_VERSION=v0.2.1` | Install a specific release |
+| `PROCYON_VERSION` | `PROCYON_VERSION=v0.4.1` | Install a specific release |
 | `PROCYON_APPDATA` | `PROCYON_APPDATA=/mnt/pool/appdata` | Default folder for app data |
 | `PROCYON_SAMBA` | `PROCYON_SAMBA=0` | Don't install Samba (SMB shares) |
 | `PROCYON_BACKUPS` | `PROCYON_BACKUPS=0` | Don't install restic and rclone (Backups) |
-| `PROCYON_GITHUB_TOKEN` | a fine-grained read-only token | Needed only while the repo is private |
+| `PROCYON_GITHUB_TOKEN` | a fine-grained read-only token | Only for installing from a private fork |
 | `--binary PATH` | `--binary ./bin/procyon` | Install a binary you built yourself |
 | `--uninstall` | | Remove the service and binary. Apps and data are kept |
 
@@ -212,24 +213,30 @@ make run       # http://127.0.0.1:8899 with state in ./.dev
 make dist      # linux amd64 and arm64 binaries in ./dist
 ```
 
-Releases: publish a release (or push a tag) such as `v0.2.1`. The Release workflow builds the binaries and
+Releases: publish a release (or push a tag) such as `v0.4.1`. The Release workflow builds the binaries and
 `checksums.txt`, and the installer and in-app updater pick them up.
 
 ## Roadmap
 
 - **v0.1 (released):** Docker app manager, starter store, installer, self-upgrade, GPU picker.
-- **v0.2 (released, now v0.2.1):** the App Store with sources, CasaOS migration, terminal and SSH, files, logs,
+- **v0.2 (released):** the App Store with sources, CasaOS migration, terminal and SSH, files, logs,
   networking, SMB shares, widgets and the AI assistant.
-- **v0.3:** Unraid-style storage: a mergerfs pool of mixed drives, SnapRAID parity, multiple cache pools with a mover.
-- **v0.4:** VMs (KVM/libvirt with a browser console and GPU passthrough) and a Proxmox helper script. **Done on main**,
-  see [docs/VMS.md](docs/VMS.md) and [docs/PROXMOX.md](docs/PROXMOX.md).
+- **v0.3 (released):** Unraid-style storage: a mergerfs pool of mixed drives, SnapRAID parity and a cache with a mover.
+- **v0.4 (released, now v0.4.1):** VMs (KVM/libvirt with a browser console and GPU passthrough), a Proxmox helper
+  script, and in v0.4.1 the Doctor, notifications, app updates with rollback, app bundles and remote access.
+- **Next:** a one-time setup code for new servers, testing on real hardware, more app bundles and store templates.
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/HANDOFF.md) for current status.
 
 ## Docs
 
+The docs are online at **[notes.sgiu.net/procyon](https://notes.sgiu.net/procyon)**, built from the `docs/` folder here, and
+the web UI links to them from the sidebar (**Help and docs**) and **Settings → Help**. New to Procyon? Start with
+[Getting started](docs/GETTING-STARTED.md).
+
+- [Getting started](docs/GETTING-STARTED.md), [Welcome wizard](docs/WELCOME.md)
 - [Architecture](docs/ARCHITECTURE.md), [Security](docs/SECURITY.md)
-- [Welcome wizard](docs/WELCOME.md)
+- [Storage, pool and parity](docs/STORAGE.md), [Backups](docs/BACKUPS.md), [Plugins](docs/PLUGINS.md)
 - [App template format](docs/TEMPLATES.md)
 - [App Store and sources](docs/STORE.md), [App Bundles](docs/BUNDLES.md)
 - [Terminal and SSH](docs/TERMINAL.md), [Files](docs/FILES.md), [Logs](docs/LOGS.md)
