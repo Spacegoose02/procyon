@@ -123,7 +123,6 @@ download anonymously.
    kind `updates`). Check an lscr.io and a ghcr.io app show the right status.
 12. Try the Media server bundle on a real server with the pool mounted (`/mnt/user/data`), then automate the
    finishing steps (see [BUNDLES](BUNDLES.md#what-is-not-automatic-yet)).
-13. Publish a first plugin with a service (a small image on ghcr.io) to try the plugin service path on a real server.
 
 ## Adding an app to the Procyon Community store
 
