@@ -71,6 +71,8 @@ Each step ships something usable on its own.
   in front of apps (forward auth).
 
 ## Done
+- Doctor: one health page with checks across the server, Fix buttons and Diagnose with the assistant
+  (see [DOCTOR](DOCTOR.md)). Next: more fixes (mount the pool, free a port) and notifications outside Procyon.
 - Reverse proxy with automatic HTTPS: per-app hostnames, Let's Encrypt (HTTP, TLS-ALPN and Cloudflare DNS
   challenges), a local CA for LAN names, and Procyon served over HTTPS (see [PROXY](PROXY.md)).
 - Users like Unraid: root admin with optional two-factor sign-in, file-sharing users with per-share access
