@@ -19,7 +19,9 @@ Each step ships something usable on its own.
 - **Still to do:** widget endpoints inside the Spacegoose02 apps (sports-tracker, weather-scout, Cinemask, matinee,
   lootden), streamed image-pull progress, and a GPU-picker option for multi-container apps.
 - **Since v0.2.1:** a Monitoring page with resource and per-container history, events and threshold alerts
-  (see [MONITORING](MONITORING.md)). Alert notifications outside Procyon are still to do.
+  (see [MONITORING](MONITORING.md)). **Notifications (done):** ntfy, email, Discord and webhooks for alerts, backups,
+  disks, UPS, app crashes and updates, plus `procyon notify` for scripts (see [NOTIFICATIONS](NOTIFICATIONS.md)).
+  Next: a daily digest option, and more channel types (Telegram, Pushover, Gotify) if people ask.
 - **User Scripts (done):** scripts run by hand, on a schedule, at server start or at pool start, with live output
   (see [SCRIPTS](SCRIPTS.md)). Next: an "at pool stop" trigger once the pool has a stop action.
 
@@ -66,7 +68,7 @@ Each step ships something usable on its own.
   assistant tools (see [PLUGINS](PLUGINS.md)). Next: signed plugins, and letting services call the Procyon API.
 
 ## Later
-- Notifications, and container resource limits and health in the UI.
+- Container resource limits and health in the UI.
 - Reverse proxy follow-ups: wildcard certificates, more DNS providers than Cloudflare, and an optional Procyon login
   in front of apps (forward auth).
 

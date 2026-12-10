@@ -48,8 +48,15 @@ so a restart loses at most 5 minutes. It is a few hundred KB. No database is nee
 - Containers starting, stopping, exiting with a non-zero code (warning), running out of memory (error) and
   turning unhealthy (warning), from `docker events`
 - Procyon starting
+- Backups and restores finishing, failing or finishing with warnings (see [BACKUPS](BACKUPS.md))
+- Disk health changes from S.M.A.R.T., and parity sync, scrub and mover results (see [STORAGE](STORAGE.md))
+- A new Procyon release being available
 - UPS events: power lost and restored, low or worn-out battery, overload, lost contact, and a shutdown on battery
   (see [UPS](UPS.md))
+
+Every new event except containers starting and stopping cleanly is offered to the notification channels, which pick
+the levels and kinds they want. Other modules log events with `monitor.Module.Notify(level, kind, subject, text)`;
+see [NOTIFICATIONS](NOTIFICATIONS.md#for-module-authors-sending-a-notification).
 
 ## Alerts
 
@@ -71,8 +78,8 @@ worn out, the UPS is overloaded or can't be reached. These show with the rule al
 A UPS battery and load chart joins the Resources tab when a UPS is set up.
 
 Defaults: CPU above 90% for 5 minutes, memory above 90% for 5 minutes, any disk above 90%, GPU above 85°C for
-5 minutes. Firing alerts show at the top of the Monitoring page and on the dashboard. There are no outside
-notifications (email, push, webhooks) yet.
+5 minutes. Firing alerts show at the top of the Monitoring page and on the dashboard, and go out through
+[Notifications](NOTIFICATIONS.md) (ntfy, email, Discord, webhooks) if you set any up.
 
 ## API
 

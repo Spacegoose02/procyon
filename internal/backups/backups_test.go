@@ -339,3 +339,27 @@ func must(t *testing.T, err error) {
 		t.Fatal(err)
 	}
 }
+
+type eventRec struct{ got []string }
+
+func (e *eventRec) Notify(level, kind, subject, text string) {
+	e.got = append(e.got, level+" "+kind+" "+subject+": "+text)
+}
+
+func TestLogRun(t *testing.T) {
+	ev := &eventRec{}
+	m := &Module{Events: ev}
+	m.logRun("Photos", Run{Kind: "backup", Status: "ok", FilesNew: 3, FilesChanged: 1, DataAdded: 5 << 20})
+	m.logRun("Photos", Run{Kind: "backup", Status: "failed", Error: "repository is locked"})
+	m.logRun("Photos", Run{Kind: "backup", Status: "warning", Error: "Some files couldn't be read"})
+	m.logRun("Photos", Run{Kind: "restore", Status: "canceled"})
+	want := []string{
+		"info backup Photos: Backup Photos finished: 3 new and 1 changed files, 5.0 MB added",
+		"err backup Photos: Backup Photos failed: repository is locked",
+		"warn backup Photos: Backup Photos finished with warnings: Some files couldn't be read",
+		"info backup Photos: Restore Photos was canceled",
+	}
+	if !slices.Equal(ev.got, want) {
+		t.Fatalf("got %q", ev.got)
+	}
+}

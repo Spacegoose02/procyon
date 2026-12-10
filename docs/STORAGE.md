@@ -20,6 +20,11 @@ drive reports a critical warning. *Warning* when any of the attributes that best
 uncorrectable, 188 command timeouts, 197 pending, 198 offline uncorrectable) has a raw value above zero, or an NVMe drive
 has media errors, low spare capacity or 90%+ wear. The dashboard shows a banner when any disk is in either state.
 
+Every 30 minutes Procyon checks the same summary for changes (still without waking disks). A disk that starts failing,
+gets a warning or new warnings (say, more reallocated sectors), or passes again is logged to Monitoring's event log
+and sent through [Notifications](NOTIFICATIONS.md). Parity sync, scrub and mover results are logged too: failures as
+errors, skipped syncs as warnings. What was last reported per disk is kept in `/var/lib/procyon/storage-health.json`.
+
 The **Health** button opens the full report (all ATA attributes, or the NVMe health log, and the self-test log) and can
 start a short or long self-test. smartctl comes from `smartmontools`, which the installer adds.
 
