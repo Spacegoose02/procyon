@@ -227,3 +227,17 @@ func TestPersistAndAPI(t *testing.T) {
 		}
 	}
 }
+
+func TestEventsOnAdd(t *testing.T) {
+	var got []Event
+	e := &Events{Max: 10}
+	e.load([]Event{{Kind: "system", Text: "old"}})
+	e.OnAdd = func(ev Event) {
+		got = append(got, ev)
+		_ = e.List(10, "", 0) // the hook may read the log (no deadlock)
+	}
+	e.Add(Event{Level: "warn", Kind: "backup", Text: "failed"})
+	if len(got) != 1 || got[0].Text != "failed" || got[0].T.IsZero() {
+		t.Fatalf("hook got %+v", got)
+	}
+}

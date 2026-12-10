@@ -105,20 +105,27 @@ type Events struct {
 	Max   int
 	list  []Event
 	dirty bool
+	// OnAdd, when set, sees every new event (not ones loaded from disk).
+	// Notifications hook in here. Set it before the module runs.
+	OnAdd func(Event)
 }
 
 // Add appends an event.
 func (e *Events) Add(ev Event) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
 	if ev.T.IsZero() {
 		ev.T = time.Now().UTC()
 	}
+	e.mu.Lock()
 	e.list = append(e.list, ev)
 	if over := len(e.list) - e.Max; over > 0 {
 		e.list = append(e.list[:0:0], e.list[over:]...)
 	}
 	e.dirty = true
+	hook := e.OnAdd
+	e.mu.Unlock()
+	if hook != nil {
+		hook(ev)
+	}
 }
 
 // List returns up to limit events, newest first, filtered by minimum level

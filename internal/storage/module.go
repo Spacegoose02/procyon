@@ -69,6 +69,7 @@ type Module struct {
 	AppData      func() string                        // the app data folder, shown with the system disk
 	SystemRoot   string                               // the system disk's root, "/"; tests point it elsewhere
 	DockerRoot   string                               // /var/lib/docker
+	Events       EventLog                             // disk health changes, parity and mover results
 	smu          sync.Mutex
 	breakdown    *cachedBreakdown
 

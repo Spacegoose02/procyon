@@ -227,6 +227,7 @@ func (m *Module) recordRun(run ParityRun) {
 	m.jmu.Lock()
 	m.job = nil
 	m.jmu.Unlock()
+	m.logRun(run)
 }
 
 // ParityStatus runs `snapraid status` and returns its output.
@@ -268,10 +269,14 @@ func sameDay(a, b time.Time) bool {
 	return ay == by && am == bm && ad == bd
 }
 
-// RunSchedule runs scheduled parity jobs until ctx ends.
+// RunSchedule runs scheduled parity jobs and the disk health check until
+// ctx ends.
 func (m *Module) RunSchedule(ctx context.Context) {
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
+	health := time.NewTicker(HealthInterval)
+	defer health.Stop()
+	go m.checkHealth(ctx)
 	for {
 		select {
 		case <-ctx.Done():
@@ -279,6 +284,8 @@ func (m *Module) RunSchedule(ctx context.Context) {
 		case <-t.C:
 			m.scheduleTick(ctx)
 			m.moverTick(ctx)
+		case <-health.C:
+			m.checkHealth(ctx)
 		}
 	}
 }

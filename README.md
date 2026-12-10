@@ -65,6 +65,9 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
 - **Doctor.** One page of health checks: Docker, apps, port conflicts, disk space and S.M.A.R.T., the pool and
   parity, backups, DNS, the internet, the clock, failed services, certificates and the UPS. Each problem has a
   Fix button when Procyon can fix it, and Diagnose hands it to the AI assistant. See [docs/DOCTOR.md](docs/DOCTOR.md).
+- **Notifications.** Backup failures, failing disks, power events, app crashes, alerts and updates, sent to your
+  phone with ntfy, by email, to Discord or to any webhook, with per-channel filters and a test button. Scripts can
+  send their own with `procyon notify`. See [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md).
 - **Reverse proxy with automatic HTTPS.** Give apps names like `jellyfin.example.com` or `jellyfin.lan` from the
   install form. Certificates come from Let's Encrypt (HTTP, TLS or Cloudflare DNS challenge) or the server's own
   local CA, and Procyon itself is served over HTTPS. See [docs/PROXY.md](docs/PROXY.md).
@@ -213,7 +216,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/H
 - [Reverse proxy and HTTPS](docs/PROXY.md)
 - [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Users and two-factor sign-in](docs/USERS.md), [Widgets](docs/WIDGETS.md)
 - [Migrate from CasaOS](docs/MIGRATE.md), [Registry logins](docs/REGISTRIES.md), [AI assistant](docs/AI.md)
-- [Monitoring and alerts](docs/MONITORING.md), [Doctor](docs/DOCTOR.md), [UPS](docs/UPS.md), [User Scripts](docs/SCRIPTS.md)
+- [Monitoring and alerts](docs/MONITORING.md), [Notifications](docs/NOTIFICATIONS.md), [Doctor](docs/DOCTOR.md), [UPS](docs/UPS.md), [User Scripts](docs/SCRIPTS.md)
 - [VMs and GPU passthrough](docs/VMS.md), [Proxmox](docs/PROXMOX.md)
 - [Phone layout and installing the app](docs/MOBILE.md)
 - [Installer ISO and configuration backup](docs/ISO.md)

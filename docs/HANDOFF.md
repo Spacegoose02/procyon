@@ -40,6 +40,10 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
   clock, services, certificates, UPS, updates) with Fix buttons that only run what the latest report offers, a
   Diagnose button that opens the assistant, `doctor_check`/`doctor_fix` tools, a background run every 6 hours
   and a dashboard banner.
+- Notifications (Settings → Notifications): ntfy, email, Discord and webhook channels with level and kind filters,
+  a test button, dedupe (15 min) and an hourly limit. Monitoring's event log is the bus: every event (except clean
+  container starts and stops) is offered to the channels. New events: backups and restores, disk S.M.A.R.T. changes
+  every 30 minutes, parity and mover results, and a new Procyon release. `procyon notify` for scripts.
 - User Scripts: scripts written in the browser, run by hand, on a schedule, at server start or at pool start, with
   live output and logs of the last 10 runs.
 - Install and migration reliability: the installer picks the first free port from 8080 up when port 80 is taken
@@ -68,13 +72,14 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 | AI assistant | [AI](AI.md) | Ollama or Claude. Every module registers tools |
 | Welcome wizard (server name, timezone, network check, storage, AI, starter apps) | [WELCOME](WELCOME.md) | Hostname and timezone changes run `hostnamectl`/`timedatectl`; checked in a sandbox without systemd, not yet on a real server |
 | Phone layout and installable app (PWA) | [MOBILE](MOBILE.md) | Every page checked at 390×844 in headless Chromium with no sideways scroll; not yet on a real phone. Full install on Android needs HTTPS |
-| Monitoring, events and alerts | [MONITORING](MONITORING.md) | NVIDIA and AMD GPU readers are unit-tested only. No outside notifications yet |
+| Monitoring, events and alerts | [MONITORING](MONITORING.md) | NVIDIA and AMD GPU readers are unit-tested only |
 | Reverse proxy and HTTPS | [PROXY](PROXY.md) | Routing, local CA and HTTPS tested end to end with real containers. Let's Encrypt tested against Pebble in CI (all three challenges); not yet against real Let's Encrypt or a real Cloudflare zone |
 | VMs, GPU passthrough, System Devices | [VMS](VMS.md) | VMs boot and the console works against real libvirt 10 (software emulation). Passthrough and vfio-at-boot are fixture-tested only |
 | Proxmox LXC or VM | [PROXMOX](PROXMOX.md) | Dry-run against stub `pct`/`qm`; not yet run on a real Proxmox host |
 | UPS (NUT, apcupsd) and safe shutdown | [UPS](UPS.md) | Tested against fake NUT and apcupsd servers only. Not yet with a real USB UPS |
 | Security model and review | [SECURITY](SECURITY.md) | Every page loads under the new CSP in headless Chromium. Open items are listed there |
 | Doctor (health checks, Fix, Diagnose) | [DOCTOR](DOCTOR.md) | Checked against real Docker with a crashed, a crash-looping and a running app (Fix started the crashed one). Pool, parity, certificates, UPS and failed-service checks are tested with fakes only |
+| Notifications: ntfy, email (SMTP), Discord, webhooks; `procyon notify` | [NOTIFICATIONS](NOTIFICATIONS.md) | ntfy and webhooks tested end to end against local fake servers, SMTP against a fake server in tests. Not yet sent to real ntfy.sh, Gmail or Discord (the sandbox can't reach them) |
 | User Scripts | [SCRIPTS](SCRIPTS.md) | Runs as root. "At pool start" is checked once a minute; there is no "at pool stop" yet |
 
 **Verified:** `make test`, `GOOS=windows go vet`, `storegen -check`, and `node --check` on every web file. The install
@@ -104,6 +109,8 @@ download anonymously.
    NUT server. Pull the plug once with a short "time on battery" rule to watch the whole shutdown.
 7. v0.3 storage: try the Storage page on real disks (format, pool, a parity sync, a cache with Move now), then per-share cache settings (see [ROADMAP](ROADMAP.md)).
 8. Security open items in [SECURITY](SECURITY.md), first the one-time setup code for the first-run window.
+8. Set up a real ntfy topic, a Gmail app password and a Discord webhook on a server, and press Test on each
+   (see [NOTIFICATIONS](NOTIFICATIONS.md)). Unplug the UPS once to check the "on battery" message arrives.
 9. Publish a first plugin with a service (a small image on ghcr.io) to try the plugin service path on a real server.
 
 ## Adding an app to the Procyon Community store
@@ -151,6 +158,7 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 50–55 `welcome-*` | welcome wizard: server, network, storage, assistant, apps, done (log in on a fresh `.dev` and the wizard opens) |
 | 43–45 | Plugins (installed), plugin review before install, Quick Links plugin on the dashboard |
 | 59–60 | Doctor, Doctor on a phone (install an app, stop it with `docker kill -s SIGSEGV <name>` and set `"restart":"no"` so it shows a Fix) |
+| 46–47 | Settings → Notifications with channels and recent deliveries, the add-channel dialog (email). Element captures of `#notifications` and `.nt-dlg`; see [NOTIFICATIONS](NOTIFICATIONS.md) |
 | 56–58 `phone-*` | dashboard, open menu and install form at 390×844 (deviceScaleFactor 2, `isMobile: true`) |
 | 59 | Settings → Registry logins |
 

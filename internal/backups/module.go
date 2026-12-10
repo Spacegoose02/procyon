@@ -37,6 +37,9 @@ type Module struct {
 	Dir    string // Procyon state folder: backups.json and backups/
 	Apps   AppControl
 	Restic *Restic
+	// Events, when set, gets an event for each finished backup and restore
+	// (Monitoring's event log, which also sends notifications).
+	Events EventLog
 	// Now is swapped in tests.
 	Now func() time.Time
 
@@ -48,6 +51,50 @@ type Module struct {
 	toolsMu   sync.Mutex
 	tools     Tools
 	toolsTime time.Time
+}
+
+// EventLog receives events. monitor.Module implements it.
+type EventLog interface {
+	Notify(level, kind, subject, text string)
+}
+
+// logRun logs a finished backup or restore to the event log.
+func (m *Module) logRun(name string, run Run) {
+	if m.Events == nil {
+		return
+	}
+	what := "Backup"
+	if run.Kind == "restore" {
+		what = "Restore"
+	}
+	level, text := "info", ""
+	switch run.Status {
+	case "ok":
+		text = what + " " + name + " finished"
+		if run.Kind == "backup" {
+			text += fmt.Sprintf(": %d new and %d changed files, %s added", run.FilesNew, run.FilesChanged, humanBytes(run.DataAdded))
+		}
+	case "warning":
+		level, text = "warn", what+" "+name+" finished with warnings: "+run.Error
+	case "canceled":
+		text = what + " " + name + " was canceled"
+	default:
+		level, text = "err", what+" "+name+" failed: "+run.Error
+	}
+	m.Events.Notify(level, "backup", name, text)
+}
+
+func humanBytes(n int64) string {
+	const unit = 1024
+	if n < unit {
+		return fmt.Sprintf("%d B", n)
+	}
+	div, exp := int64(unit), 0
+	for v := n / unit; v >= unit; v /= unit {
+		div *= unit
+		exp++
+	}
+	return fmt.Sprintf("%.1f %cB", float64(n)/float64(div), "KMGTPE"[exp])
 }
 
 // New creates the module. Call go m.Scheduler(ctx) to run scheduled jobs.
@@ -570,6 +617,7 @@ func (m *Module) RunNow(ref, trigger string) (string, error) {
 		run := m.backup(ctx, j.ID, p)
 		run.Trigger = trigger
 		m.record(j.ID, run)
+		m.logRun(j.Name, run)
 	}()
 	return j.ID, nil
 }
@@ -952,9 +1000,12 @@ func (m *Module) Restore(repoID string, req RestoreRequest) error {
 	go func() {
 		defer m.end(key)
 		run := m.restore(ctx, repo, job, req, p)
+		name := repo.Name
 		if job != nil {
 			m.record(job.ID, run)
+			name = job.Name
 		}
+		m.logRun(name, run)
 	}()
 	return nil
 }
