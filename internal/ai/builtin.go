@@ -211,7 +211,7 @@ func coreTools(m *apps.Manager, cfg *config.Store) []Tool {
 		},
 		{
 			Name:        "app_action",
-			Description: "Start, stop, restart or update (pull the latest image and recreate) an installed app.",
+			Description: "Start, stop, restart or update an installed app. Update pulls the latest images, recreates the containers, and goes back to the previous version if the app does not come up healthy.",
 			Confirm:     true,
 			Schema: obj(map[string]any{
 				"name":   str("The app's name."),

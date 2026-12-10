@@ -1,0 +1,187 @@
+"use strict";
+// updates module: "update available" badges on app cards, the App updates
+// page (check, update, roll back, history) and the automatic update settings.
+// Backend: internal/updates. Text goes through h()/textContent.
+(() => {
+  const P = window.Procyon;
+
+  const css = `
+.up-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid #2d3270;background:#14173a;border-radius:10px;padding:10px 14px;margin-bottom:16px}
+.pill.up-avail,.pill.up-skip{cursor:pointer;text-decoration:none}.pill.up-avail{color:var(--mint);border-color:#1d4f4a}
+.pill.up-busy{color:var(--indigo);border-color:#2d3270}.pill.up-skip{color:var(--amber);border-color:#5a4a1a}
+.up-table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.up-table th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;padding:10px 12px;border-bottom:1px solid var(--line)}
+.up-table td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+.up-table tr:last-child td{border-bottom:0}.up-table td.act{text-align:right;white-space:nowrap}
+.up-table .sub{font-size:12px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+.up-app{display:flex;gap:10px;align-items:center;min-width:0}.up-app .icon{width:32px;height:32px;flex:none}
+.up-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin:18px 0}
+.up-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:10px;align-content:start}
+.up-card h3{margin:0;font-size:15px}.up-card label{display:grid;gap:4px}
+.up-hist{display:grid;gap:6px}.up-hist div{font-size:13px;overflow-wrap:anywhere}
+.up-hist b.updated,.up-hist b.current,.up-hist b.rollback{color:var(--green)}.up-hist b.rolled-back{color:var(--amber)}.up-hist b.failed{color:var(--red)}
+.up-card label.up-switch,.up-table label.up-switch{display:flex;align-items:center;gap:8px}.up-switch input{width:auto;margin:0}
+.up-table .show-sm{display:none}
+@media(max-width:760px){.up-table .hide-sm{display:none}.up-table .show-sm{display:block}.up-table td{padding:10px 8px}.up-table td.act{white-space:normal}.up-table td.act .btn{margin:2px 0}}
+`;
+  document.head.append(Object.assign(document.createElement("style"), { textContent: css }));
+
+  const enc = encodeURIComponent;
+  let cache = null; // the last GET /api/updates, for badges
+  let poll = null;
+  const OUTCOME = { updated: "Updated", current: "Already up to date", "rolled-back": "Rolled back", rollback: "Went back", failed: "Failed" };
+  const TRIGGER = { manual: "by hand", schedule: "on schedule", assistant: "by the assistant" };
+  const ago = (t) => {
+    const s = Math.round((Date.now() - new Date(t)) / 1000);
+    if (s < 60) return "just now";
+    if (s < 3600) return Math.round(s / 60) + " min ago";
+    if (s < 86400) return Math.round(s / 3600) + " h ago";
+    return Math.round(s / 86400) + " d ago";
+  };
+  const when = (t) => new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+  const zero = (t) => !t || t.startsWith("0001-");
+  const byName = (n) => cache && cache.apps.find((a) => a.name === n);
+
+  async function load() { cache = await P.api("GET", "/updates"); return cache; }
+
+  // ---- dashboard: banner and badges ----
+  P.dashboardSections.push(async () => {
+    try { await load(); } catch { cache = null; return null; }
+    const n = cache.apps.filter((a) => a.available).length;
+    if (!n) return null;
+    return P.h("div", { class: "up-banner" },
+      P.h("span", {}, n === 1 ? "1 app has an update available." : `${n} apps have updates available.`),
+      P.h("a", { class: "btn sm primary", href: "#/updates" }, "Review updates"));
+  });
+
+  P.appBadges.push((app) => {
+    const u = byName(app.name);
+    if (!u) return null;
+    if (u.busy) return P.h("span", { class: "pill up-busy" }, u.busy + "…");
+    if (u.available) return P.h("a", { class: "pill up-avail", href: "#/updates", title: "A newer image is available" }, "update available");
+    if (u.last && u.last.outcome === "rolled-back" && u.skipped) return P.h("a", { class: "pill up-skip", href: "#/updates", title: u.last.text }, "update rolled back");
+    return null;
+  });
+
+  // ---- page ----
+  P.nav.push({ page: "updates", label: "App Updates", order: 15 });
+  P.pages.updates = async (view) => {
+    clearTimeout(poll);
+    const o = await load();
+    const h = P.h;
+    const busy = o.batch || o.apps.some((a) => a.busy);
+    if (busy || o.checking) poll = setTimeout(() => { if (location.hash.startsWith("#/updates")) P.route(); }, 3000);
+    const avail = o.apps.filter((a) => a.available);
+
+    const run = async (btn, label, fn) => {
+      btn.disabled = true; const t = btn.textContent; btn.textContent = label;
+      try { await fn(); } catch (e) { P.toast(e.message, true); if (e.output) P.modal("Output", e.output); }
+      btn.textContent = t; btn.disabled = false; P.route();
+    };
+    const head = h("div", { class: "head" }, h("h2", {}, "App Updates"),
+      h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
+        h("button", { class: "btn", disabled: o.checking, onclick: (e) => run(e.target, "Checking…", () => P.api("POST", "/updates/check")) }, o.checking ? "Checking…" : "Check now"),
+        h("button", { class: "btn primary", disabled: !avail.length || o.batch, onclick: (e) => run(e.target, "Starting…", async () => {
+          await P.api("POST", "/updates/update-all"); P.toast("Updating apps one at a time…"); }) },
+          o.batch ? "Updating…" : avail.length ? `Update all (${avail.length})` : "Update all")));
+
+    const info = h("p", { class: "muted" },
+      zero(o.lastCheck) ? "Not checked yet. " : `Last checked ${ago(o.lastCheck)}. `,
+      o.settings.autoSchedule ? `Next automatic update ${zero(o.nextAuto) ? "never" : when(o.nextAuto)}. ` : "Automatic updates are off. ",
+      "If an updated app doesn't come up healthy, Procyon goes back to the previous version.");
+
+    const status = (a) => {
+      if (a.busy) return h("span", { class: "pill up-busy" }, a.busy + "…");
+      if (a.available) return h("span", { class: "pill up-avail" }, "update available");
+      if (a.skipped) return h("span", { class: "pill up-skip", title: "This version failed its health check, so automatic updates skip it" }, "skipped");
+      if (zero(a.checked)) return h("span", { class: "pill" }, "not checked");
+      const err = a.images.find((i) => i.status === "error" || i.status === "missing");
+      if (err) return h("span", { class: "pill missing", title: err.error || "" }, err.status === "missing" ? "not pulled" : "can't check");
+      if (a.images.length && a.images.every((i) => i.status === "pinned")) return h("span", { class: "pill" }, "pinned");
+      return h("span", { class: "pill running" }, "up to date");
+    };
+    const lastText = (a) => a.last ? `${OUTCOME[a.last.outcome] || a.last.outcome} ${ago(a.last.time)}` : "";
+
+    const autoSet = new Set(o.settings.autoApps || []);
+    const saveSettings = async (s) => { await P.api("PUT", "/updates/settings", s); P.toast("Update settings saved"); };
+    const toggleAuto = async (name, on) => {
+      const s = { ...o.settings, autoApps: [...autoSet] };
+      if (on) s.autoApps.push(name); else s.autoApps = s.autoApps.filter((n) => n !== name);
+      try { await saveSettings(s); } catch (e) { P.toast(e.message, true); }
+      P.route();
+    };
+
+    const rows = o.apps.map((a) => h("tr", {},
+      h("td", {}, h("div", { class: "up-app" }, P.icon(a.icon), h("div", { style: "min-width:0" },
+        h("div", {}, a.title || a.name),
+        h("div", { class: "sub" }, a.images.map((i) => i.image).join(", ") || "—"),
+        h("div", { class: "sub show-sm" }, status(a), " ", lastText(a))))),
+      h("td", { class: "hide-sm" }, status(a), a.last && a.last.outcome !== "current" ? h("div", { class: "sub", title: a.last.text }, lastText(a)) : null),
+      h("td", { class: "hide-sm" }, h("label", { class: "up-switch", title: o.settings.autoAll ? "Every app updates automatically (see settings below)" : "" },
+        h("input", { type: "checkbox", checked: a.auto, disabled: o.settings.autoAll, onchange: (e) => toggleAuto(a.name, e.target.checked) }), "Auto")),
+      h("td", { class: "act" },
+        h("button", { class: "btn sm" + (a.available ? " primary" : ""), disabled: !!a.busy, onclick: (e) => run(e.target, "Updating…", async () => {
+          const r = await P.api("POST", `/updates/apps/${enc(a.name)}/update`); P.toast(r.result.text); }) }, a.skipped ? "Try again" : "Update"), " ",
+        a.canRollback ? h("button", { class: "btn sm", disabled: !!a.busy, onclick: (e) => {
+          if (!confirm(`Go back to the version ${a.title || a.name} had before its last update?`)) return;
+          run(e.target, "Going back…", async () => { const r = await P.api("POST", `/updates/apps/${enc(a.name)}/rollback`); P.toast(r.result.text); });
+        } }, "Roll back") : null)));
+    const table = o.apps.length
+      ? h("table", { class: "up-table" }, h("thead", {}, h("tr", {}, h("th", {}, "App"), h("th", { class: "hide-sm" }, "Status"), h("th", { class: "hide-sm" }, "Automatic"), h("th", {}))), h("tbody", {}, rows))
+      : h("div", { class: "empty" }, "No apps yet.");
+
+    view.replaceChildren(head, info, table, h("div", { class: "up-cards" }, settingsCard(o.settings, saveSettings), await historyCard()));
+  };
+
+  // Automatic update settings. Presets cover the usual choices; anything
+  // else is a cron expression.
+  function settingsCard(s, save) {
+    const h = P.h;
+    const m = /^(\d{1,2}) (\d{1,2}) \* \* (\*|[0-6])$/.exec(s.autoSchedule || "");
+    let mode = !s.autoSchedule ? "off" : m ? (m[3] === "*" ? "daily" : "weekly") : "custom";
+    const hour = h("input", { type: "time", value: m ? `${m[2].padStart(2, "0")}:${m[1].padStart(2, "0")}` : "04:00", style: "max-width:140px" });
+    const day = h("select", { style: "max-width:160px" }, ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((d, i) =>
+      h("option", { value: String(i), selected: m && m[3] === String(i) }, d)));
+    const cron = h("input", { value: mode === "custom" ? s.autoSchedule : "", placeholder: "0 4 * * 0" });
+    const modeSel = h("select", { onchange: (e) => { mode = e.target.value; sync(); } },
+      [["off", "Off"], ["daily", "Every day"], ["weekly", "Every week"], ["custom", "Custom (cron)"]].map(([v, l]) => h("option", { value: v, selected: v === mode }, l)));
+    const dayL = h("label", { class: "hint" }, "Day", day), hourL = h("label", { class: "hint" }, "Time", hour), cronL = h("label", { class: "hint" }, "Cron expression", cron);
+    const allL = h("label", { class: "up-switch hint" }, h("input", { type: "checkbox", checked: s.autoAll }), "Update every app, not only the ones ticked above");
+    const when2 = h("div", { style: "display:flex;gap:10px;flex-wrap:wrap" }, dayL, hourL);
+    const sync = () => { when2.classList.toggle("hidden", !["daily", "weekly"].includes(mode)); dayL.classList.toggle("hidden", mode !== "weekly"); hourL.classList.toggle("hidden", !["daily", "weekly"].includes(mode)); cronL.classList.toggle("hidden", mode !== "custom"); allL.classList.toggle("hidden", mode === "off"); };
+    sync();
+    const check = h("select", {}, [[0, "Only when I click Check now"], [6, "Every 6 hours"], [12, "Every 12 hours"], [24, "Every day"], [168, "Every week"]].map(([v, l]) =>
+      h("option", { value: v, selected: v === s.checkHours }, l)));
+    if (![0, 6, 12, 24, 168].includes(s.checkHours)) check.append(h("option", { value: s.checkHours, selected: true }, `Every ${s.checkHours} hours`));
+    const health = h("input", { type: "number", min: 10, max: 900, value: s.healthSeconds, style: "max-width:120px" });
+    const err = h("p", { class: "err" });
+    return h("div", { class: "up-card" }, h("h3", {}, "Settings"),
+      h("label", { class: "hint" }, "Look for updates", check),
+      h("label", { class: "hint" }, "Automatic updates", modeSel),
+      when2, cronL, allL,
+      h("label", { class: "hint" }, "Health check time (seconds)", health,
+        h("div", { class: "hint" }, "How long an updated app has to start and pass its health check before Procyon goes back to the previous version.")),
+      err,
+      h("div", {}, h("button", { class: "btn primary", onclick: async (e) => {
+        err.textContent = "";
+        const [hh, mm] = (hour.value || "04:00").split(":").map(Number);
+        const sched = { off: "", daily: `${mm} ${hh} * * *`, weekly: `${mm} ${hh} * * ${day.value}`, custom: cron.value.trim() }[mode];
+        e.target.disabled = true;
+        try { await save({ ...s, checkHours: Number(check.value), autoSchedule: sched, autoAll: allL.querySelector("input").checked, healthSeconds: Number(health.value) }); P.route(); }
+        catch (ex) { err.textContent = ex.message; }
+        e.target.disabled = false;
+      } }, "Save")));
+  }
+
+  async function historyCard() {
+    const h = P.h;
+    let list = [];
+    try { list = await P.api("GET", "/updates/history"); } catch { /* shown empty */ }
+    const show = (r) => h("div", {}, h("b", { class: r.outcome }, OUTCOME[r.outcome] || r.outcome), " · ", r.app, " · ",
+      h("span", { class: "muted" }, `${when(r.time)}, ${TRIGGER[r.trigger] || r.trigger}`),
+      r.output ? [" · ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); P.modal(`${r.app} · ${when(r.time)}`, r.output); } }, "output")] : null,
+      h("div", { class: "muted" }, r.text));
+    return h("div", { class: "up-card" }, h("h3", {}, "History"),
+      list.length ? h("div", { class: "up-hist" }, list.slice(0, 15).map(show)) : h("p", { class: "muted" }, "No updates yet."));
+  }
+})();

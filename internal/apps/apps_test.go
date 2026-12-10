@@ -161,3 +161,14 @@ func TestWidgetValidate(t *testing.T) {
 		t.Error("widget port override")
 	}
 }
+
+func TestImages(t *testing.T) {
+	a := App{Name: "x", Image: "nginx:1"}
+	if got := a.Images(); len(got) != 1 || got[0] != "nginx:1" {
+		t.Fatalf("%v", got)
+	}
+	s := App{Name: "s", Compose: "services:\n  db:\n    image: postgres:16\n  web:\n    image: ghcr.io/a/b\n  worker:\n    image: ghcr.io/a/b\n"}
+	if got := s.Images(); len(got) != 2 || got[0] != "ghcr.io/a/b" || got[1] != "postgres:16" {
+		t.Fatalf("%v", got)
+	}
+}

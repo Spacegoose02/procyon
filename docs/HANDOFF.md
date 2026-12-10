@@ -50,6 +50,9 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
   instead of stopping; the CasaOS migration downloads images before touching CasaOS, skips an app whose download
   fails (CasaOS untouched) and offers Retry; Registry logins in Settings for private images; sign-ins survive
   restarts and upgrades.
+- App Updates: "update available" badges on app cards and a dashboard banner, an App Updates page, checks against
+  the image registries every 12 hours, automatic updates on a schedule (all apps or chosen ones), and a health check
+  after every update (including the card's Update button) that rolls back to the previous images when it fails.
 
 | Feature | Docs | Notes |
 |---|---|---|
@@ -80,6 +83,7 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 | Security model and review | [SECURITY](SECURITY.md) | Every page loads under the new CSP in headless Chromium. Open items are listed there |
 | Doctor (health checks, Fix, Diagnose) | [DOCTOR](DOCTOR.md) | Checked against real Docker with a crashed, a crash-looping and a running app (Fix started the crashed one). Pool, parity, certificates, UPS and failed-service checks are tested with fakes only |
 | Notifications: ntfy, email (SMTP), Discord, webhooks; `procyon notify` | [NOTIFICATIONS](NOTIFICATIONS.md) | ntfy and webhooks tested end to end against local fake servers, SMTP against a fake server in tests. Not yet sent to real ntfy.sh, Gmail or Discord (the sandbox can't reach them) |
+| App updates, automatic updates and rollback | [UPDATES](UPDATES.md) | Checked against Docker Hub with real Docker 29 (containerd image store): update, automatic rollback of a stack whose new image crash-loops, and Roll back by hand. Not yet with the classic image store, ghcr.io or lscr.io |
 | User Scripts | [SCRIPTS](SCRIPTS.md) | Runs as root. "At pool start" is checked once a minute; there is no "at pool stop" yet |
 
 **Verified:** `make test`, `GOOS=windows go vet`, `storegen -check`, and `node --check` on every web file. The install
@@ -109,9 +113,11 @@ download anonymously.
    NUT server. Pull the plug once with a short "time on battery" rule to watch the whole shutdown.
 7. v0.3 storage: try the Storage page on real disks (format, pool, a parity sync, a cache with Move now), then per-share cache settings (see [ROADMAP](ROADMAP.md)).
 8. Security open items in [SECURITY](SECURITY.md), first the one-time setup code for the first-run window.
-8. Set up a real ntfy topic, a Gmail app password and a Discord webhook on a server, and press Test on each
+9. Set up a real ntfy topic, a Gmail app password and a Discord webhook on a server, and press Test on each
    (see [NOTIFICATIONS](NOTIFICATIONS.md)). Unplug the UPS once to check the "on battery" message arrives.
-9. Publish a first plugin with a service (a small image on ghcr.io) to try the plugin service path on a real server.
+10. Publish a first plugin with a service (a small image on ghcr.io) to try the plugin service path on a real server.
+11. Turn on automatic updates on a real server for a few apps and watch a week of nightly runs (Monitoring → Events,
+   kind `updates`). Check an lscr.io and a ghcr.io app show the right status.
 
 ## Adding an app to the Procyon Community store
 
@@ -161,6 +167,7 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 46–47 | Settings → Notifications with channels and recent deliveries, the add-channel dialog (email). Element captures of `#notifications` and `.nt-dlg`; see [NOTIFICATIONS](NOTIFICATIONS.md) |
 | 56–58 `phone-*` | dashboard, open menu and install form at 390×844 (deviceScaleFactor 2, `isMobile: true`) |
 | 59 | Settings → Registry logins |
+| 59–61 | App Updates page, update badges on the dashboard, App Updates on a phone (install an app whose tag is retagged to an older image, e.g. `docker tag nginx:1.27-alpine nginx:alpine`, then Check now) |
 
 For the VM screenshots, run the dev server with `PROCYON_VM_SYS`, `PROCYON_VM_ETC` and `PROCYON_VM_DEV` pointing at a
 fixture tree (fake PCI devices, IOMMU groups and CPU topology), and a stub `lspci` first on `PATH` for device names.
