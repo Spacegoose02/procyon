@@ -199,7 +199,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/H
 
 ## Docs
 
-- [Architecture](docs/ARCHITECTURE.md)
+- [Architecture](docs/ARCHITECTURE.md), [Security](docs/SECURITY.md)
 - [Welcome wizard](docs/WELCOME.md)
 - [App template format](docs/TEMPLATES.md)
 - [App Store and sources](docs/STORE.md)

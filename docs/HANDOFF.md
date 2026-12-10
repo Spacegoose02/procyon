@@ -34,6 +34,8 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 - Plugins: a Plugins page with sources (default: `plugins/index.json` on main), review of permissions, SHA-256
   checked install and update, enable/disable, settings, a container service proxied under `/api/plugins/<id>/api/`,
   plugin assistant tools, and `?safemode`.
+- Security review (see [SECURITY](SECURITY.md)): setup, login and logout need the `X-Procyon` header, sign-in is
+  throttled per address, store links must be http(s), app files are root-only, and the UI has a CSP.
 - User Scripts: scripts written in the browser, run by hand, on a schedule, at server start or at pool start, with
   live output and logs of the last 10 runs.
 
@@ -62,6 +64,7 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 | VMs, GPU passthrough, System Devices | [VMS](VMS.md) | VMs boot and the console works against real libvirt 10 (software emulation). Passthrough and vfio-at-boot are fixture-tested only |
 | Proxmox LXC or VM | [PROXMOX](PROXMOX.md) | Dry-run against stub `pct`/`qm`; not yet run on a real Proxmox host |
 | UPS (NUT, apcupsd) and safe shutdown | [UPS](UPS.md) | Tested against fake NUT and apcupsd servers only. Not yet with a real USB UPS |
+| Security model and review | [SECURITY](SECURITY.md) | Every page loads under the new CSP in headless Chromium. Open items are listed there |
 | User Scripts | [SCRIPTS](SCRIPTS.md) | Runs as root. "At pool start" is checked once a minute; there is no "at pool stop" yet |
 
 **Verified:** `make test`, `GOOS=windows go vet`, `storegen -check`, and `node --check` on every web file. The install
@@ -90,7 +93,8 @@ download anonymously.
 6. Try the UPS page with a real USB UPS (check the driver starts and `upsc ups@localhost` reads it) and a Synology
    NUT server. Pull the plug once with a short "time on battery" rule to watch the whole shutdown.
 7. v0.3 storage: try the Storage page on real disks (format, pool, a parity sync, a cache with Move now), then per-share cache settings (see [ROADMAP](ROADMAP.md)).
-8. Publish a first plugin with a service (a small image on ghcr.io) to try the plugin service path on a real server.
+8. Security open items in [SECURITY](SECURITY.md), first the one-time setup code for the first-run window.
+9. Publish a first plugin with a service (a small image on ghcr.io) to try the plugin service path on a real server.
 
 ## Adding an app to the Procyon Community store
 

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Spacegoose02/procyon/internal/apps"
@@ -42,16 +43,21 @@ type Server struct {
 	// Restart is called after a successful self-upgrade. Defaults to exiting
 	// so systemd (Restart=always) starts the new binary.
 	Restart func()
+
+	loginOnce sync.Once
+	logins    *loginLimiter
 }
 
 // Handler returns the root HTTP handler.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	// Public
+	// Public. The writes still need the X-Procyon header: without it, any
+	// web page the owner visits could set the first password with a
+	// cross-site form post before the owner does.
 	mux.HandleFunc("GET /api/status", s.status)
-	mux.HandleFunc("POST /api/setup", s.setup)
-	mux.HandleFunc("POST /api/login", s.login)
-	mux.HandleFunc("POST /api/logout", s.logout)
+	mux.HandleFunc("POST /api/setup", csrf(s.setup))
+	mux.HandleFunc("POST /api/login", csrf(s.login))
+	mux.HandleFunc("POST /api/logout", csrf(s.logout))
 	// Authenticated
 	a := s.authed
 	mux.Handle("GET /api/apps", a(s.listApps))
@@ -76,8 +82,35 @@ func (s *Server) Handler() http.Handler {
 		m.Routes(mux, s.authed)
 	}
 	// UI
-	mux.Handle("/", http.FileServerFS(s.Web))
+	mux.Handle("/", uiCSP(http.FileServerFS(s.Web)))
 	return securityHeaders(mux)
+}
+
+// uiCSP sets a Content-Security-Policy on the static UI. Scripts only load
+// from this origin (app.js, module scripts, vendored libraries and installed
+// plugins' files), so an injected javascript: link or inline script can't
+// run even if some text slips past h(). Styles stay open because the UI sets
+// style attributes; frames and connections stay open for iframe widgets,
+// noVNC and the terminal.
+func uiCSP(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy",
+			"script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
+		h.ServeHTTP(w, r)
+	})
+}
+
+// csrf requires the X-Procyon header on a public write. Browsers can't add
+// a custom header to a cross-site request without a CORS preflight, which
+// Procyon never allows.
+func csrf(fn http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Procyon") != "1" {
+			writeErr(w, http.StatusForbidden, errors.New("missing X-Procyon header"))
+			return
+		}
+		fn(w, r)
+	}
 }
 
 func securityHeaders(h http.Handler) http.Handler {
@@ -195,6 +228,12 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err)
 		return
 	}
+	ip := clientIP(r)
+	if wait := s.limiter().blocked(ip); wait > 0 {
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{
+			"error": "too many wrong passwords from this address; try again in " + wait.Round(time.Second).String()})
+		return
+	}
 	tok, err := s.Config.Login(body.Username, body.Password, body.Code)
 	if errors.Is(err, config.ErrCodeRequired) {
 		// Right password: ask for the code without the guessing delay.
@@ -202,10 +241,12 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
+		s.limiter().fail(ip)
 		time.Sleep(time.Second) // slow down guessing
 		writeErr(w, http.StatusUnauthorized, err)
 		return
 	}
+	s.limiter().reset(ip)
 	s.setCookie(w, r, tok, int(config.SessionTTL.Seconds()))
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }

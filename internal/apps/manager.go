@@ -230,9 +230,31 @@ func (a *App) volumesToCreate() []Volume {
 	return a.Volumes
 }
 
+// TightenPermissions makes every app's app.json and compose.yaml readable by
+// root only. Older versions wrote them world-readable; this runs at startup.
+func (m *Manager) TightenPermissions() {
+	entries, err := os.ReadDir(m.Dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		for _, f := range []string{m.appFile(e.Name()), m.composeFile(e.Name())} {
+			if fi, err := os.Lstat(f); err == nil && fi.Mode().IsRegular() && fi.Mode().Perm()&0o077 != 0 {
+				_ = os.Chmod(f, 0o600)
+			}
+		}
+	}
+}
+
+// writeAtomic writes app.json and compose.yaml. They hold the app's
+// environment (database passwords, API keys), so only root may read them.
 func writeAtomic(path string, data []byte) error {
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+	_ = os.Remove(tmp) // WriteFile keeps an existing file's mode
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
 	}
 	return os.Rename(tmp, path)

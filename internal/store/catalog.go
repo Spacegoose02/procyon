@@ -119,6 +119,7 @@ func (c *Catalog) Load(ctx context.Context, sources []Source, refresh bool) ([]T
 			for _, t := range list {
 				t.Source = s.Name
 				t.ID = slug + "/" + t.Name
+				t.Project = SafeLink(t.Project)
 				t.Featured = s.Kind == KindProcyon || s.Kind == ""
 				if t.License == "" {
 					t.License = s.License
@@ -320,6 +321,14 @@ func parseUnraidRepoZip(data []byte) ([]Template, error) {
 // ParseAny detects an Unraid XML template, a Procyon JSON template or a
 // compose file and converts it.
 func ParseAny(data []byte, name string) (*Template, error) {
+	t, err := parseAny(data, name)
+	if t != nil {
+		t.Project = SafeLink(t.Project)
+	}
+	return t, err
+}
+
+func parseAny(data []byte, name string) (*Template, error) {
 	s := strings.TrimSpace(string(data))
 	switch {
 	case strings.HasPrefix(s, "<"):
