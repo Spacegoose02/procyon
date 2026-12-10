@@ -34,6 +34,9 @@ browser (web/ai.js)  --POST /api/ai/chat {messages, decisions}-->  internal/ai  
   opens the normal install form, prefilled from a store template or from scratch; the owner reviews it and clicks
   Install. This is how the assistant installs apps and drafts templates for images that aren't in the store.
 
+Procyon Doctor's `doctor_check` gives the assistant a quick view of everything that looks wrong, and the Doctor page's
+Diagnose button starts a chat with one problem (see [DOCTOR](DOCTOR.md)).
+
 ## Adding tools (required for new features)
 
 Every module should expose what it can do. Implement `ai.ToolProvider` on your module:

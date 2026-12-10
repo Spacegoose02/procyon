@@ -1,6 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-07 (v0.2.1 released)_
+_Last updated: 2026-12-09 (v0.2.1 released)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next.
 
@@ -36,6 +36,10 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
   plugin assistant tools, and `?safemode`.
 - Security review (see [SECURITY](SECURITY.md)): setup, login and logout need the `X-Procyon` header, sign-in is
   throttled per address, store links must be http(s), app files are root-only, and the UI has a CSP.
+- Doctor: one health page (Docker, apps, ports, disk space, S.M.A.R.T., pool and parity, backups, DNS, internet,
+  clock, services, certificates, UPS, updates) with Fix buttons that only run what the latest report offers, a
+  Diagnose button that opens the assistant, `doctor_check`/`doctor_fix` tools, a background run every 6 hours
+  and a dashboard banner.
 - User Scripts: scripts written in the browser, run by hand, on a schedule, at server start or at pool start, with
   live output and logs of the last 10 runs.
 - Install and migration reliability: the installer picks the first free port from 8080 up when port 80 is taken
@@ -70,6 +74,7 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 | Proxmox LXC or VM | [PROXMOX](PROXMOX.md) | Dry-run against stub `pct`/`qm`; not yet run on a real Proxmox host |
 | UPS (NUT, apcupsd) and safe shutdown | [UPS](UPS.md) | Tested against fake NUT and apcupsd servers only. Not yet with a real USB UPS |
 | Security model and review | [SECURITY](SECURITY.md) | Every page loads under the new CSP in headless Chromium. Open items are listed there |
+| Doctor (health checks, Fix, Diagnose) | [DOCTOR](DOCTOR.md) | Checked against real Docker with a crashed, a crash-looping and a running app (Fix started the crashed one). Pool, parity, certificates, UPS and failed-service checks are tested with fakes only |
 | User Scripts | [SCRIPTS](SCRIPTS.md) | Runs as root. "At pool start" is checked once a minute; there is no "at pool stop" yet |
 
 **Verified:** `make test`, `GOOS=windows go vet`, `storegen -check`, and `node --check` on every web file. The install
@@ -145,6 +150,7 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 40–42 | User Scripts list, script editor, live script output |
 | 50–55 `welcome-*` | welcome wizard: server, network, storage, assistant, apps, done (log in on a fresh `.dev` and the wizard opens) |
 | 43–45 | Plugins (installed), plugin review before install, Quick Links plugin on the dashboard |
+| 59–60 | Doctor, Doctor on a phone (install an app, stop it with `docker kill -s SIGSEGV <name>` and set `"restart":"no"` so it shows a Fix) |
 | 56–58 `phone-*` | dashboard, open menu and install form at 390×844 (deviceScaleFactor 2, `isMobile: true`) |
 | 59 | Settings → Registry logins |
 

@@ -103,13 +103,14 @@ func serve() {
 	netMod := &network.Module{Apps: mgr, Dir: *data}
 	go netMod.RestoreAtBoot() // rebuild macvlan host access after a reboot
 	sharesMod := sharesModule(*data)
+	logsMod := logs.New()
 	backup := &configbackup.Module{
 		Dir: *data, EnvFile: env("PROCYON_ENV_FILE", "/etc/procyon/procyon.env"), Version: version,
 		Apps: mgr, Networks: netMod, Shares: sharesMod, NeedsSetup: cfg.NeedsSetup, DockerReady: docker.Available,
 	}
 	go backup.ResumeAtBoot(context.Background()) // finish a restore after the restart
 	srv := &server.Server{
-		Modules: []server.Module{&widgets.Module{Dir: *data, Apps: mgr}, terminal.New(*data), netMod, logs.New(), sharesMod,
+		Modules: []server.Module{&widgets.Module{Dir: *data, Apps: mgr}, terminal.New(*data), netMod, logsMod, sharesMod,
 			&users.Module{Config: cfg, Shares: sharesMod}, backup},
 		Version: version,
 		Apps:    mgr,
@@ -148,6 +149,9 @@ func serve() {
 	plug := plugins.New(*data, func() string { return cfg.Get().AppDataRoot })
 	go plug.StartServices(context.Background()) // e.g. after a configuration restore
 	srv.Modules = append(srv.Modules, plug)
+	doc := doctorModule(doctorDeps{apps: mgr, mon: mon, stor: stor, backups: backupsMod, proxy: prx, logs: logsMod, ups: upsMod, version: version})
+	go doc.Loop(context.Background(), 3*time.Minute, 6*time.Hour) // checks in the background; problems go to Monitoring → Events
+	srv.Modules = append(srv.Modules, doc)
 	// The AI assistant goes last: it collects AI tools from every module
 	// above (modules implement ai.ToolProvider), see AGENTS.md.
 	srv.Modules = append(srv.Modules, firstrun.New(*data, settingsAdapter{cfg}, cfg.NeedsSetup, func() time.Time {
