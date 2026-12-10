@@ -9,21 +9,36 @@
 //
 // Pip is drawn from the shapes below with createElementNS (no innerHTML) and
 // colored with CSS variables, so a theme can recolor Pip:
-//   --pip-a (indigo facets), --pip-b (mint facets), --pip-light (brows,
-//   muzzle, ear rims), --pip-dark (mask, nose), --pip-accent (hat, alarm marks).
+//   --pip-a (fur undertone, collar, irises), --pip-b (collar tag, sweat drop,
+//   sleepy Z, muzzle tint), --pip-light (brows, muzzle, eyes), --pip-dark
+//   (mask, nose, pupils), --pip-accent (party hat), --pip-alarm (alarm marks).
 (() => {
   const P = window.Procyon;
   const NS = "http://www.w3.org/2000/svg";
 
   const css = `
-:root{--pip-a:var(--indigo,#6366f1);--pip-b:var(--mint,#5eead4);--pip-light:#f1f5f9;--pip-dark:#0b0f17;--pip-accent:var(--amber,#fbbf24);--pip-alarm:var(--red,#f87171)}
+:root{--pip-a:var(--indigo,#6366f1);--pip-b:var(--mint,#5eead4);--pip-light:#f4f5f7;--pip-dark:#1d222b;--pip-accent:var(--amber,#fbbf24);--pip-alarm:var(--red,#f87171)}
 .pip{display:inline-block;flex:none;overflow:visible}
+.pip .fur-hi{stop-color:#b5bcc9;stop-color:color-mix(in srgb,var(--pip-a) 14%,#b5bcc9)}
+.pip .fur-mid{stop-color:#8e96a6;stop-color:color-mix(in srgb,var(--pip-a) 22%,#8e96a6)}
+.pip .fur-lo{stop-color:#666e7e;stop-color:color-mix(in srgb,var(--pip-a) 30%,#666e7e)}
+.pip .fur-base{fill:#8e96a6;fill:color-mix(in srgb,var(--pip-a) 22%,#8e96a6)}
+.pip .fur-stripe{fill:#596070;fill:color-mix(in srgb,var(--pip-a) 32%,#596070)}
+.pip .ear-in{fill:#f2b5c4;fill:color-mix(in srgb,var(--pip-b) 18%,#f2b5c4)}
+.pip .mask-hi{stop-color:#374151;stop-color:color-mix(in srgb,var(--pip-dark) 82%,#374151)}
+.pip .mask-lo{stop-color:#0f172a;stop-color:color-mix(in srgb,var(--pip-dark) 94%,#0f172a)}
+.pip .muz-hi{stop-color:var(--pip-light)}
+.pip .muz-lo{stop-color:#dce1e8;stop-color:color-mix(in srgb,var(--pip-b) 12%,#dce1e8)}
+.pip .blush-c{stop-color:#f48fb1;stop-opacity:.55}
+.pip .blush-o{stop-color:#f48fb1;stop-opacity:0}
+.pip .iris{fill:#241914;fill:color-mix(in srgb,var(--pip-a) 45%,#241914)}
+.pip .tongue{fill:#f47296}
 .pip .a{fill:var(--pip-a)}.pip .b{fill:var(--pip-b)}.pip .l{fill:var(--pip-light)}.pip .d{fill:var(--pip-dark)}
-.pip .acc{fill:var(--pip-accent)}.pip .alarm{fill:var(--pip-alarm)}.pip .sd{fill:#000;fill-opacity:.2}.pip .sl{fill:#fff;fill-opacity:.16}
-.pip .ln{fill:none;stroke:var(--pip-light);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
-.pip .lnd{fill:none;stroke:var(--pip-dark);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-.pip .lna{fill:none;stroke:var(--pip-alarm);stroke-width:3;stroke-linecap:round}
-.pip .lnb{fill:none;stroke:var(--pip-b);stroke-width:2.2;stroke-linecap:round}
+.pip .acc{fill:var(--pip-accent)}.pip .alarm{fill:var(--pip-alarm)}
+.pip .ln{fill:none;stroke:var(--pip-light);stroke-width:3.3;stroke-linecap:round;stroke-linejoin:round}
+.pip .lnd{fill:none;stroke:#241914;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+.pip .lna{fill:none;stroke:var(--pip-alarm);stroke-width:3.2;stroke-linecap:round}
+.pip .lnb{fill:none;stroke:var(--pip-b);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .pip .head,.pip .drop,.pip .zz,.pip .blink,.pip .bang{transform-box:fill-box;transform-origin:center}
 body.pip-off .pip-deco{display:none!important}
 @media (prefers-reduced-motion:no-preference){
@@ -33,7 +48,7 @@ body.pip-off .pip-deco{display:none!important}
   .pip.m-worried .drop{animation:pip-drip 2.4s ease-in infinite}
   .pip.m-sleepy .zz{animation:pip-float 3s ease-in-out infinite}
   .pip .blink{animation:pip-blink 5s infinite}
-  .pip.m-wave .paw{transform-box:fill-box;transform-origin:30% 100%;animation:pip-wave 1.4s ease-in-out infinite}
+  .pip.m-wave .paw{transform-box:fill-box;transform-origin:15% 100%;animation:pip-wave 1.4s ease-in-out infinite}
   .pip.m-alarmed .bang{animation:pip-flash 1s steps(2,end) infinite}
 }
 @keyframes pip-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}
@@ -42,7 +57,7 @@ body.pip-off .pip-deco{display:none!important}
 @keyframes pip-drip{0%{transform:translateY(-3px);opacity:0}30%{opacity:1}100%{transform:translateY(5px);opacity:0}}
 @keyframes pip-float{0%,100%{transform:translate(0,0);opacity:.5}50%{transform:translate(2px,-4px);opacity:1}}
 @keyframes pip-blink{0%,94%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
-@keyframes pip-wave{0%,100%{transform:rotate(0)}50%{transform:rotate(-22deg)}}
+@keyframes pip-wave{0%,100%{transform:rotate(0)}50%{transform:rotate(-16deg)}}
 @keyframes pip-flash{50%{opacity:.25}}
 
 .pip-card{display:flex;gap:16px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:16px;min-width:0}
@@ -77,84 +92,156 @@ body.pip-off .pip-deco{display:none!important}
   document.head.append(Object.assign(document.createElement("style"), { textContent: css }));
 
   // ---------- Pip ----------
-  // Shapes are [tag, class, attributes]. x mirrors a left-side point list to
-  // the right side of the 120×120 face.
-  const mirror = (pts) => pts.trim().split(/\s+/).map((p) => { const [x, y] = p.split(","); return `${120 - +x},${y}`; }).join(" ");
-  const poly = (cls, pts) => ["polygon", cls, { points: pts }];
-  const pair = (clsL, clsR, pts) => [poly(clsL, pts), poly(clsR, mirror(pts))];
+  // Shapes are [tag, class, attributes, children]. Each SVG gets unique gradient
+  // IDs so multiple Pips on a page (with different themes) never collide.
+  let seq = 0;
+  function build(node) {
+    const [tag, cls, attrs, kids] = node;
+    const el = document.createElementNS(NS, tag);
+    if (cls) el.setAttribute("class", cls);
+    for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
+    for (const k of kids || []) el.append(build(k));
+    return el;
+  }
 
-  // The face, low-poly like the Procyon logo: indigo and mint facets, a
-  // white muzzle and brows, and the dark raccoon mask.
-  const EAR = "15,10 10,52 44,32";
-  const EAR_IN = "19,21 16,46 37,33";
-  const face = (worried) => [
-    // head base and facets
-    poly("a", "42,28 60,20 78,28 106,58 98,80 74,98 60,106 46,98 22,80 14,58"),
-    poly("b", "42,28 56,22 57,50 38,46"), poly("sd", "56,22 60,20 64,22 63,50 60,58 57,50"),
-    poly("sl", "64,22 78,28 82,46 63,50"), poly("b", "78,28 106,58 82,46"),
-    poly("b", "14,58 38,46 26,58"), poly("b", "106,58 82,46 94,58"), poly("sd", "106,58 82,46 94,58"),
-    poly("sd", "14,58 24,70 22,80"), poly("b", "106,58 96,70 98,80"),
-    // lower cheeks, chin and chest
-    poly("b", "22,80 36,76 48,84"), poly("sl", "98,80 84,76 72,84"),
-    poly("sd", "22,80 46,98 48,84"), poly("b", "98,80 74,98 72,84"), poly("sd", "98,80 74,98 72,84"),
-    poly("b", "60,92 74,98 60,106"), poly("sd", "46,98 60,92 60,106"),
-    // brows (white) and mask (dark)
-    ...(worried ? pair("l", "l", "20,59 40,54 53,47 46,55") : pair("l", "l", "20,58 42,48 54,56 40,54")),
-    ...pair("d", "d", "16,62 40,55 55,62 52,72 36,76 22,70"),
-    poly("d", "52,62 60,58 68,62 66,68 54,68"),
-    // muzzle, shaded on the right, and nose
-    poly("l", "47,70 60,63 73,70 71,84 60,93 49,84"), poly("sd", "60,63 73,70 71,84 60,93"),
-    poly("d", "54,72 66,72 60,79"),
-  ];
-  const ears = (cls = "") => ["g", "ears " + cls, {}, [
-    ["g", "ear-l", {}, [poly("l", EAR), poly("a", EAR_IN), poly("sd", "19,21 16,46 26,38")]],
-    ["g", "ear-r", {}, [poly("l", mirror(EAR)), poly("a", mirror(EAR_IN)), poly("sd", mirror("19,21 16,46 26,38"))]],
+  function defs(id) {
+    return ["defs", "", {}, [
+      ["radialGradient", "", { id: id + "fur", cx: "0.42", cy: "0.28", r: "0.75" }, [
+        ["stop", "fur-hi", { offset: "0%" }], ["stop", "fur-mid", { offset: "62%" }], ["stop", "fur-lo", { offset: "100%" }],
+      ]],
+      ["linearGradient", "", { id: id + "mask", x1: "0", y1: "0", x2: "0", y2: "1" }, [
+        ["stop", "mask-hi", { offset: "0%" }], ["stop", "mask-lo", { offset: "100%" }],
+      ]],
+      ["radialGradient", "", { id: id + "muz", cx: "0.45", cy: "0.3", r: "0.75" }, [
+        ["stop", "muz-hi", { offset: "0%" }], ["stop", "muz-lo", { offset: "100%" }],
+      ]],
+      ["radialGradient", "", { id: id + "blush" }, [
+        ["stop", "blush-c", { offset: "0%" }], ["stop", "blush-o", { offset: "100%" }],
+      ]],
+    ]];
+  }
+
+  const body = (id) => ["g", "body", {}, [
+    ["path", "", { d: "M24 114 C25 93, 42 86, 60 86 C78 86, 95 93, 96 114 Z", fill: `url(#${id}fur)` }],
+    ["ellipse", "", { cx: 60, cy: 105, rx: 19, ry: 14, fill: `url(#${id}muz)` }],
+    ["path", "a", { d: "M41 91 Q60 99 79 91 Q76 96 60 100 Q44 96 41 91 Z" }],
+    ["circle", "b", { cx: 60, cy: 100, r: 3.4 }],
   ]];
 
-  // Eyes sit on the mask: left around (37,64), right around (83,64).
+  const ears = (id, back) => ["g", "ears", {}, [
+    ["g", "ear-l", back ? { transform: "translate(-1 5) rotate(-14 32 38)" } : {}, [
+      ["circle", "", { cx: 30, cy: 33, r: 14, fill: `url(#${id}fur)` }],
+      ["circle", "ear-in", { cx: 31, cy: 34, r: 8.2 }],
+    ]],
+    ["g", "ear-r", back ? { transform: "translate(1 5) rotate(14 88 38)" } : {}, [
+      ["circle", "", { cx: 90, cy: 33, r: 14, fill: `url(#${id}fur)` }],
+      ["circle", "ear-in", { cx: 89, cy: 34, r: 8.2 }],
+    ]],
+  ]];
+
+  const headBase = (id, worried) => [
+    ["path", "", {
+      d: "M60 25 C84 25, 102 41, 102 61 Q107 67 104 72 Q107 77 100 80 C93 92, 77 97, 60 97 C43 97, 27 92, 20 80 Q13 77 16 72 Q13 67 18 61 C18 41, 36 25, 60 25 Z",
+      fill: `url(#${id}fur)`,
+    }],
+    ["path", "fur-stripe", { d: "M60 26 Q55 37 60 48 Q65 37 60 26 Z" }],
+    ...(worried ? [
+      ["path", "l", { d: "M27 51 Q37 45 48 41 Q47 45 38 48 Q31 51 27 51 Z" }],
+      ["path", "l", { d: "M93 51 Q83 45 72 41 Q73 45 82 48 Q89 51 93 51 Z" }],
+    ] : [
+      ["path", "l", { d: "M26 49 Q37 39 50 45 Q47 48 39 46 Q31 47 26 49 Z" }],
+      ["path", "l", { d: "M94 49 Q83 39 70 45 Q73 48 81 46 Q89 47 94 49 Z" }],
+    ]),
+    ["path", "", {
+      d: "M18 63 C20 49, 38 46, 54 53 Q60 56 66 53 C82 46, 100 49, 102 63 C101 75, 86 78, 72 72 Q60 66 48 72 C34 78, 19 75, 18 63 Z",
+      fill: `url(#${id}mask)`,
+    }],
+    ["ellipse", "", { cx: 60, cy: 79, rx: 25, ry: 16.5, fill: `url(#${id}muz)` }],
+    ["circle", "", { cx: 36, cy: 77, r: 7.5, fill: `url(#${id}blush)` }],
+    ["circle", "", { cx: 84, cy: 77, r: 7.5, fill: `url(#${id}blush)` }],
+    ["path", "d", { d: "M53.5 72.5 Q60 69.5 66.5 72.5 Q66 78.5 60 79.8 Q54 78.5 53.5 72.5 Z" }],
+    ["ellipse", "l", { cx: 58.2, cy: 73.3, rx: 2.6, ry: 1.2, opacity: "0.75" }],
+  ];
+
+  const eyePair = (lx, ly, rx, ry, r = 8.2, px = 0, py = 0, pr = 5.4) => [
+    ["g", "blink", {}, [
+      ["circle", "l", { cx: lx, cy: ly, r }], ["circle", "l", { cx: rx, cy: ry, r }],
+      ["circle", "iris", { cx: lx + px, cy: ly + py, r: pr }], ["circle", "iris", { cx: rx + px, cy: ry + py, r: pr }],
+      ["circle", "d", { cx: lx + px, cy: ly + py, r: pr * 0.65 }], ["circle", "d", { cx: rx + px, cy: ry + py, r: pr * 0.65 }],
+      ["circle", "l", { cx: lx + px - pr * 0.32, cy: ly + py - pr * 0.34, r: pr * 0.34 }],
+      ["circle", "l", { cx: rx + px - pr * 0.32, cy: ry + py - pr * 0.34, r: pr * 0.34 }],
+      ["circle", "l", { cx: lx + px + pr * 0.34, cy: ly + py + pr * 0.34, r: pr * 0.16 }],
+      ["circle", "l", { cx: rx + px + pr * 0.34, cy: ry + py + pr * 0.34, r: pr * 0.16 }],
+    ]],
+  ];
+
   const eyes = {
-    open: () => [["g", "blink", {}, [
-      poly("l", "30,64 38,60 45,63 39,67"), poly("l", mirror("30,64 38,60 45,63 39,67")),
-      ["circle", "d", { cx: 39, cy: 63.6, r: 1.9 }], ["circle", "d", { cx: 81, cy: 63.6, r: 1.9 }]]]],
-    look: () => [["g", "blink", {}, [
-      poly("l", "30,64 38,60 45,63 39,67"), poly("l", mirror("30,64 38,60 45,63 39,67")),
-      ["circle", "d", { cx: 41.5, cy: 62.6, r: 1.9 }], ["circle", "d", { cx: 85.5, cy: 62.6, r: 1.9 }]]]],
-    happy: () => [["path", "ln", { d: "M31 66 Q37.5 58 44 65" }], ["path", "ln", { d: "M76 65 Q82.5 58 89 66" }]],
-    closed: () => [["path", "ln", { d: "M31 64 Q37.5 68.5 44 64.5" }], ["path", "ln", { d: "M76 64.5 Q82.5 68.5 89 64" }]],
-    wide: () => [["circle", "l", { cx: 37.5, cy: 64, r: 5.6 }], ["circle", "l", { cx: 82.5, cy: 64, r: 5.6 }],
-      ["circle", "d", { cx: 37.5, cy: 64.5, r: 2 }], ["circle", "d", { cx: 82.5, cy: 64.5, r: 2 }]],
-    dizzy: () => [["path", "ln", { d: "M33 60.5 L42 67.5 M42 60.5 L33 67.5" }], ["path", "ln", { d: "M78 60.5 L87 67.5 M87 60.5 L78 67.5" }]],
+    open: () => eyePair(42, 60.5, 78, 60.5, 8.2, 0.5, 0.3, 5.4),
+    look: () => eyePair(42, 60.5, 78, 60.5, 8.2, 2.2, -1.2, 5.1),
+    worried: (id) => [
+      ...eyePair(42, 61, 78, 61, 7.8, 1.0, 0.6, 4.9),
+      ["path", "", { d: "M32 58 Q41 54.5 51 50 L51 55 Q42 56.5 32 58 Z", fill: `url(#${id}mask)` }],
+      ["path", "", { d: "M88 58 Q79 54.5 69 50 L69 55 Q78 56.5 88 58 Z", fill: `url(#${id}mask)` }],
+    ],
+    happy: () => [["path", "ln", { d: "M34 62 Q42 53 50 61" }], ["path", "ln", { d: "M70 61 Q78 53 86 62" }]],
+    closed: () => [["path", "ln", { d: "M34 59.5 Q42 66 50 60" }], ["path", "ln", { d: "M70 60 Q78 66 86 59.5" }]],
+    wide: () => eyePair(42, 60.5, 78, 60.5, 9.0, 0, 0, 3.6),
+    dizzy: () => [["path", "ln", { d: "M37 56 L47 65 M47 56 L37 65" }], ["path", "ln", { d: "M73 56 L83 65 M83 56 L73 65" }]],
   };
   const mouths = {
-    smile: ["path", "lnd", { d: "M60 79 V82.5 M54.5 83 Q60 88.5 65.5 83" }],
-    open: ["g", "", {}, [["path", "d", { d: "M53.5 82 Q60 81 66.5 82 Q65 91 60 91 Q55 91 53.5 82 Z" }], ["path", "a", { d: "M56.5 87.5 Q60 85 63.5 87.5 Q62.5 90.4 60 90.4 Q57.5 90.4 56.5 87.5 Z" }]]],
-    flat: ["path", "lnd", { d: "M60 79 V82.5 M55.5 85.5 Q60 83.5 64.5 85.5" }],
-    wavy: ["path", "lnd", { d: "M60 79 V82 M54 85.5 Q56.5 83 59 85.5 Q61.5 88 64 85.5 Q65.5 84 66.5 85" }],
-    o: ["ellipse", "d", { cx: 60, cy: 86, rx: 3.2, ry: 4 }],
+    smile: ["path", "lnd", { d: "M60 79.5 V82.5 M53.5 83 Q56.8 87 60 83 Q63.2 87 66.5 83" }],
+    open: ["g", "", {}, [
+      ["path", "lnd", { d: "M60 79.5 V82" }],
+      ["path", "", { d: "M52.5 82.2 Q60 81.2 67.5 82.2 Q66.2 90.5 60 90.5 Q53.8 90.5 52.5 82.2 Z", fill: "#241914" }],
+      ["path", "tongue", { d: "M56.2 87 Q60 84.5 63.8 87 Q62.5 89.8 60 89.8 Q57.5 89.8 56.2 87 Z" }],
+    ]],
+    flat: ["path", "lnd", { d: "M60 79.5 V82.5 M55.5 85 Q60 83.5 64.5 85" }],
+    wavy: ["path", "lnd", { d: "M60 79.5 V82 M53.5 85 Q56.2 82.5 59 85 Q61.8 87.5 64.5 85 Q66 83.8 67 84.6" }],
+    o: ["ellipse", "", { cx: 60, cy: 85.2, rx: 3.4, ry: 4.2, fill: "#241914" }],
   };
 
   const extras = {
-    drop: () => ["path", "b drop", { d: "M102 36 Q97 44 99.5 47 Q102 50 104.5 47 Q107 44 102 36 Z" }],
-    zz: () => ["g", "zz", {}, [["path", "lnb", { d: "M92 30 H100 L92 38 H100" }], ["path", "lnb", { d: "M103 18 H108 L103 23 H108" }]]],
-    bang: () => ["g", "bang", {}, [["path", "lna", { d: "M8 30 L11 42" }], ["circle", "alarm", { cx: 12.4, cy: 47.5, r: 1.8 }],
-      ["path", "lna", { d: "M112 30 L109 42" }], ["circle", "alarm", { cx: 107.6, cy: 47.5, r: 1.8 }]]],
-    hat: () => ["g", "hat", {}, [["polygon", "acc", { points: "66,4 52,30 80,30" }], ["polygon", "a", { points: "59.5,16 72.5,16 75.5,22 56.5,22" }],
-      ["polygon", "sd", { points: "66,4 80,30 69,30" }], ["circle", "b", { cx: 66, cy: 4, r: 3.4 }]]],
-    bits: () => ["g", "bits", {}, [["rect", "acc", { x: 6, y: 22, width: 4, height: 6, transform: "rotate(25 8 25)" }],
-      ["rect", "b", { x: 106, y: 40, width: 4, height: 6, transform: "rotate(-30 108 43)" }], ["rect", "a", { x: 100, y: 14, width: 4, height: 6, transform: "rotate(50 102 17)" }],
-      ["circle", "alarm", { cx: 14, cy: 40, r: 2 }]]],
-    paw: () => ["g", "paw", {}, [["polygon", "a", { points: "90,118 98,92 110,92 106,118" }], ["polygon", "sd", { points: "104,92 110,92 106,118 100,118" }],
-      ["ellipse", "a", { cx: 104, cy: 86, rx: 9, ry: 8 }], ["ellipse", "l", { cx: 104, cy: 88, rx: 4.6, ry: 3.8 }],
-      ["circle", "l", { cx: 98.5, cy: 81.5, r: 2 }], ["circle", "l", { cx: 104, cy: 79.5, r: 2 }], ["circle", "l", { cx: 109.5, cy: 81.5, r: 2 }]]],
-    bandage: () => ["g", "", {}, [["rect", "l", { x: 66, y: 27, width: 15, height: 6, rx: 2, transform: "rotate(-25 73.5 30)" }],
-      ["path", "lnd", { d: "M71 30 L72.5 30 M75 29 L76.5 29", transform: "rotate(-25 73.5 30)", "stroke-width": 1.2 }]]],
+    drop: () => ["g", "drop", {}, [
+      ["path", "b", { d: "M108 38 Q102 47 104.8 51 Q108 54.5 111.2 51 Q114 47 108 38 Z" }],
+      ["circle", "l", { cx: 106.8, cy: 48.5, r: 1.2 }],
+    ]],
+    zz: () => ["g", "zz", {}, [["path", "lnb", { d: "M93 22 H101 L93 30 H101" }], ["path", "lnb", { d: "M105 10 H111 L105 16 H111" }]]],
+    bang: () => ["g", "bang", {}, [
+      ["path", "lna", { d: "M7 27 L10 40" }], ["circle", "alarm", { cx: 10.6, cy: 46, r: 2.1 }],
+      ["path", "lna", { d: "M113 27 L110 40" }], ["circle", "alarm", { cx: 109.4, cy: 46, r: 2.1 }],
+    ]],
+    hat: () => ["g", "hat", { transform: "rotate(7 60 26)" }, [
+      ["path", "acc", { d: "M47 27 L60 2 L73 27 Q60 30 47 27 Z" }],
+      ["path", "a", { d: "M52.5 16.5 L67.5 16.5 L70 21.5 L50 21.5 Z" }],
+      ["circle", "b", { cx: 60, cy: 1.5, r: 3.6 }],
+    ]],
+    bits: () => ["g", "bits", {}, [
+      ["rect", "acc", { x: 4, y: 20, width: 4.5, height: 6.5, rx: 1, transform: "rotate(25 6 23)" }],
+      ["rect", "b", { x: 110, y: 38, width: 4.5, height: 6.5, rx: 1, transform: "rotate(-28 112 41)" }],
+      ["rect", "a", { x: 103, y: 12, width: 4.5, height: 6.5, rx: 1, transform: "rotate(45 105 15)" }],
+      ["circle", "alarm", { cx: 11, cy: 40, r: 2.2 }],
+    ]],
+    paw: () => ["g", "paw", {}, [
+      ["path", "fur-base", { d: "M88 110 C96 100, 102 91, 106 83 C111 84, 114 87, 112 93 C108 101, 101 109, 95 114 Z" }],
+      ["path", "d", { d: "M99.5 92 Q106 94 111.5 95.5 L110 98.5 Q104.5 97 98 95 Z", opacity: "0.7" }],
+      ["ellipse", "fur-base", { cx: 108.5, cy: 82.5, rx: 10, ry: 9, transform: "rotate(12 108.5 82.5)" }],
+      ["ellipse", "ear-in", { cx: 108.5, cy: 84.2, rx: 4.4, ry: 3.4, transform: "rotate(12 108.5 84.2)" }],
+      ["circle", "ear-in", { cx: 103, cy: 78.2, r: 1.85 }],
+      ["circle", "ear-in", { cx: 108.5, cy: 76.6, r: 1.85 }],
+      ["circle", "ear-in", { cx: 113.8, cy: 79.0, r: 1.85 }],
+    ]],
+    bandage: () => ["g", "", {}, [
+      ["rect", "l", { x: 37, y: 30, width: 17, height: 7.5, rx: 3, transform: "rotate(-18 45.5 33.8)", stroke: "#94a3b8", "stroke-width": 0.9 }],
+      ["rect", "", { x: 42.2, y: 30.8, width: 6.6, height: 5.8, rx: 1, transform: "rotate(-18 45.5 33.8)", fill: "#e2e8f0" }],
+      ["path", "lnd", { d: "M44 33.7 H45.1 M46.7 33.7 H47.8", transform: "rotate(-18 45.5 33.8)", "stroke-width": 1.2 }],
+    ]],
   };
 
   // Each mood picks eyes, a mouth and extras. Unknown moods are "idle".
   const MOODS = {
     idle: { eyes: "open", mouth: "smile" },
-    happy: { eyes: "happy", mouth: "smile" },
-    worried: { eyes: "open", mouth: "wavy", brows: true, extras: ["drop"] },
+    happy: { eyes: "happy", mouth: "open" },
+    worried: { eyes: "worried", mouth: "wavy", brows: true, extras: ["drop"] },
     alarmed: { eyes: "wide", mouth: "o", earsBack: true, extras: ["bang"] },
     sleepy: { eyes: "closed", mouth: "flat", extras: ["zz"] },
     party: { eyes: "happy", mouth: "open", extras: ["hat", "bits"] },
@@ -165,32 +252,21 @@ body.pip-off .pip-deco{display:none!important}
   const LABELS = { idle: "Pip the raccoon", happy: "Pip is happy", worried: "Pip is worried", alarmed: "Pip is alarmed",
     sleepy: "Pip is sleepy", party: "Pip is celebrating", wave: "Pip waves hello", curious: "Pip looks around", oops: "Pip is dizzy" };
 
-  function build(node) {
-    const [tag, cls, attrs, kids] = node;
-    const el = document.createElementNS(NS, tag);
-    if (cls) el.setAttribute("class", cls);
-    for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
-    for (const k of kids || []) el.append(build(k));
-    return el;
-  }
-
   // pip(mood, {size, label}) returns an <svg>. Pass label "" for a purely
   // decorative Pip next to text that says the same thing.
   function pip(mood = "idle", opts = {}) {
     const m = MOODS[mood] ? mood : "idle";
     const d = MOODS[m];
     const size = opts.size || 96;
-    const head = [ears(d.earsBack ? "back" : ""), ...face(d.brows)];
-    head.push(...eyes[d.eyes](), mouths[d.mouth]);
+    const id = "p" + (++seq) + "-";
+    const head = [ears(id, d.earsBack), ...headBase(id, d.brows), ...eyes[d.eyes](id), mouths[d.mouth]];
     const ex = (d.extras || []).map((x) => extras[x]());
-    const svg = build(["svg", "pip m-" + m + " " + (opts.class || ""), { viewBox: "-4 -4 128 124", width: size, height: size * 124 / 128 }, [
+    const svg = build(["svg", "pip m-" + m + " " + (opts.class || ""), { viewBox: "-4 -4 128 122", width: size, height: size * 122 / 128 }, [
+      defs(id),
+      body(id),
       ["g", "head", d.tilt ? { transform: `rotate(${d.tilt} 60 64)` } : {}, head.concat(ex.filter((x) => x[1] !== "paw" && x[1] !== "bits"))],
       ...ex.filter((x) => x[1] === "paw" || x[1] === "bits"),
     ]]);
-    if (d.earsBack) {
-      svg.querySelector(".ear-l").setAttribute("transform", "rotate(-14 30 40)");
-      svg.querySelector(".ear-r").setAttribute("transform", "rotate(14 90 40)");
-    }
     const label = opts.label ?? LABELS[m];
     if (label) { svg.setAttribute("role", "img"); svg.setAttribute("aria-label", label); svg.append(build(["title", "", {}, []])); svg.lastChild.textContent = label; }
     else svg.setAttribute("aria-hidden", "true");
