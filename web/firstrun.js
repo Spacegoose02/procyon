@@ -64,7 +64,9 @@
           ? h("button", { class: "link", type: "button", style: "justify-self:start", onclick: () => { pick.timezone = tz.value = guess; useGuess.remove(); } }, `Use this device's timezone (${guess.replaceAll("_", " ")})`) : null;
         return {
           node: h("div", { class: "multi" },
-            h("h2", {}, "Welcome to Procyon"),
+            h("div", { class: "wiz-hello" }, P.pipFor ? P.pipFor("wave", { size: 76 }) : null, h("div", {},
+              h("h2", {}, "Welcome to Procyon"),
+              P.pipFor && P.pipFor("wave") ? h("p", { class: "hint", style: "margin:0" }, "I'm Pip, the raccoon who keeps an eye on this server. Let's set it up together.") : null)),
             h("p", { class: "muted" }, "A few quick choices and your server is ready. Every step is optional, and you can change all of it later in Settings."),
             row("Server name", name, "How the server shows up on your network, for example tower or nas. Letters, digits and hyphens."),
             row("Timezone", h("div", { class: "multi" }, tz, useGuess), "Used for the server's clock, schedules, and as TZ for new apps.")),
@@ -191,7 +193,7 @@
         const log = h("div", { class: "wiz-list" });
         const picked = [...pick.apps].map((id) => (P.state.templates || []).find((t) => t.id === id)).filter(Boolean);
         const lead = h("p", { class: "muted" }, picked.length ? "Installing your apps. This can take a few minutes while images download." : "Your server is ready.");
-        const node = h("div", { class: "multi" }, h("h2", {}, "All set"), lead, log,
+        const node = h("div", { class: "multi" }, h("div", { class: "wiz-hello" }, P.pipFor ? P.pipFor("party", { size: 76 }) : null, h("h2", {}, "All set")), lead, log,
           pick.openStorage ? h("p", { class: "hint" }, "Next you'll go to Storage to set up your disks.") : null);
         const rows = picked.map((t) => {
           const pill = h("span", { class: "pill" }, "Waiting");
@@ -199,8 +201,9 @@
           log.append(h("div", { class: "wiz-item" }, name, pill));
           return { t, pill, name };
         });
+        const cheer = () => P.celebrate && P.celebrate("Your server is ready!", "Pip will keep an eye on it from the dashboard.");
         (async () => {
-          if (!rows.length) return;
+          if (!rows.length) { next.disabled = false; return cheer(); } // nothing to install
           next.disabled = back.disabled = true;
           let failed = 0;
           for (const { t, pill, name } of rows) {
@@ -217,6 +220,7 @@
           lead.textContent = failed ? `${failed} of ${rows.length} app(s) couldn't be installed. Try them again from the App Store, where you can change their settings first.`
             : "Your apps are installed and running.";
           next.disabled = back.disabled = false;
+          if (!failed) cheer();
         })();
         return { node, save: async () => {} };
       },

@@ -69,6 +69,12 @@ Each step ships something usable on its own.
   the apps' own links automatically (pre-seeded API keys, root folders, download client, Prowlarr apps), Zigbee2MQTT
   with an adapter picker, and hardware acceleration for Immich.
 
+## Personality
+- **Pip the raccoon (done, see [FUN](FUN.md)):** a mascot whose mood follows Doctor, on the dashboard, in the menu,
+  on empty and error pages and in the welcome wizard; confetti when a backup or parity check finishes; a crash-free
+  streak and badges. All switchable in Settings, and still with reduced motion.
+- Next: themes (retro, nuclear, fallout, 8-bit), dashboard layouts and shareable theme files.
+
 ## Power
 - **UPS support (done, see [UPS](UPS.md)):** USB UPS through NUT, network NUT and apcupsd, status and history,
   power alerts, and shutdown rules (battery %, runtime, time on battery) that stop VMs, containers and the pool

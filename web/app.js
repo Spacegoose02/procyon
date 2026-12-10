@@ -161,8 +161,8 @@ async function route() {
     else if (page === "edit") await editPage(view, decodeURIComponent(arg));
     else if (page === "settings") await settingsPage(view);
     else if (Procyon.pages[page]) await Procyon.pages[page](view, arg ? decodeURIComponent(arg) : null);
-    else view.replaceChildren(h("p", {}, "Not found"));
-  } catch (err) { view.replaceChildren(h("p", { class: "err" }, err.message)); }
+    else view.replaceChildren(h("div", { class: "page-error" }, h("p", {}, "Not found. ", h("a", { href: "#/" }, "Back to the dashboard"))));
+  } catch (err) { view.replaceChildren(h("div", { class: "page-error" }, h("p", { class: "err" }, err.message))); }
   // Pages without a menu entry (edit, install) name themselves in the phone top bar.
   if (!cur) { const t = view.querySelector("h2"); $("#topbar-title").textContent = t ? t.textContent : "Procyon"; }
 }

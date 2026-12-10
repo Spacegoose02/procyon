@@ -1,6 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-10 (v0.4.1 released; docs site linked from the README and the web UI)_
+_Last updated: 2026-12-10 (v0.4.1 released; Pip the raccoon mascot, celebrations and badges)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next.
 
@@ -102,6 +102,7 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 | App updates, automatic updates and rollback | [UPDATES](UPDATES.md) | Checked against Docker Hub with real Docker 29 (containerd image store): update, automatic rollback of a stack whose new image crash-loops, and Roll back by hand. Not yet with the classic image store, ghcr.io or lscr.io |
 | App Bundles (media server, books, photos, home automation, passwords, cloud, community) | [BUNDLES](BUNDLES.md) | Media server installed end to end against real Docker (images from Docker Hub tagged as lscr.io, which the sandbox can't reach): all five apps up on the `media` network, Sonarr reaches qBittorrent and Prowlarr by name, a hardlink from `/data/torrents` into `/data/media` works, the `media` share served by Samba 4. The books bundle is unit-tested only (ghcr.io blobs blocked in the sandbox). Against real Docker: Vaultwarden answers on 8222; Mosquitto and Node-RED installed, Node-RED runs as 1000 and reaches `mosquitto:1883` on `smarthome`; Nextcloud's setup page asked only for the admin account and installed with MariaDB and Redis, its data folder handed to `www-data`; Stirling PDF from the community Paperwork bundle (a local store source). Immich, Home Assistant, ESPHome and Paperless-ngx are on ghcr.io, so they are only validated, not run |
 | Remote access: Tailscale and a WireGuard server | [REMOTE](REMOTE.md) | Fixture-tested with stub `tailscale`, `wg` and `ip`; the firewall rules were loaded into real iptables (nf_tables) in a network namespace. Not yet with a real tailnet or a phone over WireGuard |
+| Pip the raccoon mascot (mood from Doctor), celebrations, crash-free streak and badges | [FUN](FUN.md) | Checked in headless Chromium against real Docker: a SIGSEGV'd app reset the streak and turned Pip alarmed. Badges and celebrations in the screenshots come from a seeded `fun/state.json`. Themes recolor Pip through `--pip-*` variables |
 | User Scripts | [SCRIPTS](SCRIPTS.md) | Runs as root. "At pool start" is checked once a minute; there is no "at pool stop" yet |
 
 **Verified:** `make test`, `GOOS=windows go vet`, `storegen -check`, and `node --check` on every web file. The install
@@ -141,7 +142,10 @@ download anonymously.
    finishing steps (see [BUNDLES](BUNDLES.md#what-is-not-automatic-yet)). Install the Photos, Home automation and
    Paperwork bundles there too (their images are on ghcr.io, which the sandbox can't pull), and check the phone apps
    connect to Immich and Vaultwarden (behind the proxy with HTTPS).
-13. Try Remote access on a real server: install Tailscale, log in with the link, approve the subnet route and the
+13. Watch Pip on a real server for a week: a nightly backup should bring confetti once the next morning, and a
+   crashing app should reset the streak (Monitoring → Events shows the crash). Themes threads: recolor Pip with the
+   `--pip-*` variables (see [FUN](FUN.md#themes)).
+14. Try Remote access on a real server: install Tailscale, log in with the link, approve the subnet route and the
    exit node, and open Procyon from a phone on mobile data. Then turn on WireGuard, forward the UDP port, scan a
    peer's QR code, and check that a "server only" peer can't reach the router.
 
@@ -195,6 +199,7 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 66–71 | App Bundles list, media server setup with Review, install in progress, installed with finishing steps, phone, a community bundle (Paperwork) with Review (Docker images present locally; run `smbd` for the share step; for 71, serve `store/` with `python3 -m http.server` and add it as a Procyon source) |
 | 60 | Settings → Registry logins |
 | 63–65 | App Updates page, update badges on the dashboard, App Updates on a phone (install an app whose tag is retagged to an older image, e.g. `docker tag nginx:1.27-alpine nginx:alpine`, then Check now) |
+| 73–81 | Pip: dashboard (worried), celebration, Settings → Fun touches (element capture of `#fun`), error page, welcome wizard first and last step, phone dashboard, alarmed after a crash, the mood sheet. Seed `.dev/data/fun/state.json` (streak, counts and a celebration from the last minutes) with the server stopped; crash an app with `docker kill -s SIGSEGV <name>` for 80. Celebration shots need `reducedMotion: 'no-preference'` and a capture about 1.5 s after load |
 | 71–72 | Help and docs link: Settings with the sidebar link, the phone menu scrolled to the bottom |
 | 56–59 `phone-*` | dashboard, open menu, install form and Remote access at 390×844 (deviceScaleFactor 2, `isMobile: true`) |
 

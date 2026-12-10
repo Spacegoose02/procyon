@@ -75,6 +75,9 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
 - **Doctor.** One page of health checks: Docker, apps, port conflicts, disk space and S.M.A.R.T., the pool and
   parity, backups, DNS, the internet, the clock, failed services, certificates and the UPS. Each problem has a
   Fix button when Procyon can fix it, and Diagnose hands it to the AI assistant. See [docs/DOCTOR.md](docs/DOCTOR.md).
+- **Pip, the raccoon mascot.** Pip's mood follows Doctor, Pip cheers with confetti when a backup or parity check
+  finishes, and the dashboard keeps a streak of days without an app crash, with badges. All of it can be turned off.
+  See [docs/FUN.md](docs/FUN.md).
 - **Notifications.** Backup failures, failing disks, power events, app crashes, alerts and updates, sent to your
   phone with ntfy, by email, to Discord or to any webhook, with per-channel filters and a test button. Scripts can
   send their own with `procyon notify`. See [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md).
@@ -245,6 +248,7 @@ the web UI links to them from the sidebar (**Help and docs**) and **Settings →
 - [Migrate from CasaOS](docs/MIGRATE.md), [Registry logins](docs/REGISTRIES.md), [AI assistant](docs/AI.md)
 - [App updates and rollback](docs/UPDATES.md)
 - [Monitoring and alerts](docs/MONITORING.md), [Notifications](docs/NOTIFICATIONS.md), [Doctor](docs/DOCTOR.md), [UPS](docs/UPS.md), [User Scripts](docs/SCRIPTS.md)
+- [Pip the mascot, celebrations and badges](docs/FUN.md)
 - [VMs and GPU passthrough](docs/VMS.md), [Proxmox](docs/PROXMOX.md)
 - [Phone layout and installing the app](docs/MOBILE.md)
 - [Installer ISO and configuration backup](docs/ISO.md)
