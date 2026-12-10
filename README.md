@@ -78,6 +78,9 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
 - **Reverse proxy with automatic HTTPS.** Give apps names like `jellyfin.example.com` or `jellyfin.lan` from the
   install form. Certificates come from Let's Encrypt (HTTP, TLS or Cloudflare DNS challenge) or the server's own
   local CA, and Procyon itself is served over HTTPS. See [docs/PROXY.md](docs/PROXY.md).
+- **Remote access without opening Procyon to the internet.** Install and log in to Tailscale from the page (no
+  router changes, share the home network, exit node), or run a WireGuard server with a QR code per phone or laptop
+  and a choice of what each one can reach. See [docs/REMOTE.md](docs/REMOTE.md).
 - **UPS support.** A USB UPS (Procyon sets up NUT for you), a NUT server on the network or apcupsd. Battery, runtime
   and load on the dashboard, alerts when the power goes out, and a safe shutdown on battery: VMs, containers and the
   pool are stopped before the server powers off. See [docs/UPS.md](docs/UPS.md).
@@ -160,6 +163,8 @@ See [docs/ISO.md](docs/ISO.md#configuration-backup-and-restore).
 | ![Stack](docs/screenshots/05-multi-container.png) | ![Settings](docs/screenshots/14-settings.png) |
 | **Reverse proxy** | **Add a hostname** |
 | ![Proxy](docs/screenshots/21-proxy.png) | ![Add hostname](docs/screenshots/22-proxy-add-hostname.png) |
+| **Remote access (Tailscale and WireGuard)** | **WireGuard QR code for a phone** |
+| ![Remote access](docs/screenshots/36-remote-access.png) | ![WireGuard QR](docs/screenshots/38-remote-wireguard-qr.png) |
 | **VMs** | **System devices (GPU passthrough)** |
 | ![VMs](docs/screenshots/28-vms.png) | ![System devices](docs/screenshots/33-system-devices.png) |
 | **App updates** | **Update badges on the dashboard** |
@@ -226,7 +231,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/H
 - [App template format](docs/TEMPLATES.md)
 - [App Store and sources](docs/STORE.md), [App Bundles](docs/BUNDLES.md)
 - [Terminal and SSH](docs/TERMINAL.md), [Files](docs/FILES.md), [Logs](docs/LOGS.md)
-- [Reverse proxy and HTTPS](docs/PROXY.md)
+- [Reverse proxy and HTTPS](docs/PROXY.md), [Remote access (Tailscale, WireGuard)](docs/REMOTE.md)
 - [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Users and two-factor sign-in](docs/USERS.md), [Widgets](docs/WIDGETS.md)
 - [Migrate from CasaOS](docs/MIGRATE.md), [Registry logins](docs/REGISTRIES.md), [AI assistant](docs/AI.md)
 - [App updates and rollback](docs/UPDATES.md)

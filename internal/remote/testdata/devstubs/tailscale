@@ -1,0 +1,16 @@
+#!/bin/bash
+S=${STUB_STATE:-/tmp/procyon-remote-stubs}; mkdir -p "$S"
+case "$1" in
+  status)
+    st=$(cat $S/ts 2>/dev/null || echo needslogin)
+    case $st in
+      running) cat "$(dirname "$0")/../tailscale-status.json" ;;
+      login) echo '{"Version":"1.90.6","BackendState":"NeedsLogin","AuthURL":"https://login.tailscale.com/a/1f2e3d4c5b6a"}' ;;
+      stopped) echo '{"Version":"1.90.6","BackendState":"Stopped","Self":{"HostName":"procyon"}}' ;;
+      *) echo '{"Version":"1.90.6","BackendState":"NeedsLogin","AuthURL":""}' ;;
+    esac ;;
+  up) echo "$@" > $S/up-args; if [[ "$*" == *auth-key* ]]; then echo running > $S/ts; exit 0; fi; echo login > $S/ts; sleep 600 ;;
+  set) echo "$@" > $S/set-args ;;
+  down) echo stopped > $S/ts ;;
+  logout) echo needslogin > $S/ts ;;
+esac

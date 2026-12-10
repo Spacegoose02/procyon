@@ -1,0 +1,8 @@
+#!/bin/bash
+S=${STUB_STATE:-/tmp/procyon-remote-stubs}; mkdir -p "$S"
+echo "ip $*" >> $S/log
+case "$*" in
+  "link show dev wg-procyon") [ -f $S/link ] || { echo 'Device "wg-procyon" does not exist.'; exit 1; } ;;
+  "link add dev wg-procyon type wireguard") touch $S/link ;;
+  "link del dev wg-procyon") rm -f $S/link ;;
+esac

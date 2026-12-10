@@ -1,0 +1,16 @@
+#!/bin/bash
+S=${STUB_STATE:-/tmp/procyon-remote-stubs}; mkdir -p "$S"
+echo "wg $*" >> $S/log
+if [ "$1" = syncconf ]; then cp "$3" $S/synced.conf; exit 0; fi
+if [ "$1 $3" = "show dump" ]; then
+  printf 'PRIV\tPUB\t51820\toff\n'
+  now=$(date +%s); i=0
+  grep '^PublicKey' $S/synced.conf | awk '{print $3}' | while read k; do
+    i=$((i+1))
+    case $i in
+      1) printf '%s\tPSK\t203.0.113.44:51003\t10.253.0.2/32\t%s\t48213456\t912345678\t25\n' "$k" $((now-40)) ;;
+      2) printf '%s\tPSK\t198.51.100.7:40211\t10.253.0.3/32\t%s\t1203456\t30456789\t25\n' "$k" $((now-5400)) ;;
+      *) printf '%s\tPSK\t(none)\t10.253.0.4/32\t0\t0\t0\t25\n' "$k" ;;
+    esac
+  done
+fi

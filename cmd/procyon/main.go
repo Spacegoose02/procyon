@@ -36,6 +36,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/plugins"
 	"github.com/Spacegoose02/procyon/internal/proxy"
 	"github.com/Spacegoose02/procyon/internal/registries"
+	"github.com/Spacegoose02/procyon/internal/remote"
 	"github.com/Spacegoose02/procyon/internal/scripts"
 	"github.com/Spacegoose02/procyon/internal/server"
 	"github.com/Spacegoose02/procyon/internal/shares"
@@ -173,6 +174,9 @@ func serve() {
 		log.Fatalf("loading proxy config: %v", err)
 	}
 	srv.Modules = append(srv.Modules, prx)
+	remoteMod := remoteModule(*data)
+	go remoteMod.RunLoop(context.Background()) // WireGuard back up after a reboot or a restore
+	srv.Modules = append(srv.Modules, remoteMod)
 	vmMod := vmsModule(*data)
 	go vmMod.RestoreAtBoot(context.Background()) // vfio-pci boot list, and VMs missing from libvirt
 	srv.Modules = append(srv.Modules, vmMod)
@@ -339,5 +343,15 @@ func bundlesModule(data string, mgr *apps.Manager, sh *shares.Module, nm *networ
 		return err
 	}
 	m.NvidiaReady = func() bool { return gpu.Detect().NvidiaRuntime }
+	return m
+}
+
+// remoteModule wires the Remote access page. PROCYON_IP_FORWARD and
+// PROCYON_SYSCTL_FILE override /proc/sys/net/ipv4/ip_forward and its
+// sysctl.d file (for development).
+func remoteModule(data string) *remote.Module {
+	m := remote.New(data)
+	m.ProcForward = env("PROCYON_IP_FORWARD", m.ProcForward)
+	m.SysctlFile = env("PROCYON_SYSCTL_FILE", m.SysctlFile)
 	return m
 }

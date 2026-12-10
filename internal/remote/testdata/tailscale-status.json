@@ -1,0 +1,30 @@
+{
+  "Version": "1.90.6-t1234",
+  "TUN": true,
+  "BackendState": "Running",
+  "AuthURL": "",
+  "TailscaleIPs": ["100.101.102.103", "fd7a:115c:a1e0::1"],
+  "Self": {
+    "ID": "n1",
+    "PublicKey": "nodekey:abc",
+    "HostName": "procyon",
+    "DNSName": "procyon.tail1234.ts.net.",
+    "OS": "linux",
+    "TailscaleIPs": ["100.101.102.103", "fd7a:115c:a1e0::1"],
+    "Online": true,
+    "KeyExpiry": "2027-06-01T00:00:00Z",
+    "PrimaryRoutes": ["192.168.1.0/24"]
+  },
+  "Health": [],
+  "MagicDNSSuffix": "tail1234.ts.net",
+  "CurrentTailnet": {"Name": "dana@example.com", "MagicDNSSuffix": "tail1234.ts.net", "MagicDNSEnabled": true},
+  "Peer": {
+    "nodekey:p1": {"HostName": "Pixel-9", "DNSName": "pixel-9.tail1234.ts.net.", "OS": "android",
+      "TailscaleIPs": ["100.64.0.7"], "Online": true, "CurAddr": "203.0.113.9:41641", "Relay": "fra",
+      "RxBytes": 1200, "TxBytes": 3400, "LastSeen": "0001-01-01T00:00:00Z"},
+    "nodekey:p2": {"HostName": "work-laptop", "DNSName": "work-laptop.tail1234.ts.net.", "OS": "windows",
+      "TailscaleIPs": ["100.64.0.8"], "Online": false, "Relay": "lhr", "LastSeen": "2026-12-01T10:00:00Z"},
+    "nodekey:p3": {"HostName": "android-tv", "DNSName": "", "OS": "android",
+      "TailscaleIPs": ["100.64.0.9"], "Online": true, "Relay": "fra", "CurAddr": ""}
+  }
+}
