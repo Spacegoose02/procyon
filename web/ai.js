@@ -177,11 +177,11 @@
   } }, "Ask AI"));
 
   // A quick-ask bar on the dashboard.
-  P.dashboardSections.push(async () => {
+  P.dashboardSections.push(Object.assign(async () => {
     const { h } = P;
     const input = h("input", { placeholder: "Ask the assistant… e.g. \"install Jellyfin with my GPU\"" });
     const go = () => { if (input.value.trim()) location.hash = "#/assistant/" + encodeURIComponent(input.value.trim()); };
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
     return h("div", { class: "ai-ask" }, input, h("button", { class: "btn primary", onclick: go }, "Ask"));
-  });
+  }, { id: "assistant", title: "Assistant", w: 9, order: 10 }));
 })();

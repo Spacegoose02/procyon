@@ -28,6 +28,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/files"
 	"github.com/Spacegoose02/procyon/internal/firstrun"
 	"github.com/Spacegoose02/procyon/internal/gpu"
+	"github.com/Spacegoose02/procyon/internal/layout"
 	"github.com/Spacegoose02/procyon/internal/logs"
 	"github.com/Spacegoose02/procyon/internal/migrate"
 	"github.com/Spacegoose02/procyon/internal/monitor"
@@ -128,7 +129,7 @@ func serve() {
 		Web:     web.Files,
 	}
 	srv.Modules = append(srv.Modules, &migrate.Module{Apps: srv.Apps, StateDir: filepath.Join(*data, "migrate")})
-	srv.Modules = append(srv.Modules, registries.New())
+	srv.Modules = append(srv.Modules, registries.New(), layout.New(*data))
 	// Monitoring's event log is the event bus: modules log events there, and
 	// each new event is offered to the notification channels.
 	mon := monitor.New(*data, func() string { return cfg.Get().AppDataRoot })
