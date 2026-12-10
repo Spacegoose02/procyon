@@ -1,6 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-10 (dashboard layouts and themes with the retro theme pack; v0.4.1 released; docs site linked from the README and the web UI)_
+_Last updated: 2026-12-10 (dashboard layouts, themes with the retro theme pack, and Pip the raccoon mascot; v0.4.1 released; docs site linked from the README and the web UI)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next.
 
@@ -114,6 +114,7 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 | App Bundles (media server, books, photos, home automation, passwords, cloud, community) | [BUNDLES](BUNDLES.md) | Media server installed end to end against real Docker (images from Docker Hub tagged as lscr.io, which the sandbox can't reach): all five apps up on the `media` network, Sonarr reaches qBittorrent and Prowlarr by name, a hardlink from `/data/torrents` into `/data/media` works, the `media` share served by Samba 4. The books bundle is unit-tested only (ghcr.io blobs blocked in the sandbox). Against real Docker: Vaultwarden answers on 8222; Mosquitto and Node-RED installed, Node-RED runs as 1000 and reaches `mosquitto:1883` on `smarthome`; Nextcloud's setup page asked only for the admin account and installed with MariaDB and Redis, its data folder handed to `www-data`; Stirling PDF from the community Paperwork bundle (a local store source). Immich, Home Assistant, ESPHome and Paperless-ngx are on ghcr.io, so they are only validated, not run |
 | Remote access: Tailscale and a WireGuard server | [REMOTE](REMOTE.md) | Fixture-tested with stub `tailscale`, `wg` and `ip`; the firewall rules were loaded into real iptables (nf_tables) in a network namespace. Not yet with a real tailnet or a phone over WireGuard |
 | Themes, theme editor, sharing and community themes | [THEMES](THEMES.md) | Every theme checked on the dashboard in headless Chromium, Light on Logs, Storage and Doctor, 8-Bit Arcade on a phone (no sideways scroll). The Condensed font falls back to the system font where no condensed font is installed |
+| Pip the raccoon mascot (mood from Doctor), celebrations, crash-free streak and badges | [FUN](FUN.md) | Checked in headless Chromium against real Docker: a SIGSEGV'd app reset the streak and turned Pip alarmed. Badges and celebrations in the screenshots come from a seeded `fun/state.json`. Themes recolor Pip through `--pip-*` variables |
 | User Scripts | [SCRIPTS](SCRIPTS.md) | Runs as root. "At pool start" is checked once a minute; there is no "at pool stop" yet |
 
 **Verified:** `make test`, `GOOS=windows go vet`, `storegen -check`, and `node --check` on every web file. The install
@@ -153,10 +154,13 @@ download anonymously.
    finishing steps (see [BUNDLES](BUNDLES.md#what-is-not-automatic-yet)). Install the Photos, Home automation and
    Paperwork bundles there too (their images are on ghcr.io, which the sandbox can't pull), and check the phone apps
    connect to Immich and Vaultwarden (behind the proxy with HTTPS).
-13. Try Remote access on a real server: install Tailscale, log in with the link, approve the subnet route and the
+13. Watch Pip on a real server for a week: a nightly backup should bring confetti once the next morning, and a
+   crashing app should reset the streak (Monitoring → Events shows the crash). Themes threads: recolor Pip with the
+   `--pip-*` variables (see [FUN](FUN.md#themes)).
+14. Try Remote access on a real server: install Tailscale, log in with the link, approve the subnet route and the
    exit node, and open Procyon from a phone on mobile data. Then turn on WireGuard, forward the UDP port, scan a
    peer's QR code, and check that a "server only" peer can't reach the router.
-14. Themes: open Procyon on a real phone and a TV browser in Phosphor, 8-Bit Arcade and Light, and check the effects
+15. Themes: open Procyon on a real phone and a TV browser in Phosphor, 8-Bit Arcade and Light, and check the effects
    (scanlines, grain) don't slow scrolling on a low-end device. Publish a second community theme to Procyon Community.
 
 ## Adding an app to the Procyon Community store
@@ -210,6 +214,7 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 60 | Settings → Registry logins |
 | 63–65 | App Updates page, update badges on the dashboard, App Updates on a phone (install an app whose tag is retagged to an older image, e.g. `docker tag nginx:1.27-alpine nginx:alpine`, then Check now) |
 | 73–78 | Dashboard layouts: custom layout, Customize mode, Compact with the top bar, TV mode at 1920×1080, Settings → Dashboard layout (element capture of `#layout`), Customize on a phone. Seed the layout with `PUT /api/layout`, two custom JSON widgets and three apps |
+| 91–99 | Pip: dashboard (worried), celebration, Settings → Fun touches (element capture of `#fun`), error page, welcome wizard first and last step, phone dashboard, alarmed after a crash, the mood sheet. Seed `.dev/data/fun/state.json` (streak, counts and a celebration from the last minutes) with the server stopped; crash an app with `docker kill -s SIGSEGV <name>` for 98. Celebration shots need `reducedMotion: 'no-preference'` and a capture about 1.5 s after load |
 | 71–72 | Help and docs link: Settings with the sidebar link, the phone menu scrolled to the bottom |
 | 79–90 | Settings → Appearance (element capture of `#appearance`, Procyon theme), theme editor (Customize Phosphor), dashboards in Phosphor, Wasteland, Reactor, Civil Defense, 8-Bit Arcade, Atomic Age, Modern and Light, the login page in Wasteland, and 8-Bit Arcade on a phone. Serve `store/` with `python3 -m http.server` and add it as the Procyon Community source so Synthwave shows |
 | 56–59 `phone-*` | dashboard, open menu, install form and Remote access at 390×844 (deviceScaleFactor 2, `isMobile: true`) |

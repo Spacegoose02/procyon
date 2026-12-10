@@ -74,8 +74,11 @@ Each step ships something usable on its own.
   Comfy and TV mode densities, a sidebar or top-bar menu, saved per user with a reset.
 - **Themes and a retro pack (done, see [THEMES](THEMES.md)):** a theme picker in Settings with Procyon, Light, Modern
   and retro themes (Phosphor, Wasteland, Reactor, Civil Defense, 8-Bit Arcade, Atomic Age), an in-browser theme
-  editor, export and import of theme files, and community themes from store sources. Next: the raccoon mascot, a
-  per-browser theme choice, and sharing layouts as files.
+  editor, export and import of theme files, and community themes from store sources. Next: a per-browser theme
+  choice and sharing layouts as files.
+- **Pip the raccoon (done, see [FUN](FUN.md)):** a mascot whose mood follows Doctor, on the dashboard, in the menu,
+  on empty and error pages and in the welcome wizard; confetti when a backup or parity check finishes; a crash-free
+  streak and badges. All switchable in Settings, and still with reduced motion.
 
 ## Power
 - **UPS support (done, see [UPS](UPS.md)):** USB UPS through NUT, network NUT and apcupsd, status and history,

@@ -27,6 +27,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/docker"
 	"github.com/Spacegoose02/procyon/internal/files"
 	"github.com/Spacegoose02/procyon/internal/firstrun"
+	"github.com/Spacegoose02/procyon/internal/fun"
 	"github.com/Spacegoose02/procyon/internal/gpu"
 	"github.com/Spacegoose02/procyon/internal/layout"
 	"github.com/Spacegoose02/procyon/internal/logs"
@@ -146,6 +147,7 @@ func serve() {
 		}
 		notifier.Send(notify.Message{Level: e.Level, Kind: e.Kind, Subject: subject, Text: e.Text, Time: e.T})
 	}
+	funMod := funModule(*data, mon) // before anything logs events
 	go upgrade.Watch(context.Background(), version, filepath.Join(*data, "notify", "update.json"), nil, func(c *upgrade.Check) {
 		mon.Notify("info", "update", "Procyon", "Procyon "+c.Latest+" is available (this server runs "+c.Current+"). Update in Settings, Updates.")
 	})
@@ -193,6 +195,14 @@ func serve() {
 	doc := doctorModule(doctorDeps{apps: mgr, mon: mon, stor: stor, backups: backupsMod, proxy: prx, logs: logsMod, ups: upsMod, version: version})
 	go doc.Loop(context.Background(), 3*time.Minute, 6*time.Hour) // checks in the background; problems go to Monitoring → Events
 	srv.Modules = append(srv.Modules, doc)
+	funMod.Health = func() (int, int, bool) {
+		rep := doc.Last()
+		if rep == nil {
+			return 0, 0, false
+		}
+		return rep.Counts["fail"], rep.Counts["warn"], true
+	}
+	srv.Modules = append(srv.Modules, funMod)
 	// The AI assistant goes last: it collects AI tools from every module
 	// above (modules implement ai.ToolProvider), see AGENTS.md.
 	srv.Modules = append(srv.Modules, firstrun.New(*data, settingsAdapter{cfg}, cfg.NeedsSetup, func() time.Time {
@@ -218,6 +228,29 @@ func serve() {
 	hs := &http.Server{Addr: *listen, Handler: prx.Wrap(srv.Handler()), ReadHeaderTimeout: 10 * time.Second}
 	prx.Start(context.Background())
 	log.Fatal(hs.ListenAndServe())
+}
+
+// funModule wires Pip the mascot, celebrations and badges: Monitoring's
+// events feed the streak and celebrations. Set its Health (Doctor) before
+// serving. Call it before anything logs events.
+func funModule(data string, mon *monitor.Module) *fun.Module {
+	m := fun.New(data)
+	conv := func(e monitor.Event) fun.Event {
+		return fun.Event{T: e.T, Level: e.Level, Kind: e.Kind, Subject: e.Subject, Text: e.Text}
+	}
+	var evs []fun.Event
+	for _, e := range mon.Events.List(mon.Events.Max, "info", 0) {
+		evs = append(evs, conv(e))
+	}
+	m.Seed(evs)
+	prev := mon.Events.OnAdd
+	mon.Events.OnAdd = func(e monitor.Event) {
+		if prev != nil {
+			prev(e)
+		}
+		m.Observe(conv(e))
+	}
+	return m
 }
 
 // settingsAdapter gives the welcome wizard Procyon's settings.
