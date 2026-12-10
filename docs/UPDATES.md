@@ -4,7 +4,7 @@ Procyon checks whether newer images exist for your apps, shows an **update avail
 and updates them by hand or on a schedule. After an update it watches the app; if the new version doesn't come up
 healthy, Procyon puts the previous version back on its own.
 
-![App Updates](screenshots/59-app-updates.png)
+![App Updates](screenshots/63-app-updates.png)
 
 ## Where to find it
 
@@ -15,7 +15,7 @@ healthy, Procyon puts the previous version back on its own.
 - **Monitoring → Events:** every "update available", update, rollback and failure is logged with kind `updates`, so
   outside notifications built on Monitoring events pick them up too.
 
-![Dashboard badges](screenshots/60-update-badges.png)
+![Dashboard badges](screenshots/64-update-badges.png)
 
 ## How a check works
 

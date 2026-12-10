@@ -3,7 +3,7 @@
 **App Bundles** install a set of apps that work together in one step, wired up the way you would do it by hand
 if you knew all the tricks. Open it from the menu, or from **App Bundles** on the App Store page.
 
-![App Bundles](screenshots/59-bundles.png)
+![App Bundles](screenshots/66-bundles.png)
 
 ## The bundles
 
@@ -42,18 +42,18 @@ data folder and IDs. **Review** shows exactly what will happen: each app's ports
 create, the network and the share, plus warnings (a port in use outside Procyon, a folder owned by someone
 else). Nothing changes until you press **Install**.
 
-![Set up the media server](screenshots/60-bundle-setup.png)
+![Set up the media server](screenshots/67-bundle-setup.png)
 
 The install runs in the background, because pulling images takes a while. The page shows each step as it runs,
 and you can leave and come back.
 
-![Installing](screenshots/61-bundle-installing.png)
+![Installing](screenshots/68-bundle-installing.png)
 
 When it is done, **Finish setting up** lists the few things each app still asks for, with the exact values to
 type (root folders, download client host and port, Prowlarr's app links). They stay on the bundle's card under
 **Finishing steps**.
 
-![Installed](screenshots/62-bundle-installed.png)
+![Installed](screenshots/69-bundle-installed.png)
 
 ## Afterwards
 

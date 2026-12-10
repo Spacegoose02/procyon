@@ -4,7 +4,7 @@ Some images live in a private registry: a GitHub package that isn't public, a se
 repository. Pulls of those fail with `unauthorized` or `denied` until the server signs in. Open
 **Settings → Registry logins**, enter the registry, a user name and a password or access token, and click **Sign in**.
 
-![Registry logins](screenshots/59-registry-logins.png)
+![Registry logins](screenshots/60-registry-logins.png)
 
 - **Registry** is a host name such as `ghcr.io`, `registry.example.com:5000` or `quay.io`. Leave it empty (or type
   `docker.io`) for Docker Hub. `https://` and a trailing `/` are ignored.
