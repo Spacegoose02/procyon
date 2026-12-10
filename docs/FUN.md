@@ -1,6 +1,6 @@
 # Pip and fun touches
 
-Procyon has a mascot: **Pip**, a low-poly raccoon drawn in the same indigo and mint facets as the Procyon logo
+Procyon has a mascot: **Pip**, a friendly raccoon drawn in Procyon's indigo and mint palette
 (Procyon is the raccoon genus). Pip keeps an eye on the server, cheers when a backup or parity check finishes, and
 keeps a streak of days without an app crash. Every part can be turned off in **Settings → Fun touches**.
 
@@ -89,10 +89,10 @@ Pip is an SVG drawn by `web/fun.js` and colored with CSS variables, so a theme c
 
 | Variable | Default | Used for |
 |---|---|---|
-| `--pip-a` | `var(--indigo)` | indigo facets, inner ears |
-| `--pip-b` | `var(--mint)` | mint facets, sweat drop, sleepy Z |
-| `--pip-light` | `#f1f5f9` | ear rims, brows, muzzle, eyes |
-| `--pip-dark` | `#0b0f17` | the mask, nose and mouth |
+| `--pip-a` | `var(--indigo)` | fur undertone, collar, irises |
+| `--pip-b` | `var(--mint)` | collar tag, sweat drop, sleepy Z, muzzle tint |
+| `--pip-light` | `#f4f5f7` | brows, muzzle, eyes |
+| `--pip-dark` | `#1d222b` | mask, nose, pupils |
 | `--pip-accent` | `var(--amber)` | party hat, confetti |
 | `--pip-alarm` | `var(--red)` | alarm marks |
 
