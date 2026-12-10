@@ -18,14 +18,14 @@
 .doc-item .sum{font-size:13px;overflow-wrap:anywhere}.doc-item ul{margin:0;padding-left:18px;color:var(--muted);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
 .doc-item .actions{margin-top:4px}.doc-item pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:var(--muted);max-height:180px;overflow:auto}
 .doc-group{margin-bottom:18px}.doc-group h3{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:0 0 8px}
-.doc-row{display:grid;grid-template-columns:18px minmax(0,180px) minmax(0,1fr);gap:10px;align-items:baseline;padding:8px 12px;border-bottom:1px solid #1d2533;font-size:13px}
+.doc-row{display:grid;grid-template-columns:18px minmax(0,180px) minmax(0,1fr);gap:10px;align-items:baseline;padding:8px 12px;border-bottom:1px solid var(--line-soft);font-size:13px}
 .doc-row:last-child{border-bottom:0}.doc-row .t{overflow-wrap:anywhere}.doc-row .s{color:var(--muted);overflow-wrap:anywhere}
 .doc-rows{background:var(--panel);border:1px solid var(--line);border-radius:12px}
 .doc-dot{width:10px;height:10px;border-radius:50%;display:inline-block;background:var(--muted)}
 .doc-dot.ok{background:var(--green)}.doc-dot.warn{background:var(--amber)}.doc-dot.fail{background:var(--red)}.doc-dot.info{background:var(--indigo)}.doc-dot.skip{background:#475569}
-.pill.fail{color:var(--red);border-color:#5a2424}.pill.ok{color:var(--green);border-color:#1f5134}
-.doc-dash{display:flex;gap:10px;align-items:center;border:1px solid #5a4a1a;background:#2a230f;color:#fde68a;border-radius:10px;padding:10px 14px;margin-bottom:12px;text-decoration:none}
-.doc-dash.fail{border-color:#5a2424;background:#2a1010;color:#fecaca}.doc-dash span{margin-left:auto;white-space:nowrap}
+.pill.fail{color:var(--red);border-color:var(--bad-line)}.pill.ok{color:var(--green);border-color:var(--ok-line)}
+.doc-dash{display:flex;gap:10px;align-items:center;border:1px solid var(--warn-line);background:var(--warn-bg);color:var(--warn-text);border-radius:10px;padding:10px 14px;margin-bottom:12px;text-decoration:none}
+.doc-dash.fail{border-color:var(--bad-line);background:var(--bad-bg);color:var(--bad-text)}.doc-dash span{margin-left:auto;white-space:nowrap}
 @media(max-width:600px){.doc-row{grid-template-columns:18px minmax(0,1fr)}.doc-row .s{grid-column:2}}`;
   document.head.append(Object.assign(document.createElement("style"), { textContent: css }));
 

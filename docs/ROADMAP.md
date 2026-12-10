@@ -69,6 +69,11 @@ Each step ships something usable on its own.
   the apps' own links automatically (pre-seeded API keys, root folders, download client, Prowlarr apps), Zigbee2MQTT
   with an adapter picker, and hardware acceleration for Immich.
 
+- **Themes and a retro pack:** a theme picker in Settings with Procyon, Light, Modern and retro themes (Phosphor,
+  Wasteland, Reactor, Civil Defense, 8-Bit Arcade, Atomic Age), an in-browser theme editor, export and import of theme
+  files, and community themes from store sources. **Done**, see [THEMES](THEMES.md). Next: drag-and-drop dashboard
+  layouts and the raccoon mascot (in progress separately), and a per-browser theme choice.
+
 ## Power
 - **UPS support (done, see [UPS](UPS.md)):** USB UPS through NUT, network NUT and apcupsd, status and history,
   power alerts, and shutdown rules (battery %, runtime, time on battery) that stop VMs, containers and the pool

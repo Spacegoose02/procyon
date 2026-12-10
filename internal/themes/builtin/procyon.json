@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "procyon",
+  "name": "Procyon",
+  "description": "The default: deep navy with an indigo-to-mint glow.",
+  "author": "Procyon",
+  "base": "dark",
+  "colors": {
+    "bg": "#0d1117",
+    "panel": "#141a23",
+    "panel2": "#1b2330",
+    "line": "#263042",
+    "text": "#e6edf3",
+    "muted": "#8b98a9",
+    "accent": "#6366f1",
+    "accent2": "#5eead4",
+    "onAccent": "#0b0f17",
+    "red": "#f87171",
+    "amber": "#fbbf24",
+    "green": "#4ade80"
+  },
+  "font": "system"
+}

@@ -7,7 +7,7 @@ The store merges four kinds of catalogs, which you manage in **Settings → App 
 
 | Kind | What it reads | Default source |
 |---|---|---|
-| `procyon` | A Procyon `index.json` (`{"version":1,"apps":[template, ...],"bundles":[bundle, ...]}`) | **Procyon Community**: `store/index.json` in this repo |
+| `procyon` | A Procyon `index.json` (`{"version":1,"apps":[template, ...],"bundles":[bundle, ...],"themes":[theme, ...]}`) | **Procyon Community**: `store/index.json` in this repo |
 | `casaos` | A CasaOS app store zip (`Apps/<name>/docker-compose.yml`) | **CasaOS App Store**: IceWhaleTech/_appstore (about 160 apps) |
 | `unraid-repo` | A zip of a repo of Unraid XML templates (GitHub's `archive/refs/heads/<branch>.zip`) | **linuxserver.io**: linuxserver/templates (about 200 apps, GPL-3.0) and **binhex**: binhex/docker-templates (about 65 apps, GPL-3.0) |
 | `unraid` | A single Unraid XML template | none |
@@ -42,6 +42,13 @@ A Procyon `index.json` can also carry `bundles`: sets of apps installed together
 the source's name, after Procyon checks that each one stays inside the folders the user picks. To add one to
 Procyon Community, put it in `store/bundles/<id>.json` and run `go run ./cmd/storegen`, which validates it and adds
 it to `store/index.json`.
+
+## Community themes
+
+A Procyon `index.json` can also carry `themes`: color themes for **Settings → Appearance** (see
+[THEMES](THEMES.md#share-a-theme)). Each is validated when it loads (hex colors, known fonts and effects, readable
+text); one that fails, or whose id is taken, is skipped and listed under the picker. A source can publish up to 200.
+To add one to Procyon Community, put it in `store/themes/<id>.json` and run `go run ./cmd/storegen`.
 
 ## Adding an app to Procyon Community
 

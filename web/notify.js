@@ -16,7 +16,7 @@
 .nt-field{display:grid;gap:4px;font-size:12px;color:var(--muted)}
 .nt-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .nt-chips{display:flex;flex-wrap:wrap;gap:6px}.nt-chips label{border:1px solid var(--line);border-radius:99px;padding:4px 10px;cursor:pointer;display:flex;gap:6px;align-items:center;font-size:12px;color:var(--text)}
-.nt-chips input{width:auto;margin:0}.nt-chips label:has(input:checked){border-color:var(--indigo);background:#1c1f3d}
+.nt-chips input{width:auto;margin:0}.nt-chips label:has(input:checked){border-color:var(--indigo);background:var(--sel)}
 .nt-row{display:flex;gap:6px}.nt-row input{flex:1}
 .nt-recent{font-size:12px;color:var(--muted);display:grid;gap:4px;margin-top:6px}
 .nt-recent .bad{color:var(--red)}

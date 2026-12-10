@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "atomic-age",
+  "name": "Atomic Age",
+  "description": "Retro-futurist: 1950s atomic-age optimism in cream, coral and teal.",
+  "author": "Procyon",
+  "base": "light",
+  "colors": {
+    "bg": "#f6efe0",
+    "panel": "#fffaf0",
+    "panel2": "#efe4cc",
+    "line": "#d8c8a8",
+    "text": "#2b2620",
+    "muted": "#675c49",
+    "accent": "#c4502b",
+    "accent2": "#1f7a77",
+    "onAccent": "#ffffff",
+    "red": "#b3341f",
+    "amber": "#8a5600",
+    "green": "#2e7d32"
+  },
+  "font": "rounded",
+  "effects": [
+    "caps"
+  ]
+}

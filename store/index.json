@@ -1913,5 +1913,33 @@
     }
    ]
   }
+ ],
+ "themes": [
+  {
+   "version": 1,
+   "id": "synthwave",
+   "name": "Synthwave",
+   "description": "Neon sunset: hot pink and cyan over a midnight purple grid.",
+   "author": "Procyon Community",
+   "base": "dark",
+   "colors": {
+    "bg": "#120b24",
+    "panel": "#1b1135",
+    "panel2": "#26184a",
+    "line": "#3b2668",
+    "text": "#fbeaff",
+    "muted": "#b49bd6",
+    "accent": "#ff2fa8",
+    "accent2": "#3ff3ff",
+    "onAccent": "#12051f",
+    "red": "#ff5470",
+    "amber": "#ffc857",
+    "green": "#5cffb0"
+   },
+   "font": "system",
+   "effects": [
+    "glow"
+   ]
+  }
  ]
 }

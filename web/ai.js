@@ -14,12 +14,12 @@
 .ai-chat{background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;min-height:60vh;max-height:calc(100vh - 140px)}
 .ai-log{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
 .ai-msg{padding:10px 14px;border-radius:12px;max-width:85%;white-space:pre-wrap;line-height:1.45}
-.ai-msg.user{align-self:flex-end;background:#1c1f3d;border:1px solid #2d3270}
+.ai-msg.user{align-self:flex-end;background:var(--sel);border:1px solid var(--sel-line)}
 .ai-msg.assistant{align-self:flex-start;background:var(--panel2);border:1px solid var(--line)}
 .ai-tool{align-self:flex-start;font-size:12px;color:var(--muted)}.ai-tool summary{cursor:pointer}
 .ai-tool pre{white-space:pre-wrap;max-height:200px;overflow:auto;background:var(--bg);padding:8px;border-radius:6px}
 .ai-tool.bad summary{color:var(--red)}
-.ai-approve{align-self:stretch;border:1px solid var(--amber);border-radius:12px;padding:12px;display:grid;gap:8px;background:#221d0e}
+.ai-approve{align-self:stretch;border:1px solid var(--amber);border-radius:12px;padding:12px;display:grid;gap:8px;background:var(--warn-bg)}
 .ai-approve pre{margin:0;font-size:12px;white-space:pre-wrap}
 .ai-input{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}.ai-input textarea{resize:none;height:44px}
 .ai-side{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px}

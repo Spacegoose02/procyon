@@ -196,3 +196,20 @@ func TestCatalogBundles(t *testing.T) {
 		t.Fatalf("bundles = %+v", got)
 	}
 }
+
+func TestCatalogThemes(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"version":1,"apps":[],"bundles":[{"id":"b"}],"themes":[{"id":"t1"}]}`))
+	}))
+	defer srv.Close()
+	c := &Catalog{}
+	src := []Source{{Name: "Friends", URL: srv.URL, Kind: KindProcyon, Enabled: true}}
+	got := c.Themes(context.Background(), src)
+	if len(got) != 1 || got[0].Source != "Friends" || string(got[0].Data) != `{"id":"t1"}` {
+		t.Fatalf("themes = %+v", got)
+	}
+	// Bundles still come from the same cached download.
+	if b := c.Bundles(context.Background(), src); len(b) != 1 || string(b[0].Data) != `{"id":"b"}` {
+		t.Fatalf("bundles = %+v", b)
+	}
+}

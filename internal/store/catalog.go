@@ -64,12 +64,24 @@ type Index struct {
 	// Bundles are community app bundles (see docs/BUNDLES.md). They are
 	// kept as JSON here and read and validated by the bundles module.
 	Bundles []json.RawMessage `json:"bundles,omitempty"`
+	// Themes are community color themes (see docs/THEMES.md), read and
+	// validated by the themes module.
+	Themes []json.RawMessage `json:"themes,omitempty"`
 }
 
 // Bundle is a community bundle definition and the source it came from.
 type Bundle struct {
 	Source string
 	Data   json.RawMessage
+}
+
+// Theme is a community theme and the source it came from.
+type Theme = Bundle
+
+// extras are the lists of a Procyon index.json besides its apps.
+type extras struct {
+	bundles []json.RawMessage
+	themes  []json.RawMessage
 }
 
 // SourceStatus reports how a source loaded.
@@ -91,10 +103,10 @@ type Catalog struct {
 }
 
 type cached struct {
-	at      time.Time
-	list    []Template
-	bundles []json.RawMessage
-	err     error
+	at    time.Time
+	list  []Template
+	extra extras
+	err   error
 }
 
 // Load returns built-in templates plus every enabled source's templates.
@@ -152,6 +164,16 @@ func (c *Catalog) Load(ctx context.Context, sources []Source, refresh bool) ([]T
 // Bundles returns the community bundles of every enabled Procyon source, from
 // the same cache as Load.
 func (c *Catalog) Bundles(ctx context.Context, sources []Source) []Bundle {
+	return c.community(ctx, sources, func(e extras) []json.RawMessage { return e.bundles })
+}
+
+// Themes returns the community themes of every enabled Procyon source, from
+// the same cache as Load.
+func (c *Catalog) Themes(ctx context.Context, sources []Source) []Theme {
+	return c.community(ctx, sources, func(e extras) []json.RawMessage { return e.themes })
+}
+
+func (c *Catalog) community(ctx context.Context, sources []Source, pick func(extras) []json.RawMessage) []Bundle {
 	var (
 		wg  sync.WaitGroup
 		mu  sync.Mutex
@@ -164,10 +186,10 @@ func (c *Catalog) Bundles(ctx context.Context, sources []Source) []Bundle {
 		wg.Add(1)
 		go func(i int, s Source) {
 			defer wg.Done()
-			_, bundles, _, _ := c.get(ctx, s, false)
+			_, extra, _, _ := c.get(ctx, s, false)
 			mu.Lock()
 			defer mu.Unlock()
-			for _, b := range bundles {
+			for _, b := range pick(extra) {
 				res[i] = append(res[i], Bundle{Source: s.Name, Data: b})
 			}
 		}(i, s)
@@ -180,7 +202,7 @@ func (c *Catalog) Bundles(ctx context.Context, sources []Source) []Bundle {
 	return all
 }
 
-func (c *Catalog) get(ctx context.Context, s Source, refresh bool) ([]Template, []json.RawMessage, time.Time, error) {
+func (c *Catalog) get(ctx context.Context, s Source, refresh bool) ([]Template, extras, time.Time, error) {
 	ttl := c.TTL
 	if ttl == 0 {
 		ttl = 6 * time.Hour
@@ -191,22 +213,22 @@ func (c *Catalog) get(ctx context.Context, s Source, refresh bool) ([]Template, 
 	}
 	if e, ok := c.loaded[s.URL]; ok && !refresh && time.Since(e.at) < ttl && e.err == nil {
 		c.mu.Unlock()
-		return e.list, e.bundles, e.at, nil
+		return e.list, e.extra, e.at, nil
 	}
 	c.mu.Unlock()
 
 	data, at, err := c.fetch(ctx, s.URL, ttl, refresh)
 	var (
-		list    []Template
-		bundles []json.RawMessage
+		list  []Template
+		extra extras
 	)
 	if err == nil {
-		list, bundles, err = parseSource(s.Kind, data)
+		list, extra, err = parseSource(s.Kind, data)
 	}
 	c.mu.Lock()
-	c.loaded[s.URL] = cached{at: at, list: list, bundles: bundles, err: err}
+	c.loaded[s.URL] = cached{at: at, list: list, extra: extra, err: err}
 	c.mu.Unlock()
-	return list, bundles, at, err
+	return list, extra, at, err
 }
 
 // fetch downloads a URL, using an on-disk cache so the store still works
@@ -267,10 +289,14 @@ func Download(ctx context.Context, client *http.Client, url string, limit int64)
 	return b, nil
 }
 
-// maxBundles caps the community bundles one source may publish.
-const maxBundles = 100
+// maxBundles and maxThemes cap the community bundles and themes one source
+// may publish.
+const (
+	maxBundles = 100
+	maxThemes  = 200
+)
 
-func parseSource(kind string, data []byte) ([]Template, []json.RawMessage, error) {
+func parseSource(kind string, data []byte) ([]Template, extras, error) {
 	var (
 		list []Template
 		err  error
@@ -279,12 +305,15 @@ func parseSource(kind string, data []byte) ([]Template, []json.RawMessage, error
 	case KindProcyon, "":
 		var idx Index
 		if err := json.Unmarshal(data, &idx); err != nil {
-			return nil, nil, fmt.Errorf("index.json: %v", err)
+			return nil, extras{}, fmt.Errorf("index.json: %v", err)
 		}
 		if len(idx.Bundles) > maxBundles {
 			idx.Bundles = idx.Bundles[:maxBundles]
 		}
-		return idx.Apps, idx.Bundles, nil
+		if len(idx.Themes) > maxThemes {
+			idx.Themes = idx.Themes[:maxThemes]
+		}
+		return idx.Apps, extras{bundles: idx.Bundles, themes: idx.Themes}, nil
 	case KindUnraid:
 		var t *Template
 		if t, err = ParseUnraid(data); err == nil {
@@ -297,7 +326,7 @@ func parseSource(kind string, data []byte) ([]Template, []json.RawMessage, error
 	default:
 		err = fmt.Errorf("unknown source kind %q", kind)
 	}
-	return list, nil, err
+	return list, extras{}, err
 }
 
 var casaosAppRe = regexp.MustCompile(`(?i)/Apps/([^/]+)/docker-compose\.ya?ml$`)
