@@ -10,11 +10,11 @@ problem says what is wrong in plain words, links to the page that deals with it,
 
 Backend: `internal/doctor`. UI: `web/doctor.js`. Wiring to the other modules: `cmd/procyon/doctor.go`.
 
-![Doctor](screenshots/59-doctor.png)
+![Doctor](screenshots/61-doctor.png)
 
 On a phone the cards stack (see [MOBILE](MOBILE.md)):
 
-![Doctor on a phone](screenshots/60-phone-doctor.png)
+![Doctor on a phone](screenshots/62-phone-doctor.png)
 
 ## Checks
 

@@ -176,11 +176,11 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 40–42 | User Scripts list, script editor, live script output |
 | 50–55 `welcome-*` | welcome wizard: server, network, storage, assistant, apps, done (log in on a fresh `.dev` and the wizard opens) |
 | 43–45 | Plugins (installed), plugin review before install, Quick Links plugin on the dashboard |
-| 59–60 | Doctor, Doctor on a phone (install an app, stop it with `docker kill -s SIGSEGV <name>` and set `"restart":"no"` so it shows a Fix) |
+| 61–62 | Doctor, Doctor on a phone (install an app, stop it with `docker kill -s SIGSEGV <name>` and set `"restart":"no"` so it shows a Fix) |
 | 46–47 | Settings → Notifications with channels and recent deliveries, the add-channel dialog (email). Element captures of `#notifications` and `.nt-dlg`; see [NOTIFICATIONS](NOTIFICATIONS.md) |
-| 59–63 | App Bundles list, media server setup with Review, install in progress, installed with finishing steps, phone (Docker images present locally; run `smbd` for the share step) |
-| 59 | Settings → Registry logins |
-| 59–61 | App Updates page, update badges on the dashboard, App Updates on a phone (install an app whose tag is retagged to an older image, e.g. `docker tag nginx:1.27-alpine nginx:alpine`, then Check now) |
+| 66–70 | App Bundles list, media server setup with Review, install in progress, installed with finishing steps, phone (Docker images present locally; run `smbd` for the share step) |
+| 60 | Settings → Registry logins |
+| 63–65 | App Updates page, update badges on the dashboard, App Updates on a phone (install an app whose tag is retagged to an older image, e.g. `docker tag nginx:1.27-alpine nginx:alpine`, then Check now) |
 | 56–59 `phone-*` | dashboard, open menu, install form and Remote access at 390×844 (deviceScaleFactor 2, `isMobile: true`) |
 
 For the VM screenshots, run the dev server with `PROCYON_VM_SYS`, `PROCYON_VM_ETC` and `PROCYON_VM_DEV` pointing at a

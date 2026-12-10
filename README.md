@@ -168,11 +168,11 @@ See [docs/ISO.md](docs/ISO.md#configuration-backup-and-restore).
 | **VMs** | **System devices (GPU passthrough)** |
 | ![VMs](docs/screenshots/28-vms.png) | ![System devices](docs/screenshots/33-system-devices.png) |
 | **App updates** | **Update badges on the dashboard** |
-| ![App Updates](docs/screenshots/59-app-updates.png) | ![Update badges](docs/screenshots/60-update-badges.png) |
+| ![App Updates](docs/screenshots/63-app-updates.png) | ![Update badges](docs/screenshots/64-update-badges.png) |
 | **User Scripts** | **Live script output** |
 | ![User Scripts](docs/screenshots/40-user-scripts.png) | ![Script output](docs/screenshots/42-script-output.png) |
 | **App Bundles** | **Set up a media server** |
-| ![App Bundles](docs/screenshots/59-bundles.png) | ![Bundle setup](docs/screenshots/60-bundle-setup.png) |
+| ![App Bundles](docs/screenshots/66-bundles.png) | ![Bundle setup](docs/screenshots/67-bundle-setup.png) |
 | **Plugins** | **Review before install** |
 | ![Plugins](docs/screenshots/43-plugins.png) | ![Plugin review](docs/screenshots/44-plugin-review.png) |
 
