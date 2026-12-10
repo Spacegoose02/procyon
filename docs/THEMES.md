@@ -4,7 +4,7 @@
 login page. You can make your own from any theme, export a theme as a file to share it, import a file someone gave
 you, and use community themes that App Store sources publish.
 
-![Appearance](screenshots/73-appearance.png)
+![Appearance](screenshots/79-appearance.png)
 
 ## Built-in themes
 
@@ -22,11 +22,11 @@ you, and use community themes that App Store sources publish.
 
 | Phosphor | Wasteland | Reactor |
 |---|---|---|
-| ![Phosphor](screenshots/75-theme-phosphor.png) | ![Wasteland](screenshots/76-theme-wasteland.png) | ![Reactor](screenshots/77-theme-reactor.png) |
+| ![Phosphor](screenshots/81-theme-phosphor.png) | ![Wasteland](screenshots/82-theme-wasteland.png) | ![Reactor](screenshots/83-theme-reactor.png) |
 | **Civil Defense** | **8-Bit Arcade** | **Atomic Age** |
-| ![Civil Defense](screenshots/78-theme-civil-defense.png) | ![8-Bit Arcade](screenshots/79-theme-arcade.png) | ![Atomic Age](screenshots/80-theme-atomic-age.png) |
+| ![Civil Defense](screenshots/84-theme-civil-defense.png) | ![8-Bit Arcade](screenshots/85-theme-arcade.png) | ![Atomic Age](screenshots/86-theme-atomic-age.png) |
 | **Modern** | **Light** | **Login page (Wasteland)** |
-| ![Modern](screenshots/81-theme-modern.png) | ![Light](screenshots/82-theme-light.png) | ![Login](screenshots/83-theme-login.png) |
+| ![Modern](screenshots/87-theme-modern.png) | ![Light](screenshots/88-theme-light.png) | ![Login](screenshots/89-theme-login.png) |
 
 The retro themes are original designs built from generic period looks (CRT terminals, civil-defense signage,
 atomic-age color, 8-bit games). They don't copy any game's names, logos, fonts or screens.
@@ -37,7 +37,7 @@ Select a theme and press **Customize**. Procyon opens a copy with a color picker
 and the effects; the page changes as you go. **Save and use** keeps it under **Your themes**. Pick one of your themes
 to **Edit** or **Delete** it (deleting the active theme goes back to Procyon).
 
-![Theme editor](screenshots/74-theme-editor.png)
+![Theme editor](screenshots/80-theme-editor.png)
 
 ## Share a theme
 

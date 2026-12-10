@@ -110,7 +110,8 @@ built-in pages use. Read [web/app.js](../web/app.js) for the full list; the main
 
   P.pages["media-report"] = async (view) => { view.replaceChildren(h("h2", {}, "Media Report")); };
   P.nav.push({ page: "media-report", label: "Media Report", order: 90 }); // built-in pages use 10-70
-  P.dashboardSections.push(async (sys, apps) => h("div", {}, "…"));      // return a Node or null
+  P.dashboardSections.push(async (sys, apps) => h("div", {}, "…"));      // return a Node or null; add { id, title } with
+                                                                         // Object.assign to make it a movable widget (docs/LAYOUT.md)
   P.settingsSections.push(() => h("div", { class: "section" }, "…"));
   P.appActions.push((app) => null);                                      // extra buttons on app cards
 })();

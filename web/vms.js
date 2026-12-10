@@ -467,7 +467,7 @@
   P.nav.push({ page: "vms", label: "VMs", order: 22 });
 
   // Dashboard: a compact row of VMs, when there are any.
-  P.dashboardSections.push(async () => {
+  P.dashboardSections.push(Object.assign(async () => {
     const h = P.h;
     let res;
     try { res = await P.api("GET", "/vms"); } catch { return null; }
@@ -476,5 +476,5 @@
       h("div", { class: "head" }, h("h2", {}, "VMs"), h("a", { class: "btn", href: "#/vms" }, "Manage")),
       h("div", { class: "vm-meta" }, res.vms.map((vm) => h("a", { class: "vm-chip " + (vm.state === "running" ? "run" : ""), href: "#/vms", style: "text-decoration:none;font-size:13px;padding:5px 12px" },
         vm.name, " · ", vm.state))));
-  });
+  }, { id: "vms", title: "VMs", w: 12, order: 40 }));
 })();

@@ -1,6 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-10 (v0.4.1 released; themes and the retro theme pack in review)_
+_Last updated: 2026-12-10 (dashboard layouts and themes with the retro theme pack; v0.4.1 released; docs site linked from the README and the web UI)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next.
 
@@ -65,6 +65,9 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
   instead of stopping; the CasaOS migration downloads images before touching CasaOS, skips an app whose download
   fails (CasaOS untouched) and offers Retry; Registry logins in Settings for private images; sign-ins survive
   restarts and upgrades.
+- Dashboard layouts: Customize on the dashboard to drag, resize and hide widgets, Compact/Comfy/TV mode densities, a
+  sidebar or top-bar menu, saved per user in `layout.json` with a reset; `layout_get`/`layout_set` tools. A
+  `dashboardSections` function with an `id` is a movable widget, one without is a banner pinned to the top.
 - App Updates: "update available" badges on app cards and a dashboard banner, an App Updates page, checks against
   the image registries every 12 hours, automatic updates on a schedule (all apps or chosen ones), and a health check
   after every update (including the card's Update button) that rolls back to the previous images when it fails.
@@ -93,6 +96,7 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 | Installer ISO, configuration backup and restore | [ISO](ISO.md) | ISO install-tested in CI (QEMU, BIOS and UEFI); not yet on real hardware or with an NVIDIA card |
 | Plugins: sources, review, install, update, settings, service proxy, AI tools | [PLUGINS](PLUGINS.md) | Quick Links example plugin in `plugins/`. Service plugins tested with a fake runner and a local HTTP service, not yet with a real image |
 | Dashboard widgets | [WIDGETS](WIDGETS.md) | No Spacegoose02 app serves widget JSON yet |
+| Dashboard layouts: move, resize, hide widgets; Compact, Comfy, TV mode; sidebar or top bar | [LAYOUT](LAYOUT.md) | Drag, resize, hide, reload and the phone layout checked in headless Chromium (mouse and touch emulation); not yet on a real phone or TV |
 | Migrate from CasaOS | [MIGRATE](MIGRATE.md) | Pull failures and retry tested with a fake docker CLI |
 | Registry logins | [REGISTRIES](REGISTRIES.md) | Validation and the `docker login` call tested with a fake docker CLI; not yet against a real private registry |
 | AI assistant | [AI](AI.md) | Ollama or Claude. Every module registers tools |
@@ -205,8 +209,9 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 66–71 | App Bundles list, media server setup with Review, install in progress, installed with finishing steps, phone, a community bundle (Paperwork) with Review (Docker images present locally; run `smbd` for the share step; for 71, serve `store/` with `python3 -m http.server` and add it as a Procyon source) |
 | 60 | Settings → Registry logins |
 | 63–65 | App Updates page, update badges on the dashboard, App Updates on a phone (install an app whose tag is retagged to an older image, e.g. `docker tag nginx:1.27-alpine nginx:alpine`, then Check now) |
+| 73–78 | Dashboard layouts: custom layout, Customize mode, Compact with the top bar, TV mode at 1920×1080, Settings → Dashboard layout (element capture of `#layout`), Customize on a phone. Seed the layout with `PUT /api/layout`, two custom JSON widgets and three apps |
 | 71–72 | Help and docs link: Settings with the sidebar link, the phone menu scrolled to the bottom |
-| 73–84 | Settings → Appearance (element capture of `#appearance`, Procyon theme), theme editor (Customize Phosphor), dashboards in Phosphor, Wasteland, Reactor, Civil Defense, 8-Bit Arcade, Atomic Age, Modern and Light, the login page in Wasteland, and 8-Bit Arcade on a phone. Serve `store/` with `python3 -m http.server` and add it as the Procyon Community source so Synthwave shows |
+| 79–90 | Settings → Appearance (element capture of `#appearance`, Procyon theme), theme editor (Customize Phosphor), dashboards in Phosphor, Wasteland, Reactor, Civil Defense, 8-Bit Arcade, Atomic Age, Modern and Light, the login page in Wasteland, and 8-Bit Arcade on a phone. Serve `store/` with `python3 -m http.server` and add it as the Procyon Community source so Synthwave shows |
 | 56–59 `phone-*` | dashboard, open menu, install form and Remote access at 390×844 (deviceScaleFactor 2, `isMobile: true`) |
 
 For the VM screenshots, run the dev server with `PROCYON_VM_SYS`, `PROCYON_VM_ETC` and `PROCYON_VM_DEV` pointing at a

@@ -11,7 +11,9 @@ const state = { status: null, system: null, templates: null };
 //   Procyon.appActions.push((app) => h("button", ...))     // extra buttons on app cards
 //   Procyon.appBadges.push((app) => Node)                  // extra pills next to an app card's state (sync; load
 //                                                          // data in a dashboardSections hook, which runs first)
-//   Procyon.dashboardSections.push(async (sys, apps) => Node) // extra dashboard blocks
+//   Procyon.dashboardSections.push(async (sys, apps) => Node) // extra dashboard blocks: a notice pinned to the top, or
+//                                                          // a widget users can move, resize and hide when the function
+//                                                          // carries { id, title, w (columns of 12), order } (layout.js)
 //   Procyon.settingsSections.push(() => Node)             // extra Settings sections (sync; fill async data later)
 //   Procyon.onLogin.push(async (status) => {})             // runs once the shell shows, before the first route (plugins.js loads
 //                                                          // plugin scripts here); the menu is rebuilt after
@@ -197,26 +199,52 @@ async function route() {
 }
 
 // ---------- dashboard ----------
+// The dashboard is a list of blocks. Blocks with an id are widgets the user
+// can move, resize and hide (layout.js arranges them); the rest are notices
+// pinned to the top. A dashboardSections function becomes a widget when it
+// carries an id: Object.assign(async (sys, apps) => Node, { id, title, w, order }).
 async function dashboard(view) {
   const [sys, list] = await Promise.all([api("GET", "/system"), api("GET", "/apps")]);
   state.system = sys;
+  const lay = Procyon.layout;
   const memUsed = (sys.memory.total || 0) - (sys.memory.available || 0);
-  const stat = (k, v, pct) => h("div", { class: "stat" }, h("div", { class: "k" }, k), h("div", { class: "v" }, v),
-    pct !== undefined ? h("div", { class: "bar" }, h("i", { style: `width:${Math.min(100, pct).toFixed(0)}%` })) : null);
+  const bar = (pct) => h("div", { class: "bar" }, h("i", { style: `width:${Math.min(100, pct || 0).toFixed(0)}%` }));
+  const stat = (k, v, pct) => h("div", { class: "stat" }, h("div", { class: "k" }, k), h("div", { class: "v" }, v), pct !== undefined ? bar(pct) : null);
   const gpus = [sys.gpu.nvidia && "NVIDIA", sys.gpu.dri && "Intel/AMD (/dev/dri)"].filter(Boolean).join(", ") || "None detected";
-  const stats = h("div", { class: "stats" },
-    stat("Apps running", `${list.filter((a) => a.state === "running").length} / ${list.length}`),
-    stat("Memory", `${fmtBytes(memUsed)} / ${fmtBytes(sys.memory.total)}`, (memUsed / sys.memory.total) * 100),
-    ...sys.disks.map((d) => stat("Disk " + d.path, `${fmtBytes(d.total - d.free)} / ${fmtBytes(d.total)}`, ((d.total - d.free) / d.total) * 100)),
-    stat("GPU", gpus), stat("Load · Uptime", `${sys.load} · ${sys.uptime}`));
-  if (!state.status.docker) stats.prepend(h("div", { class: "stat", style: "grid-column:1/-1;border-color:var(--red)" }, h("div", { class: "k" }, "Docker unavailable"), h("div", {}, state.status.dockerError || "")));
-
-  const extra = [];
-  for (const fn of Procyon.dashboardSections) { try { const n = await fn(sys, list); if (n) extra.push(n); } catch (e) { console.error(e); } }
+  const disks = h("div", { class: "stat" }, h("div", { class: "k" }, sys.disks.length === 1 ? "Disk" : "Disks"),
+    sys.disks.map((d) => h("div", { class: "disk-row" }, h("div", { class: "v" }, h("span", {}, d.path), " ", h("small", { class: "muted" }, `${fmtBytes(d.total - d.free)} / ${fmtBytes(d.total)}`)),
+      bar(((d.total - d.free) / d.total) * 100))));
+  const blocks = [
+    { id: "stat-apps", title: "Apps running", w: 3, order: 0, node: stat("Apps running", `${list.filter((a) => a.state === "running").length} / ${list.length}`) },
+    { id: "stat-memory", title: "Memory", w: 3, order: 1, node: stat("Memory", `${fmtBytes(memUsed)} / ${fmtBytes(sys.memory.total)}`, (memUsed / sys.memory.total) * 100) },
+    { id: "stat-disks", title: "Disks", w: 3, order: 2, node: disks },
+    { id: "stat-gpu", title: "GPU", w: 3, order: 3, node: stat("GPU", gpus) },
+    { id: "stat-load", title: "Load and uptime", w: 3, order: 4, node: stat("Load · Uptime", `${sys.load} · ${sys.uptime}`) },
+  ];
+  const notices = [];
+  if (!state.status.docker) notices.push(h("div", { class: "stat", style: "border-color:var(--red);margin-bottom:12px" }, h("div", { class: "k" }, "Docker unavailable"), h("div", {}, state.status.dockerError || "")));
+  const sections = [...Procyon.dashboardSections].sort((a, b) => (a.order ?? 100) - (b.order ?? 100));
+  await Promise.all(sections.map(async (fn) => {
+    const meta = { id: fn.id, title: fn.title || fn.id, w: fn.w || 12, order: fn.order ?? 100 };
+    // Hidden widgets aren't rendered; layout.js lists them so they can be shown again.
+    if (fn.id && lay && lay.hidden(fn.id)) { blocks.push({ ...meta, node: null }); return; }
+    try {
+      const n = await fn(sys, list);
+      if (!n) return;
+      if (fn.id) blocks.push({ ...meta, node: n }); else notices.push(Object.assign(n, { _order: meta.order }));
+    } catch (e) { console.error(e); }
+  }));
+  notices.sort((a, b) => (a._order ?? 100) - (b._order ?? 100));
   const grid = list.length ? h("div", { class: "grid" }, list.map(appCard))
     : h("div", { class: "empty" }, "No apps yet. ", h("a", { href: "#/store" }, "Browse the App Store"), " or ", h("a", { href: "#/new" }, "add a container"), ".");
-  view.replaceChildren(h("div", { class: "head" }, h("h2", {}, "Dashboard"), h("button", { class: "btn", onclick: () => route() }, "Refresh")), stats, ...extra,
-    h("div", { class: "head" }, h("h2", {}, "Apps"), h("a", { class: "btn primary", href: "#/store" }, "Install app")), grid);
+  blocks.push({ id: "apps", title: "Apps", w: 12, order: 1000, node: h("div", {},
+    h("div", { class: "head" }, h("h2", {}, "Apps"), h("a", { class: "btn primary", href: "#/store" }, "Install app")), grid) });
+  blocks.sort((a, b) => a.order - b.order);
+  const tools = h("div", { class: "head-tools" }, h("button", { class: "btn", onclick: () => route() }, "Refresh"));
+  const head = h("div", { class: "head" }, h("h2", {}, "Dashboard"), tools);
+  if (lay) return lay.arrange(view, { head, tools, notices, blocks });
+  view.replaceChildren(head, ...notices, h("div", { class: "stats" }, blocks.filter((b) => b.id.startsWith("stat-")).map((b) => b.node)),
+    ...blocks.filter((b) => !b.id.startsWith("stat-") && b.node).map((b) => b.node));
 }
 
 function appCard(a) {
