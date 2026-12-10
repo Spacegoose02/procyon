@@ -69,7 +69,7 @@ Each step ships something usable on its own.
   the apps' own links automatically (pre-seeded API keys, root folders, download client, Prowlarr apps), Zigbee2MQTT
   with an adapter picker, and hardware acceleration for Immich.
 
-## Personality
+## Personality (released in v0.5.0)
 - **Dashboard layouts (done, see [LAYOUT](LAYOUT.md)):** drag-and-drop, resizable and hideable widgets, Compact,
   Comfy and TV mode densities, a sidebar or top-bar menu, saved per user with a reset.
 - **Themes and a retro pack (done, see [THEMES](THEMES.md)):** a theme picker in Settings with Procyon, Light, Modern
