@@ -29,6 +29,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/firstrun"
 	"github.com/Spacegoose02/procyon/internal/fun"
 	"github.com/Spacegoose02/procyon/internal/gpu"
+	"github.com/Spacegoose02/procyon/internal/layout"
 	"github.com/Spacegoose02/procyon/internal/logs"
 	"github.com/Spacegoose02/procyon/internal/migrate"
 	"github.com/Spacegoose02/procyon/internal/monitor"
@@ -44,6 +45,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/storage"
 	"github.com/Spacegoose02/procyon/internal/store"
 	"github.com/Spacegoose02/procyon/internal/terminal"
+	"github.com/Spacegoose02/procyon/internal/themes"
 	"github.com/Spacegoose02/procyon/internal/updates"
 	"github.com/Spacegoose02/procyon/internal/upgrade"
 	"github.com/Spacegoose02/procyon/internal/ups"
@@ -129,7 +131,7 @@ func serve() {
 		Web:     web.Files,
 	}
 	srv.Modules = append(srv.Modules, &migrate.Module{Apps: srv.Apps, StateDir: filepath.Join(*data, "migrate")})
-	srv.Modules = append(srv.Modules, registries.New())
+	srv.Modules = append(srv.Modules, registries.New(), layout.New(*data))
 	// Monitoring's event log is the event bus: modules log events there, and
 	// each new event is offered to the notification channels.
 	mon := monitor.New(*data, func() string { return cfg.Get().AppDataRoot })
@@ -163,6 +165,7 @@ func serve() {
 	go userScripts.Start(context.Background()) // schedules, at boot, at pool start
 	srv.Modules = append(srv.Modules, userScripts)
 	srv.Modules = append(srv.Modules, bundlesModule(*data, mgr, sharesMod, netMod, stor, cfg, srv.Catalog))
+	srv.Modules = append(srv.Modules, themesModule(*data, cfg, srv.Catalog))
 	srv.Modules = append(srv.Modules, files.New(*data, func() string { return cfg.Get().AppDataRoot }))
 	go mon.Run(context.Background())
 	srv.Modules = append(srv.Modules, mon)
@@ -386,6 +389,18 @@ func bundlesModule(data string, mgr *apps.Manager, sh *shares.Module, nm *networ
 		return res
 	}
 	return m
+}
+
+// themesModule wires the theme picker. Community themes come from the App
+// Store sources, through the same download cache as the store.
+func themesModule(data string, cfg *config.Store, cat *store.Catalog) *themes.Module {
+	return &themes.Module{Dir: data, Community: func(ctx context.Context) []themes.Remote {
+		var res []themes.Remote
+		for _, t := range cat.Themes(ctx, cfg.Get().StoreSources) {
+			res = append(res, themes.Remote{Source: t.Source, Data: t.Data})
+		}
+		return res
+	}}
 }
 
 // remoteModule wires the Remote access page. PROCYON_IP_FORWARD and

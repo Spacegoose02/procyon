@@ -1,16 +1,27 @@
 {
+  "author": "SGIU",
+  "description": "Bookmarks to your other services on the dashboard, with a page to edit them. An example plugin with no service.",
+  "files": {
+    "quick-links.js": "cd7b1d9c17ba8a615b76353ea252a64026f404a85e83a613e7dfa6d8a05e1d02"
+  },
+  "homepage": "https://github.com/Spacegoose02/procyon/tree/main/plugins/quick-links",
   "id": "quick-links",
   "name": "Quick Links",
-  "version": "1.0.0",
-  "description": "Bookmarks to your other services on the dashboard, with a page to edit them. An example plugin with no service.",
-  "author": "SGIU",
-  "homepage": "https://github.com/Spacegoose02/procyon/tree/main/plugins/quick-links",
-  "files": {
-    "quick-links.js": "1a7a9157d6618dac7a86b7964a148b8f682129ad0b353439bc1ec41a4b59b09e"
-  },
-  "web": ["quick-links.js"],
   "settings": [
-    { "key": "title", "label": "Dashboard section title", "default": "Quick links" },
-    { "key": "new_tab", "label": "Open links in a new tab", "type": "bool", "default": "true" }
+    {
+      "default": "Quick links",
+      "key": "title",
+      "label": "Dashboard section title"
+    },
+    {
+      "default": "true",
+      "key": "new_tab",
+      "label": "Open links in a new tab",
+      "type": "bool"
+    }
+  ],
+  "version": "1.0.0",
+  "web": [
+    "quick-links.js"
   ]
 }

@@ -9,13 +9,13 @@
   const C1 = "#6366f1", C2 = "#11ad9d";
   const css = `
 .mon-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:14px}
-.mon-bar .tabs{margin:0}.mon-bar .tabs a{border-radius:99px}.mon-bar .tabs .on{border-color:var(--indigo);background:#1c1f3d}
+.mon-bar .tabs{margin:0}.mon-bar .tabs a{border-radius:99px}.mon-bar .tabs .on{border-color:var(--indigo);background:var(--sel)}
 .mon-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:12px;margin-bottom:16px}
 .mon-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-width:0}
 .mon-card h3{margin:0 0 2px;font-size:14px}.mon-card .sub{color:var(--muted);font-size:12px}
 .mon-chart{position:relative;margin-top:8px}.mon-chart svg{display:block;width:100%;height:auto;overflow:visible}
-.mon-chart .grid line{stroke:#263042;stroke-width:1}.mon-chart text{fill:var(--muted);font-size:11px}
-.mon-chart .xh{stroke:#8b98a9;stroke-width:1;stroke-dasharray:3 3}
+.mon-chart .grid line{stroke:var(--line);stroke-width:1}.mon-chart text{fill:var(--muted);font-size:11px}
+.mon-chart .xh{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
 .mon-tip{position:absolute;pointer-events:none;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;white-space:nowrap;z-index:2;box-shadow:0 4px 14px #0006}
 .mon-tip .t{color:var(--muted);margin-bottom:2px}.mon-key{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .mon-legend{display:flex;gap:14px;font-size:12px;color:var(--text);margin-top:4px}
@@ -23,17 +23,17 @@
 .mon-table{width:100%;border-collapse:collapse;font-size:13px}
 .mon-table th{text-align:right;color:var(--muted);font-weight:600;font-size:12px;padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer;user-select:none;white-space:nowrap}
 .mon-table th:first-child,.mon-table td:first-child{text-align:left}.mon-table th:hover{color:var(--text)}.mon-table th.on{color:var(--text)}
-.mon-table td{text-align:right;padding:8px 10px;border-bottom:1px solid #1d2533;font-variant-numeric:tabular-nums}
-.mon-table tr:last-child td{border-bottom:0}.mon-table tbody tr:hover{background:#ffffff06}
+.mon-table td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--line-soft);font-variant-numeric:tabular-nums}
+.mon-table tr:last-child td{border-bottom:0}.mon-table tbody tr:hover{background:var(--hover)}
 .mon-table .cbar{display:inline-block;height:4px;border-radius:2px;background:${C1};vertical-align:middle;margin-left:8px;opacity:.8}
-.mon-disk{display:grid;gap:4px;padding:8px 0;border-bottom:1px solid #1d2533}.mon-disk:last-child{border-bottom:0}
+.mon-disk{display:grid;gap:4px;padding:8px 0;border-bottom:1px solid var(--line-soft)}.mon-disk:last-child{border-bottom:0}
 .mon-disk .r{display:flex;justify-content:space-between;gap:10px;font-size:13px}.mon-disk .bar{margin-top:2px}
 .mon-disk .bar i.hot{background:var(--red)}
-.mon-alert{display:flex;gap:10px;align-items:center;border:1px solid #5a4a1a;background:#2a230f;color:#fde68a;border-radius:10px;padding:10px 14px;margin-bottom:12px}
+.mon-alert{display:flex;gap:10px;align-items:center;border:1px solid var(--warn-line);background:var(--warn-bg);color:var(--warn-text);border-radius:10px;padding:10px 14px;margin-bottom:12px}
 .mon-alert b{color:var(--amber)}.mon-alert a{margin-left:auto}
-.mon-ev{display:grid;grid-template-columns:180px 70px 1fr;gap:10px;padding:8px 4px;border-bottom:1px solid #1d2533;font-size:13px;align-items:center}
+.mon-ev{display:grid;grid-template-columns:180px 70px 1fr;gap:10px;padding:8px 4px;border-bottom:1px solid var(--line-soft);font-size:13px;align-items:center}
 .mon-ev .ts{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-.pill.info{color:var(--muted)}.pill.warn{color:var(--amber);border-color:#5a4a1a}.pill.err{color:var(--red);border-color:#5a2424}
+.pill.info{color:var(--muted)}.pill.warn{color:var(--amber);border-color:var(--warn-line)}.pill.err{color:var(--red);border-color:var(--bad-line)}
 .mon-rule{display:grid;grid-template-columns:28px 220px 110px 110px 1fr 32px;gap:8px;align-items:center;padding:6px 0}
 .mon-rule input[type=checkbox]{width:auto}.mon-rule .u{position:relative}.mon-rule .u span{position:absolute;right:10px;top:9px;color:var(--muted);font-size:12px;pointer-events:none}
 .mon-rule .x{background:none;border:0;color:var(--muted);cursor:pointer;font-size:18px}.mon-rule .x:hover{color:var(--red)}

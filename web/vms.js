@@ -9,9 +9,9 @@
   const css = `
 .vm-tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
 .vm-tabs a{color:var(--muted);text-decoration:none;padding:6px 14px;border:1px solid var(--line);border-radius:99px;font-size:13px}
-.vm-tabs a:hover{color:var(--text);border-color:#34405a}.vm-tabs a.on{color:var(--text);border-color:var(--indigo);background:#1c1f3d}
-.vm-banner{border:1px solid #5a4a1a;background:#2a2410;color:var(--amber);border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-.vm-banner.ok{border-color:#1f5134;background:#10241a;color:var(--green)}
+.vm-tabs a:hover{color:var(--text);border-color:var(--line-hi)}.vm-tabs a.on{color:var(--text);border-color:var(--indigo);background:var(--sel)}
+.vm-banner{border:1px solid var(--warn-line);background:var(--warn-bg);color:var(--amber);border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.vm-banner.ok{border-color:var(--ok-line);background:var(--ok-bg);color:var(--green)}
 .vm-list{display:grid;gap:10px;margin-bottom:24px}
 .vm-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center}
 .vm-ico{width:46px;height:46px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);display:grid;place-items:center;font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--muted);position:relative}
@@ -20,11 +20,11 @@
 .vm-card .t{font-size:16px;font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .vm-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .vm-chip{font-size:12px;padding:2px 9px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
-.vm-chip.gpu{color:var(--mint);border-color:#1d4e47}.vm-chip.run{color:var(--green);border-color:#1f5134}.vm-chip.warn{color:var(--amber);border-color:#5a4a1a}
+.vm-chip.gpu{color:var(--mint);border-color:var(--mint-line)}.vm-chip.run{color:var(--green);border-color:var(--ok-line)}.vm-chip.warn{color:var(--amber);border-color:var(--warn-line)}
 .vm-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;position:relative}
 .vm-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:5;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:5px;display:grid;min-width:180px;box-shadow:0 10px 30px #0008}
 .vm-menu button{background:none;border:0;color:var(--text);text-align:left;padding:8px 10px;border-radius:6px;cursor:pointer;font:inherit}
-.vm-menu button:hover{background:#1c1f3d}.vm-menu button.danger{color:var(--red)}
+.vm-menu button:hover{background:var(--sel)}.vm-menu button.danger{color:var(--red)}
 .vm-table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:20px}
 .vm-table th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;padding:9px 12px;border-bottom:1px solid var(--line)}
 .vm-table td{padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -32,7 +32,7 @@
 .vm-table tr.grp td{background:var(--panel2);font-size:12px;color:var(--muted);padding:6px 12px}
 .vm-table .mono{font-family:ui-monospace,monospace;font-size:12px}
 .vm-table input[type=checkbox]{width:auto}
-.pill.vfio{color:var(--green);border-color:#1f5134}
+.pill.vfio{color:var(--green);border-color:var(--ok-line)}
 .vm-dlg{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text);padding:0;width:min(860px,96vw);max-height:92vh}
 .vm-dlg::backdrop{background:#000a}.vm-dlg form{padding:18px;display:grid;gap:14px}.vm-dlg h3{margin:0}
 .vm-dlg fieldset{border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:10px;margin:0;min-width:0}
@@ -45,7 +45,7 @@
 .vm-pins{display:flex;flex-wrap:wrap;gap:6px}
 .vm-core{border:1px solid var(--line);border-radius:8px;padding:4px;display:flex;gap:4px}
 .vm-core button{min-width:34px;background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:6px;padding:4px 6px;cursor:pointer;font:12px ui-monospace,monospace}
-.vm-core button.on{background:#1c1f3d;border-color:var(--indigo);color:var(--text)}
+.vm-core button.on{background:var(--sel);border-color:var(--indigo);color:var(--text)}
 .vm-core button.used{border-style:dashed}
 .vm-devs{display:grid;gap:4px;max-height:220px;overflow:auto}
 .vm-devs label{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:8px;background:var(--panel2);font-size:13px}
@@ -467,7 +467,7 @@
   P.nav.push({ page: "vms", label: "VMs", order: 22 });
 
   // Dashboard: a compact row of VMs, when there are any.
-  P.dashboardSections.push(async () => {
+  P.dashboardSections.push(Object.assign(async () => {
     const h = P.h;
     let res;
     try { res = await P.api("GET", "/vms"); } catch { return null; }
@@ -476,5 +476,5 @@
       h("div", { class: "head" }, h("h2", {}, "VMs"), h("a", { class: "btn", href: "#/vms" }, "Manage")),
       h("div", { class: "vm-meta" }, res.vms.map((vm) => h("a", { class: "vm-chip " + (vm.state === "running" ? "run" : ""), href: "#/vms", style: "text-decoration:none;font-size:13px;padding:5px 12px" },
         vm.name, " · ", vm.state))));
-  });
+  }, { id: "vms", title: "VMs", w: 12, order: 40 }));
 })();

@@ -19,13 +19,13 @@
 .us-dlg{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);padding:0;width:min(900px,96vw)}
 .us-dlg::backdrop{background:#000a}.us-dlg form{padding:18px;display:grid;gap:14px}.us-dlg h3{margin:0}
 .us-chips{display:flex;flex-wrap:wrap;gap:6px}.us-chips label{border:1px solid var(--line);border-radius:99px;padding:4px 10px;cursor:pointer;display:flex;gap:6px;align-items:center;font-size:13px}
-.us-chips input{width:auto;margin:0}.us-chips label:has(input:checked){border-color:var(--indigo);background:#1c1f3d}
+.us-chips input{width:auto;margin:0}.us-chips label:has(input:checked){border-color:var(--indigo);background:var(--sel)}
 .us-row{display:flex;gap:8px;align-items:end;flex-wrap:wrap}.us-row>*{flex:1;min-width:140px}
 .us-editor{min-height:340px;tab-size:4;white-space:pre;resize:vertical}
-.us-out{background:#05070d;border:1px solid var(--line);border-radius:10px;padding:12px;min-height:260px;max-height:60vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.us-out{background:var(--well);border:1px solid var(--line);border-radius:10px;padding:12px;min-height:260px;max-height:60vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
 .us-menu{position:absolute;right:12px;top:calc(100% - 6px);z-index:5;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:5px;display:grid;min-width:170px;box-shadow:0 10px 30px #0008;text-align:left}
 .us-menu button{background:none;border:0;color:var(--text);text-align:left;padding:8px 10px;border-radius:6px;cursor:pointer;font:inherit}
-.us-menu button:hover{background:#1c1f3d}.us-menu button.danger{color:var(--red)}
+.us-menu button:hover{background:var(--sel)}.us-menu button.danger{color:var(--red)}
 .us-icon{background:none;border:0;color:var(--muted);cursor:pointer;padding:3px 6px;border-radius:6px;font:inherit}.us-icon:hover{color:var(--text);background:var(--panel2)}
 .us-table .show-sm{display:none}
 @media(max-width:760px){.us-table .hide-sm{display:none}.us-table .show-sm{display:block}.us-table td{padding:10px 8px}.us-head{flex-wrap:wrap}}

@@ -4,7 +4,7 @@ Procyon has a mascot: **Pip**, a friendly raccoon drawn in Procyon's indigo and 
 (Procyon is the raccoon genus). Pip keeps an eye on the server, cheers when a backup or parity check finishes, and
 keeps a streak of days without an app crash. Every part can be turned off in **Settings → Fun touches**.
 
-![Pip on the dashboard](screenshots/73-pip-dashboard.png)
+![Pip on the dashboard](screenshots/91-pip-dashboard.png)
 
 ## Pip's moods
 
@@ -21,7 +21,7 @@ Pip's mood follows the latest [Doctor](DOCTOR.md) report, which Doctor refreshes
 Pip also has moods for other places: waving in the welcome wizard, a party hat when something finishes, looking
 around on empty pages, and dizzy on error pages.
 
-![Pip's moods](screenshots/81-pip-moods.png)
+![Pip's moods](screenshots/99-pip-moods.png)
 
 Where Pip shows up:
 
@@ -34,7 +34,7 @@ Where Pip shows up:
 - **Error pages:** a page that fails to load, or an address that doesn't exist, gets a dizzy Pip.
 - **Welcome wizard:** Pip waves on the first step and celebrates on the last one.
 
-![Pip alarmed when an app crashed](screenshots/80-pip-alarmed.png)
+![Pip alarmed when an app crashed](screenshots/98-pip-alarmed.png)
 
 ## Celebrations
 
@@ -44,7 +44,7 @@ celebrated the next morning. A browser opening Procyon for the first time doesn'
 
 Only clean runs count: a backup with warnings, a failed or canceled one, a restore and the mover are not celebrated.
 
-![A finished backup](screenshots/74-celebration.png)
+![A finished backup](screenshots/92-celebration.png)
 
 Settings has a **Preview a celebration** button.
 
@@ -78,7 +78,7 @@ every browser.
 - **Celebrations:** confetti and a note when a backup or parity check finishes.
 - **Streak and badges:** the streak and badges on the dashboard.
 
-![Settings, Fun touches](screenshots/75-fun-settings.png)
+![Settings, Fun touches](screenshots/93-fun-settings.png)
 
 **Reduced motion:** when the device asks for reduced motion (an operating system setting), Pip stays still and there
 is no confetti; the note still shows.

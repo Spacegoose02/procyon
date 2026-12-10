@@ -37,16 +37,16 @@
 .fm-table{min-height:140px;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;position:relative}
 .fm-table table{width:100%;border-collapse:collapse;font-size:13px}
 .fm-table th{text-align:left;font-weight:500;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer;user-select:none;white-space:nowrap}
-.fm-table td{padding:6px 10px;border-bottom:1px solid #1d2532;white-space:nowrap}
+.fm-table td{padding:6px 10px;border-bottom:1px solid var(--line-soft);white-space:nowrap}
 .fm-table tr:last-child td{border-bottom:0}
-.fm-table tbody tr{cursor:default}.fm-table tbody tr:hover{background:#18202c}.fm-table tbody tr.sel{background:#1c1f3d}
+.fm-table tbody tr{cursor:default}.fm-table tbody tr:hover{background:var(--hover)}.fm-table tbody tr.sel{background:var(--sel)}
 .fm-table td.name{width:100%;max-width:0;overflow:hidden;text-overflow:ellipsis}
 .fm-table td.name a{color:var(--text);text-decoration:none}.fm-table td.name a:hover{color:var(--mint)}
 .fm-table .ic{display:inline-block;width:20px;text-align:center;margin-right:6px}
 .fm-table .tgt{color:var(--muted);margin-left:6px}.fm-table .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:var(--muted)}
 .fm-table input[type=checkbox]{width:auto;margin:0}
-.fm-drop{position:absolute;inset:0;border:2px dashed var(--mint);border-radius:12px;background:#0d1117d0;display:grid;place-items:center;font-size:16px;z-index:2}
-.fm-clip{background:#1c1f3d;border:1px solid var(--indigo);border-radius:8px;padding:6px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fm-drop{position:absolute;inset:0;border:2px dashed var(--mint);border-radius:12px;background:var(--veil);display:grid;place-items:center;font-size:16px;z-index:2}
+.fm-clip{background:var(--sel);border:1px solid var(--indigo);border-radius:8px;padding:6px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .fm-up{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:grid;gap:6px;font-size:12px}
 .fm-up .r{display:grid;grid-template-columns:1fr 160px 70px;gap:10px;align-items:center}
 .fm-up .r span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

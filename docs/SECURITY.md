@@ -18,6 +18,10 @@ the server. Most of the rules below exist to keep other people's code and data f
 - **The page.** UI text goes through `textContent` (`h()` in app.js), and the UI is served with a
   Content-Security-Policy that only runs scripts from Procyon itself (`script-src 'self'`), so a `javascript:` link
   or injected inline script can't run. Links that come from store templates are kept only if they are http(s).
+- **Themes** are data, not CSS: hex colors, a font name and effect names, checked on the server and again in the
+  browser before they become CSS custom properties and class names. A shared or store theme can't load URLs or add
+  rules. `GET /api/themes/active` is public (the login page is themed) and returns only the active theme's colors and
+  name. See [THEMES](THEMES.md#safety).
 - **Files** are downloaded as attachments with `Content-Security-Policy: sandbox`; only raster images preview inline.
 - **Commands** use `exec.Command` with argument lists, never a shell, and put `--` before user-supplied paths and hosts.
 - **Secrets** (password hash, two-factor secret, AI key, Cloudflare token, plugin secrets) are never returned by

@@ -10,7 +10,8 @@
   const load = async () => (await plugin.getData()) || { links: [] };
   const safeURL = (u) => /^https?:\/\//i.test(u) ? u : null; // no javascript: links
 
-  P.dashboardSections.push(async () => {
+  // id and title make it a dashboard widget that users can move, resize and hide.
+  P.dashboardSections.push(Object.assign(async () => {
     const [data, cfg] = await Promise.all([load(), plugin.settings()]);
     if (!data.links.length) return null;
     return h("div", {},
@@ -18,7 +19,7 @@
       h("div", { style: "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px" },
         data.links.filter((l) => safeURL(l.url)).map((l) => h("a", { class: "btn", href: l.url, rel: "noopener",
           target: cfg.new_tab === "false" ? null : "_blank" }, l.title || l.url))));
-  });
+  }, { id: "plugin-quick-links", title: "Quick links", w: 12, order: 50 }));
 
   P.pages["quick-links"] = async (view) => {
     const data = await load();

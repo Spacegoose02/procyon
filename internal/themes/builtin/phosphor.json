@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "phosphor",
+  "name": "Phosphor",
+  "description": "Retro terminal: green phosphor on a black CRT, with scanlines and glow.",
+  "author": "Procyon",
+  "base": "dark",
+  "colors": {
+    "bg": "#020a04",
+    "panel": "#041208",
+    "panel2": "#07200e",
+    "line": "#0f3d1b",
+    "text": "#7dff9b",
+    "muted": "#3fb260",
+    "accent": "#33ff66",
+    "accent2": "#a6ffbf",
+    "onAccent": "#021006",
+    "red": "#ff5c5c",
+    "amber": "#ffd24a",
+    "green": "#33ff66"
+  },
+  "font": "mono",
+  "effects": [
+    "scanlines",
+    "glow",
+    "square"
+  ]
+}
