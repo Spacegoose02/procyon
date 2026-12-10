@@ -69,6 +69,11 @@ Each step ships something usable on its own.
   the apps' own links automatically (pre-seeded API keys, root folders, download client, Prowlarr apps), Zigbee2MQTT
   with an adapter picker, and hardware acceleration for Immich.
 
+## Personality
+- **Dashboard layouts (done, see [LAYOUT](LAYOUT.md)):** drag-and-drop, resizable and hideable widgets, Compact,
+  Comfy and TV mode densities, a sidebar or top-bar menu, saved per user with a reset. Next: themes, a raccoon
+  mascot, and sharing themes and layouts as files.
+
 ## Power
 - **UPS support (done, see [UPS](UPS.md)):** USB UPS through NUT, network NUT and apcupsd, status and history,
   power alerts, and shutdown rules (battery %, runtime, time on battery) that stop VMs, containers and the pool

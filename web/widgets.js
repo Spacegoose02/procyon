@@ -187,7 +187,7 @@
     dlg.showModal();
   }
 
-  P.dashboardSections.push(async () => {
+  P.dashboardSections.push(Object.assign(async () => {
     const h = P.h;
     for (const t of timers) clearInterval(t);
     timers.clear();
@@ -202,5 +202,5 @@
     };
     await draw();
     return section;
-  });
+  }, { id: "widgets", title: "Widgets", w: 12, order: 30 }));
 })();

@@ -233,7 +233,7 @@
   };
 
   // Dashboard: one line with the UPS state when a UPS is set up.
-  P.dashboardSections.push(async () => {
+  P.dashboardSections.push(Object.assign(async () => {
     const { h } = P;
     const data = await P.api("GET", "/ups");
     if (!data.settings.mode) return null;
@@ -243,7 +243,7 @@
       stat("UPS", label, undefined, cls),
       st ? stat("UPS battery", `${pct(st.charge)} · ${dur(st.runtime)} left`, st.charge >= 0 ? st.charge : undefined) : null,
       st && st.load >= 0 ? stat("UPS load", pct(st.load) + (st.power ? ` · ${Math.round(st.power)} W` : ""), st.load) : null);
-  });
+  }, { id: "ups", title: "UPS", w: 12, order: 20 }));
 
   // Monitoring → Resources: battery and load chart.
   (P.monitorCards = P.monitorCards || []).push(async (range) => {

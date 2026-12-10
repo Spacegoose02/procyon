@@ -8,6 +8,9 @@ don't need CORS headers and can't inject markup into the dashboard.
 
 ![Add widget](screenshots/16-add-widget.png)
 
+The Widgets section is itself a dashboard widget: move it, resize it or hide it with **Customize** (see
+[LAYOUT](LAYOUT.md)).
+
 There are three ways to get a tile:
 
 1. **App widget.** Add a `widget` block to the app (in `app.json` or a store template). Procyon fetches

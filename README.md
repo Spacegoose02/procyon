@@ -91,6 +91,8 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
   See [docs/NETWORKING.md](docs/NETWORKING.md).
 - **Dashboard widgets.** Live tiles from your apps and servers (sports, weather, media and more).
   See [docs/WIDGETS.md](docs/WIDGETS.md).
+- **Dashboard layouts.** Drag widgets around, resize and hide them, pick Compact, Comfy or TV mode, and a sidebar or
+  top-bar menu. Saved on the server, with a reset to default. See [docs/LAYOUT.md](docs/LAYOUT.md).
 - **Migrate from CasaOS.** Install Procyon on the CasaOS machine and move its apps over, keeping their data. An app
   whose image can't be downloaded is skipped, with CasaOS left as it was, and can be retried.
   See [docs/MIGRATE.md](docs/MIGRATE.md).
@@ -241,7 +243,7 @@ the web UI links to them from the sidebar (**Help and docs**) and **Settings →
 - [App Store and sources](docs/STORE.md), [App Bundles](docs/BUNDLES.md)
 - [Terminal and SSH](docs/TERMINAL.md), [Files](docs/FILES.md), [Logs](docs/LOGS.md)
 - [Reverse proxy and HTTPS](docs/PROXY.md), [Remote access (Tailscale, WireGuard)](docs/REMOTE.md)
-- [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Users and two-factor sign-in](docs/USERS.md), [Widgets](docs/WIDGETS.md)
+- [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Users and two-factor sign-in](docs/USERS.md), [Widgets](docs/WIDGETS.md), [Dashboard layouts](docs/LAYOUT.md)
 - [Migrate from CasaOS](docs/MIGRATE.md), [Registry logins](docs/REGISTRIES.md), [AI assistant](docs/AI.md)
 - [App updates and rollback](docs/UPDATES.md)
 - [Monitoring and alerts](docs/MONITORING.md), [Notifications](docs/NOTIFICATIONS.md), [Doctor](docs/DOCTOR.md), [UPS](docs/UPS.md), [User Scripts](docs/SCRIPTS.md)
