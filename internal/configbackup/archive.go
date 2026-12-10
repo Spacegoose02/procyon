@@ -65,6 +65,7 @@ var excluded = map[string]bool{
 	pendingFile:            true,
 	resultFile:             true,
 	"network-pending.json": true,
+	"sessions.json":        true, // sign-ins belong to this server, not to a backup
 }
 
 const (

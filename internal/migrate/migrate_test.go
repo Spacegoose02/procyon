@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"gopkg.in/yaml.v3"
 
@@ -315,3 +316,100 @@ func contains(list []string, s string) bool {
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+func TestMigrateSkipsFailedPullAndRetries(t *testing.T) {
+	fd := &fakeDocker{
+		running: map[string]string{"jellyfin": "jellyfin\trunning"},
+		fail:    map[string]bool{"image inspect": true, "pull ": true},
+	}
+	m, saved := newTestModule(t, fd)
+	var waits []time.Duration
+	m.sleep = func(d time.Duration) { waits = append(waits, d) }
+
+	out, err := m.Migrate(context.Background(), "jellyfin")
+	var pe *PullError
+	if !errors.As(err, &pe) || pe.Image != "linuxserver/jellyfin:10.8.13" {
+		t.Fatalf("err = %v", err)
+	}
+	if n := countPrefix(fd.calls, "pull "); n != 3 {
+		t.Errorf("pull tries = %d, want 3 (%v)", n, fd.calls)
+	}
+	if len(waits) != 2 {
+		t.Errorf("waits = %v", waits)
+	}
+	// CasaOS was never touched and nothing was created.
+	if countPrefix(fd.calls, "compose") != 0 || countPrefix(fd.calls, "rm ") != 0 || len(*saved) != 0 {
+		t.Errorf("CasaOS touched after a failed pull: %v %v", fd.calls, *saved)
+	}
+	if !strings.Contains(out, "try 3 of 3") {
+		t.Errorf("log = %s", out)
+	}
+
+	// It stays ready, with the failure shown, so it can be retried.
+	c := findCandidate(t, m, "jellyfin")
+	if c.Status != "ready" || c.LastStage != "pull" || !strings.Contains(c.LastError, "couldn't download") || c.LastAttempt == nil {
+		t.Fatalf("candidate after failed pull = %+v", c)
+	}
+
+	// The registry comes back: retry works and clears the failure.
+	fd.fail = map[string]bool{"image inspect": true}
+	if _, err := m.Migrate(context.Background(), "jellyfin"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := m.attempt("jellyfin"); ok {
+		t.Error("failure record should be cleared after a success")
+	}
+	if c := findCandidate(t, m, "jellyfin"); c.Status != "migrated" || c.LastError != "" {
+		t.Errorf("after retry = %+v", c)
+	}
+}
+
+func TestMigrateRecordsStartFailure(t *testing.T) {
+	fd := &fakeDocker{running: map[string]string{"jellyfin": "jellyfin\trunning"}}
+	m, _ := newTestModule(t, fd)
+	m.save = func(context.Context, *apps.App) (string, error) { return "", errors.New("start failed") }
+	if _, err := m.Migrate(context.Background(), "jellyfin"); err == nil {
+		t.Fatal("want error")
+	}
+	if c := findCandidate(t, m, "jellyfin"); c.LastStage != "start" || c.Status != "ready" {
+		t.Errorf("candidate = %+v", c)
+	}
+	if countPrefix(fd.calls, "pull ") != 0 {
+		t.Error("an image already on the server must not be pulled")
+	}
+}
+
+func TestImagesOfStack(t *testing.T) {
+	a := &apps.App{Name: "s", Compose: "services:\n  web:\n    image: nginx:1\n  db:\n    image: postgres:16\n  worker:\n    image: nginx:1\n  built:\n    build: .\n"}
+	if got := strings.Join(imagesOf(a), ","); got != "postgres:16,nginx:1" {
+		t.Errorf("images = %s", got)
+	}
+	if got := imagesOf(&apps.App{Name: "x", Image: "redis:7"}); len(got) != 1 || got[0] != "redis:7" {
+		t.Errorf("images = %v", got)
+	}
+}
+
+func countPrefix(calls []string, p string) int {
+	n := 0
+	for _, c := range calls {
+		if strings.HasPrefix(c, p) {
+			n++
+		}
+	}
+	return n
+}
+
+func findCandidate(t *testing.T, m *Module, name string) Candidate {
+	t.Helper()
+	_, list, err := m.Scan(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range list {
+		if c.Name == name {
+			return c
+		}
+	}
+	t.Fatalf("%s not found", name)
+	return Candidate{}
+}

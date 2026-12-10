@@ -13,9 +13,9 @@ HTTPS too, on its IP address and on its own hostname if you set one. There is no
   as before. Nothing changes until you add a hostname.
 - **Port 443** opens when you turn on **HTTPS** on the **Proxy** page. The same routing applies.
 - **Port handover.** If port 80 was taken when Procyon was installed (CasaOS, say), the installer put Procyon on
-  port 8080. Once you add a hostname or turn on HTTPS, the proxy opens port 80 on its own, and if something else
+  the first free port from 8080 up. Once you add a hostname or turn on HTTPS, the proxy opens port 80 on its own, and if something else
   still holds it, the Proxy page says so and Procyon retries every minute. After you remove CasaOS, port 80 is
-  picked up without a restart. Procyon's web UI stays on 8080 as well. To move it back to port 80 for good, set
+  picked up without a restart. Procyon's web UI stays on its port as well. To move it back to port 80 for good, set
   `PROCYON_LISTEN=:80` in `/etc/procyon/procyon.env` and run `systemctl restart procyon`.
 - An app that publishes host port 80 or 443 itself can't run next to the proxy. Give it another host port and a
   hostname instead.

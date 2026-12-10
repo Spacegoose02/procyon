@@ -10,6 +10,10 @@ Install Procyon on the machine that runs CasaOS, then open **Settings → Migrat
 Procyon reads every installed CasaOS app from `/var/lib/casaos/apps/<name>/docker-compose.yml` and lists it with its
 CasaOS state. Pick the apps to move and click **Migrate selected**. For each app, Procyon:
 
+0. Downloads every image the app needs that isn't on the server yet (usually none, because CasaOS already pulled them),
+   with three tries 3 and 10 seconds apart. If a download still fails, the app is **skipped**: CasaOS is left exactly as
+   it was, the other selected apps carry on, and the card shows the error with a **Retry** button. Private images need a
+   login in **Settings → Registry logins** (see [REGISTRIES](REGISTRIES.md)).
 1. Runs `docker compose down` on the CasaOS project. Named volumes are kept, because it never passes `-v`. If compose
    rejects the file, Procyon removes the project's containers with `docker rm -f` instead.
 2. Creates the Procyon app with `apps.Manager.Save`, using the same host paths, ports, environment and Docker volumes.
@@ -17,6 +21,10 @@ CasaOS state. Pick the apps to move and click **Migrate selected**. For each app
    and shows the log.
 4. If the app was stopped in CasaOS, it stops the Procyon app too.
 5. Writes `/var/lib/procyon/migrate/<name>.json`, so the app shows as **Migrated**.
+
+A failed attempt is saved in `/var/lib/procyon/migrate/attempts/<name>.json` (where it failed, the error and when), so
+the card keeps showing it and the Retry button after a reload. The app stays **ready**: retry it, or pick it again with
+Migrate selected. A success removes the file.
 
 Procyon copies and deletes nothing, and it leaves CasaOS's own files alone. Don't start a migrated app from CasaOS again,
 because both copies would want the same ports and container names.
@@ -43,10 +51,15 @@ Use **Preview** on a card to see the exact app or compose file before migrating.
 
 | Method | Path | |
 |---|---|---|
-| GET | `/api/migrate/casaos` | `{found, dir, apps: [Candidate]}`. `status` is one of `ready`, `migrated`, `conflict` or `error` |
-| POST | `/api/migrate/casaos/{name}` | Migrates one app. Returns `{output}`, or `{error, output}` after a rollback |
+| GET | `/api/migrate/casaos` | `{found, dir, apps: [Candidate]}`. `status` is one of `ready`, `migrated`, `conflict` or `error`. `lastError`, `lastStage` (`pull` or `start`) and `lastAttempt` describe a failed attempt |
+| POST | `/api/migrate/casaos/{name}` | Migrates (or retries) one app. Returns `{output}`; 502 `{error, output, stage: "pull", image}` when an image couldn't be downloaded (nothing changed); 500 `{error, output, stage: "start"}` after a rollback |
+
+## Assistant tools
+
+- `migrate_casaos_scan`: the CasaOS apps, their status and any failed last attempt.
+- `migrate_casaos_app` (asks first): migrate or retry one app.
 
 ## Testing on a real CasaOS box
 
-Take a VM snapshot first. Then install Procyon with `PROCYON_LISTEN=:8080` so it doesn't clash with CasaOS on port 80,
-open Settings → Migrate from CasaOS, and move one app at a time. Check that the app opens and that its data is still there.
+Take a VM snapshot first. Then install Procyon. CasaOS holds port 80, so the installer picks the first free port from
+8080 up and prints the address. Open Settings → Migrate from CasaOS, and move one app at a time. Check that the app opens and that its data is still there.

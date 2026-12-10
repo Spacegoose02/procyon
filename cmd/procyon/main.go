@@ -30,6 +30,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/network"
 	"github.com/Spacegoose02/procyon/internal/plugins"
 	"github.com/Spacegoose02/procyon/internal/proxy"
+	"github.com/Spacegoose02/procyon/internal/registries"
 	"github.com/Spacegoose02/procyon/internal/scripts"
 	"github.com/Spacegoose02/procyon/internal/server"
 	"github.com/Spacegoose02/procyon/internal/shares"
@@ -117,6 +118,7 @@ func serve() {
 		Web:     web.Files,
 	}
 	srv.Modules = append(srv.Modules, &migrate.Module{Apps: srv.Apps, StateDir: filepath.Join(*data, "migrate")})
+	srv.Modules = append(srv.Modules, registries.New())
 	backupsMod := backups.New(*data, mgr)
 	go backupsMod.Scheduler(context.Background())
 	srv.Modules = append(srv.Modules, backupsMod)
