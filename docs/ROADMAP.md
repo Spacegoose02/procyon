@@ -68,6 +68,12 @@ Each step ships something usable on its own.
   before powering off. Next: telling the UPS to cut its output after the shutdown, so the server comes back on
   when power returns.
 
+## Remote access (done)
+- Tailscale and a WireGuard server, set up from a **Remote access** page like Unraid's VPN manager (see
+  [REMOTE](REMOTE.md)): Tailscale install and login (link, QR code or auth key), subnet router and exit node;
+  WireGuard with per-device QR codes and enforced access (server only, server and home network, all traffic).
+  Next: `tailscale serve` for HTTPS on the tailnet name, UPnP for the WireGuard port, and IPv6 inside the tunnel.
+
 ## Plugins (done)
 - Plugin sources, review before install, SHA-256 checked install and update, settings, a container service and
   assistant tools (see [PLUGINS](PLUGINS.md)). Next: signed plugins, and letting services call the Procyon API.
