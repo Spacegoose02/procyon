@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -29,6 +30,35 @@ func validateStack(src string) error {
 		}
 	}
 	return nil
+}
+
+// Images lists the images an app runs, sorted and without duplicates. For a
+// stack it reads each service's image: line.
+func (a *App) Images() []string {
+	if !a.IsStack() {
+		if a.Image == "" {
+			return nil
+		}
+		return []string{a.Image}
+	}
+	var doc struct {
+		Services map[string]struct {
+			Image string `yaml:"image"`
+		} `yaml:"services"`
+	}
+	if yaml.Unmarshal([]byte(a.Compose), &doc) != nil {
+		return nil
+	}
+	seen := map[string]bool{}
+	var res []string
+	for _, s := range doc.Services {
+		if img := strings.TrimSpace(s.Image); img != "" && !seen[img] {
+			seen[img] = true
+			res = append(res, img)
+		}
+	}
+	sort.Strings(res)
+	return res
 }
 
 // stackCompose renders a stack: it pins the project name and labels every

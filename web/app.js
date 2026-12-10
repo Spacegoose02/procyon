@@ -9,6 +9,8 @@ const state = { status: null, system: null, templates: null };
 //   Procyon.pages.terminal = async (view, arg) => { ... }
 //   Procyon.nav.push({ page: "terminal", label: "Terminal", order: 50 })  (lower order = higher in the menu)
 //   Procyon.appActions.push((app) => h("button", ...))     // extra buttons on app cards
+//   Procyon.appBadges.push((app) => Node)                  // extra pills next to an app card's state (sync; load
+//                                                          // data in a dashboardSections hook, which runs first)
 //   Procyon.dashboardSections.push(async (sys, apps) => Node) // extra dashboard blocks
 //   Procyon.settingsSections.push(() => Node)             // extra Settings sections (sync; fill async data later)
 //   Procyon.onLogin.push(async (status) => {})             // runs once the shell shows, before the first route (plugins.js loads
@@ -19,7 +21,7 @@ const state = { status: null, system: null, templates: null };
 //                                                          // built-in Network fields are hidden (network.js owns them).
 //   Procyon.appSaved.push(async (app, body) => {})       // after an install/edit succeeds, for settings a module keeps
 //                                                          // outside app.json (e.g. the app's proxy hostname)
-window.Procyon = { pages: {}, nav: [], appActions: [], dashboardSections: [], appFormSections: [], appSaved: [], settingsSections: [], onLogin: [], state };
+window.Procyon = { pages: {}, nav: [], appActions: [], appBadges: [], dashboardSections: [], appFormSections: [], appSaved: [], settingsSections: [], onLogin: [], state };
 
 function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
@@ -178,10 +180,10 @@ async function dashboard(view) {
     stat("GPU", gpus), stat("Load · Uptime", `${sys.load} · ${sys.uptime}`));
   if (!state.status.docker) stats.prepend(h("div", { class: "stat", style: "grid-column:1/-1;border-color:var(--red)" }, h("div", { class: "k" }, "Docker unavailable"), h("div", {}, state.status.dockerError || "")));
 
-  const grid = list.length ? h("div", { class: "grid" }, list.map(appCard))
-    : h("div", { class: "empty" }, "No apps yet. ", h("a", { href: "#/store" }, "Browse the App Store"), " or ", h("a", { href: "#/new" }, "add a container"), ".");
   const extra = [];
   for (const fn of Procyon.dashboardSections) { try { const n = await fn(sys, list); if (n) extra.push(n); } catch (e) { console.error(e); } }
+  const grid = list.length ? h("div", { class: "grid" }, list.map(appCard))
+    : h("div", { class: "empty" }, "No apps yet. ", h("a", { href: "#/store" }, "Browse the App Store"), " or ", h("a", { href: "#/new" }, "add a container"), ".");
   view.replaceChildren(h("div", { class: "head" }, h("h2", {}, "Dashboard"), h("button", { class: "btn", onclick: () => route() }, "Refresh")), stats, ...extra,
     h("div", { class: "head" }, h("h2", {}, "Apps"), h("a", { class: "btn primary", href: "#/store" }, "Install app")), grid);
 }
@@ -193,7 +195,9 @@ function appCard(a) {
   const act = (action, label, cls = "") => h("button", { class: "btn sm " + cls, onclick: (e) => doAction(e.target, a.name, action, label) }, label);
   return h("div", { class: "card" },
     h("div", { class: "card-top" }, icon(a.icon), h("div", {}, h("h3", {}, a.title || a.name), h("div", { class: "sub" }, a.image))),
-    h("div", {}, h("span", { class: "pill " + a.state }, a.state), " ", h("span", { class: "muted", style: "font-size:12px" }, a.status)),
+    h("div", {}, h("span", { class: "pill " + a.state }, a.state), " ",
+      ...Procyon.appBadges.map((fn) => { try { const b = fn(a); return b ? [b, " "] : null; } catch (e) { console.error(e); return null; } }),
+      h("span", { class: "muted", style: "font-size:12px" }, a.status)),
     h("div", { class: "actions" },
       open && running ? h("a", { class: "btn sm primary", href: open, target: "_blank", rel: "noopener" }, "Open") : null,
       running ? act("stop", "Stop") : act("start", "Start"), act("restart", "Restart"), act("update", "Update"),

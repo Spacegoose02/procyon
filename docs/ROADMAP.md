@@ -67,6 +67,12 @@ Each step ships something usable on its own.
 - Plugin sources, review before install, SHA-256 checked install and update, settings, a container service and
   assistant tools (see [PLUGINS](PLUGINS.md)). Next: signed plugins, and letting services call the Procyon API.
 
+## App updates (done)
+- "Update available" badges, checks every 12 hours against the image registries, update by hand or on a schedule
+  (all apps or chosen ones), a health check after each update and an automatic rollback when it fails, and Roll back
+  by hand (see [UPDATES](UPDATES.md)). Next: checking private images with registry credentials, and showing release
+  notes or version numbers for the new image.
+
 ## Later
 - Container resource limits and health in the UI.
 - Reverse proxy follow-ups: wildcard certificates, more DNS providers than Cloudflare, and an optional Procyon login
