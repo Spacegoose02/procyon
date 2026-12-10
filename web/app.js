@@ -21,7 +21,9 @@ const state = { status: null, system: null, templates: null };
 //                                                          // built-in Network fields are hidden (network.js owns them).
 //   Procyon.appSaved.push(async (app, body) => {})       // after an install/edit succeeds, for settings a module keeps
 //                                                          // outside app.json (e.g. the app's proxy hostname)
-window.Procyon = { pages: {}, nav: [], appActions: [], appBadges: [], dashboardSections: [], appFormSections: [], appSaved: [], settingsSections: [], onLogin: [], state };
+// The public docs site, built from docs/ on GitHub. Linked from the sidebar and Settings → Help.
+const DOCS_URL = "https://notes.sgiu.net/procyon";
+window.Procyon = { docsURL: DOCS_URL, pages: {}, nav: [], appActions: [], appBadges: [], dashboardSections: [], appFormSections: [], appSaved: [], settingsSections: [], onLogin: [], state };
 
 function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
@@ -429,7 +431,12 @@ async function settingsPage(view) {
           try { await api("PUT", "/settings", { appDataRoot: appdata.value, timezone: tz.value }); toast("Settings saved"); state.templates = null; } catch (e) { toast(e.message, true); } } }, "Save")))),
       sourcesSection(),
       ...Procyon.settingsSections.map((fn) => { try { return fn(); } catch (e) { console.error(e); return null; } }),
-      h("div", { class: "section" }, h("h3", {}, "Updates"), upd)));
+      h("div", { class: "section" }, h("h3", {}, "Updates"), upd),
+      h("div", { class: "section" }, h("h3", {}, "Help"),
+        h("p", {}, "Guides for every page, from installing to backups and remote access, are on the ",
+          h("a", { href: DOCS_URL, target: "_blank", rel: "noopener noreferrer" }, "Procyon docs site"),
+          ". Found a bug or have an idea? ",
+          h("a", { href: "https://github.com/Spacegoose02/procyon/issues", target: "_blank", rel: "noopener noreferrer" }, "Open an issue on GitHub"), "."))));
 
   try {
     const c = await api("GET", "/upgrade");

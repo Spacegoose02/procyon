@@ -1,15 +1,20 @@
 # Handoff
 
-_Last updated: 2026-12-10 (v0.2.1 released; security, reliability, Doctor, Notifications, App Updates, App Bundles and Remote access merged on main)_
+_Last updated: 2026-12-10 (v0.4.1 released; docs site linked from the README and the web UI)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next.
 
 ## Status
 
-**Released:** v0.2.1 (tag on `0f174fd`) with `procyon-linux-amd64`, `procyon-linux-arm64`, `install.sh` and
+**Released:** v0.4.1 (2026-12-10) with `procyon-linux-amd64`, `procyon-linux-arm64`, `install.sh` and
 `checksums.txt`. Servers update from **Settings → Updates**, `sudo procyon upgrade`, or by re-running the installer.
 
-**On main since v0.2.1** (ships in the next release):
+**Docs site:** [notes.sgiu.net/procyon](https://notes.sgiu.net/procyon) is built from `docs/` on GitHub (README.md
+is its Overview page, and every `docs/*.md` becomes a page). The web UI links to it from the sidebar (**Help and
+docs**) and **Settings → Help**; the address is `DOCS_URL` in `web/app.js` (also `Procyon.docsURL` for modules).
+New users start at [GETTING-STARTED](GETTING-STARTED.md).
+
+**Shipped since v0.2.1** (in v0.3.0, v0.4.0 and v0.4.1):
 - AI setup moved into Settings, with a Test connection button (PR 18).
 - Trailmark in the store, as an NVIDIA version and a no-GPU version (PRs 15 and 16). Store templates reach servers
   without a release, because each server downloads `store/index.json` from main.
@@ -61,6 +66,7 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 
 | Feature | Docs | Notes |
 |---|---|---|
+| Getting started guide and docs site links | [GETTING-STARTED](GETTING-STARTED.md) | Docs site built from `docs/` on GitHub |
 | Docker app manager, GPU picker, installer, self-upgrade | [ARCHITECTURE](ARCHITECTURE.md), [TEMPLATES](TEMPLATES.md) | v0.1 |
 | App Store and sources | [STORE](STORE.md) | 21 Procyon Community templates, about 450 apps across the sources |
 | Multi-container (compose) apps | [TEMPLATES](TEMPLATES.md) | No `build:`. Images must be published |
@@ -110,7 +116,8 @@ download anonymously.
   the first one (see docs/ISO.md); later ones only when the ISO itself changes.
 1. Help set up the NVIDIA server: install Procyon, check that the dashboard detects the GPU, and install
    Trailmark (NVIDIA) and an app using the NVIDIA option in the GPU picker.
-2. Cut v0.2.2 when the AI-in-Settings change should reach servers (publish a release on main in the GitHub UI).
+2. Check that the docs site picked up v0.4.1's pages (Doctor, Notifications, App Updates, App Bundles, Remote access,
+   Registry logins, Security, Getting started) and its version badge says v0.4.1.
 3. Widget endpoints inside the Spacegoose02 apps, then add `widget` blocks to their store templates.
 4. Try the reverse proxy on a real server: a public name with the HTTP challenge (port 80 forwarded), a name with
    the Cloudflare DNS challenge, and a `.lan` name with the CA trusted on a phone.
@@ -181,6 +188,7 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 66–70 | App Bundles list, media server setup with Review, install in progress, installed with finishing steps, phone (Docker images present locally; run `smbd` for the share step) |
 | 60 | Settings → Registry logins |
 | 63–65 | App Updates page, update badges on the dashboard, App Updates on a phone (install an app whose tag is retagged to an older image, e.g. `docker tag nginx:1.27-alpine nginx:alpine`, then Check now) |
+| 71–72 | Help and docs link: Settings with the sidebar link, the phone menu scrolled to the bottom |
 | 56–59 `phone-*` | dashboard, open menu, install form and Remote access at 390×844 (deviceScaleFactor 2, `isMobile: true`) |
 
 For the VM screenshots, run the dev server with `PROCYON_VM_SYS`, `PROCYON_VM_ETC` and `PROCYON_VM_DEV` pointing at a

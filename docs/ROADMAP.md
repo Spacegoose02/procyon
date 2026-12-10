@@ -25,7 +25,7 @@ Each step ships something usable on its own.
 - **User Scripts (done):** scripts run by hand, on a schedule, at server start or at pool start, with live output
   (see [SCRIPTS](SCRIPTS.md)). Next: an "at pool stop" trigger once the pool has a stop action.
 
-## v0.3: Storage like Unraid
+## v0.3: Storage like Unraid (released as v0.3.0)
 - Disks page: SMART health, temperatures, usage, and mount or format (ext4/xfs/btrfs) for new drives. **Done**, see [STORAGE.md](STORAGE.md).
 - **Array:** a mergerfs pool of mixed-size data drives, mounted at `/mnt/user`. **Done** (Pool tab).
 - **Parity:** SnapRAID with one or two parity drives, a scheduled sync and scrub, and status in the UI. **Done** (Pool tab).
@@ -34,7 +34,7 @@ Each step ships something usable on its own.
   on the cache. **Done** (Pool tab). Still to do: multiple named cache pools, btrfs mirrored cache, and a cache choice per share.
 - **Shares:** folders across the pool, with optional SMB/NFS export.
 
-## v0.4: VMs and Proxmox
+## v0.4: VMs and Proxmox (released as v0.4.0 and v0.4.1)
 - KVM/libvirt VM create, start and stop, a noVNC console in the browser, ISO library, and VFIO GPU passthrough helper.
   **Done**, see [VMS.md](VMS.md): VMs page, ISO library with downloads, GPU/PCI/USB passthrough, a System Devices view
   (IOMMU groups, vfio-pci at boot, bind now, turn on the IOMMU), CPU pinning, Windows 11 presets (Secure Boot, TPM).
@@ -49,6 +49,9 @@ Each step ships something usable on its own.
 - Later, after v0.3 storage: a USB-boot, run-from-RAM live image with config on the stick (see docs/ISO.md).
 
 ## Easier setup
+- **Docs for new users (done):** a public docs site at [notes.sgiu.net/procyon](https://notes.sgiu.net/procyon),
+  built from `docs/`, linked from the README, the sidebar and Settings → Help, with a
+  [Getting started](GETTING-STARTED.md) guide. Next: a demo server or a short video tour.
 - **Install and migration reliability (done):** the installer picks a free port when 80 is taken, the CasaOS migration
   skips an app whose image download fails and lets you retry it, registry logins for private images
   ([REGISTRIES](REGISTRIES.md)), and sign-ins that survive restarts.
