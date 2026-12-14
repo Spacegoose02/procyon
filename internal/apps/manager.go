@@ -212,6 +212,15 @@ func (m *Manager) Compose(ctx context.Context, name string, args ...string) (str
 	return docker.Compose(ctx, ProjectName(name), m.composeFile(name), args...)
 }
 
+// ComposeLines is Compose that hands each line of output to line as it
+// arrives (the update dialog shows compose's progress live).
+func (m *Manager) ComposeLines(ctx context.Context, name string, line func(string), args ...string) (string, error) {
+	if _, err := m.Get(name); err != nil {
+		return "", err
+	}
+	return docker.ComposeLines(ctx, line, ProjectName(name), m.composeFile(name), args...)
+}
+
 // Logs returns the last lines of the container log.
 func (m *Manager) Logs(ctx context.Context, name string) (string, error) {
 	if _, err := m.Get(name); err != nil {
