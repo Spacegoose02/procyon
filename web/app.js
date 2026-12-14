@@ -9,6 +9,8 @@ const state = { status: null, system: null, templates: null };
 //   Procyon.pages.terminal = async (view, arg) => { ... }
 //   Procyon.nav.push({ page: "terminal", label: "Terminal", order: 50 })  (lower order = higher in the menu)
 //   Procyon.appActions.push((app) => h("button", ...))     // extra buttons on app cards
+//   Procyon.appsTools.push((apps) => Node or [Node])        // extra buttons in the dashboard's Apps header, before
+//                                                          // Install app (bulk.js: Start all, Stop all, Update all)
 //   Procyon.appBadges.push((app) => Node)                  // extra pills next to an app card's state (sync; load
 //                                                          // data in a dashboardSections hook, which runs first)
 //   Procyon.dashboardSections.push(async (sys, apps) => Node) // extra dashboard blocks: a notice pinned to the top, or
@@ -25,7 +27,7 @@ const state = { status: null, system: null, templates: null };
 //                                                          // outside app.json (e.g. the app's proxy hostname)
 // The public docs site, built from docs/ on GitHub. Linked from the sidebar and Settings → Help.
 const DOCS_URL = "https://notes.sgiu.net/procyon";
-window.Procyon = { docsURL: DOCS_URL, pages: {}, nav: [], appActions: [], appBadges: [], dashboardSections: [], appFormSections: [], appSaved: [], settingsSections: [], onLogin: [], state };
+window.Procyon = { docsURL: DOCS_URL, pages: {}, nav: [], appActions: [], appsTools: [], appBadges: [], dashboardSections: [], appFormSections: [], appSaved: [], settingsSections: [], onLogin: [], state };
 
 // ---------- theme ----------
 // A theme (internal/themes) is a list of hex colors, a font name and effect
@@ -238,7 +240,9 @@ async function dashboard(view) {
   const grid = list.length ? h("div", { class: "grid" }, list.map(appCard))
     : h("div", { class: "empty" }, "No apps yet. ", h("a", { href: "#/store" }, "Browse the App Store"), " or ", h("a", { href: "#/new" }, "add a container"), ".");
   blocks.push({ id: "apps", title: "Apps", w: 12, order: 1000, node: h("div", {},
-    h("div", { class: "head" }, h("h2", {}, "Apps"), h("a", { class: "btn primary", href: "#/store" }, "Install app")), grid) });
+    h("div", { class: "head" }, h("h2", {}, "Apps"), h("div", { class: "apps-tools" },
+      ...Procyon.appsTools.map((fn) => { try { return fn(list); } catch (e) { console.error(e); return null; } }),
+      h("a", { class: "btn primary", href: "#/store" }, "Install app"))), grid) });
   blocks.sort((a, b) => a.order - b.order);
   const tools = h("div", { class: "head-tools" }, h("button", { class: "btn", onclick: () => route() }, "Refresh"));
   const head = h("div", { class: "head" }, h("h2", {}, "Dashboard"), tools);
