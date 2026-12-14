@@ -1,6 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-14 (folder picker and copy buttons on Shares; v0.5.2 released: Start all, Stop all and Update all on the dashboard, Baxter in the Assistant chat, and the Web UI port on the Networks page with a free-port fallback at startup)_
+_Last updated: 2026-12-14 (Network shares: mount SMB and NFS shares from a NAS or PC; folder picker and copy buttons on Shares; v0.5.2 released: Start all, Stop all and Update all on the dashboard, Baxter in the Assistant chat, and the Web UI port on the Networks page with a free-port fallback at startup)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next.
 
@@ -104,6 +104,7 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 | Networks | [NETWORKING](NETWORKING.md) | Web UI port: moved 8080 → 80 end to end in a dev container with a restart loop standing in for systemd (the page followed and stayed signed in), and the startup fallback when the saved port was taken |
 | Storage: disks, S.M.A.R.T., format, mounts, pool (mergerfs, system disk optional), parity (SnapRAID), cache with a mover | [STORAGE](STORAGE.md) | Fixture-tested; not yet on real disks. Next: per-share cache choice, rebuild a failed disk from the UI |
 | SMB shares | [SHARES](SHARES.md) | Tested against Samba 4 with smbclient. The folder picker (Browse…) and copy buttons were checked in a browser on desktop and at 390 × 844 |
+| Network shares (mount SMB/NFS from a NAS or PC) | [NETMOUNTS](NETMOUNTS.md) | Share listing tested against a real Samba 4 (guest, a user, a wrong password, an unreachable host); saving, fstab, credentials files, edit and remove tested through the API. Mounting itself is unit-tested only: the sandbox kernel has no cifs or nfs module. Not yet tried against a real NAS |
 | Users (root admin, two-factor sign-in, share users) | [USERS](USERS.md) | Share users tested against Samba 4 with smbclient. Two-factor tested with RFC 6238 vectors and a browser sign-in; not yet with a real phone app |
 | Scheduled backups (restic) | [BACKUPS](BACKUPS.md) | Tested to a local disk and a real Samba share via rclone. Cloud remotes, SFTP, S3 and B2 not tested |
 | Installer ISO, configuration backup and restore | [ISO](ISO.md) | ISO install-tested in CI (QEMU, BIOS and UEFI); not yet on real hardware or with an NVIDIA card |
@@ -179,6 +180,9 @@ download anonymously.
    peer's QR code, and check that a "server only" peer can't reach the router.
 15. Themes: open Procyon on a real phone and a TV browser in Phosphor, 8-Bit Arcade and Light, and check the effects
    (scanlines, grain) don't slow scrolling on a low-end device. Publish a second community theme to Procyon Community.
+16. Network shares on a real server: mount a share from a Synology or TrueNAS over SMB (with a login) and NFS, reboot
+   with the NAS off and check Monitoring logs the failure and the share mounts within 5 minutes of the NAS coming back.
+   Check Find servers lists the NAS (see [NETMOUNTS](NETMOUNTS.md)).
 
 ## Adding an app to the Procyon Community store
 
@@ -230,6 +234,7 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 113–114 | Baxter in the Assistant chat: thinking, asking for approval, worried after a failed tool and dizzy on an error (a 2×2 sheet cropped from four captures), and a phone chat (390×844, cropped to 780 wide). Stub `POST /api/ai/chat` in Playwright (never answer for thinking; 502 for the error) and seed `procyon.ai.chat` in sessionStorage. 12 is the approval state |
 | 115 | Networks → Web UI port with Change open (element capture of the Server network section). Write `/etc/procyon/procyon.env` with `PROCYON_LISTEN=:8080` and run the dev server on `:8080`; to show a LAN address in the hint, point Chromium at the server with `--proxy-server=http://127.0.0.1:8080` and open `http://192.168.1.10:8080`. 12 shows the port too |
 | 116–117 | Shares folder picker (Browse… in Add share) on a desktop and on a phone. `/api/shares` and `/api/files/places` stubbed in Playwright (three shares, `user`, `disk1`, `disk2` as disks), with real folders under `/mnt/disk1/media`. 11 and 20 use the same stub |
+| 118–120 | Storage → Network shares with three remotes (mounted SMB, mounted read-only NFS, an unmounted guest share), Add a network share after Find servers and List shares, and the list on a phone. `GET /api/netmounts`, `/api/netmounts/scan` and `/api/netmounts/browse` stubbed in Playwright. 11 was retaken for the Shares page's new hint |
 | 105–106 | Doctor: Remind me later choices (element capture of the first `.doc-list`), the Snoozed and ignored section (element capture of `.doc-hidden`) |
 | 46–47 | Settings → Notifications with channels and recent deliveries, the add-channel dialog (email). Element captures of `#notifications` and `.nt-dlg`; see [NOTIFICATIONS](NOTIFICATIONS.md) |
 | 66–71 | App Bundles list, media server setup with Review, install in progress, installed with finishing steps, phone, a community bundle (Paperwork) with Review (Docker images present locally; run `smbd` for the share step; for 71, serve `store/` with `python3 -m http.server` and add it as a Procyon source) |

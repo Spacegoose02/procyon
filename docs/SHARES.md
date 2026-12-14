@@ -19,6 +19,12 @@ The picker on a phone:
 
 <img src="screenshots/117-phone-share-folder-picker.png" alt="Folder picker on a phone" width="300">
 
+Share names are letters, digits, `_ . -` with no spaces, starting with a letter or digit. If the name doesn't fit,
+the form says why and suggests one that does (`My Media` → `My-Media`).
+
+To share a folder that lives on a NAS or another PC, mount it first under **Storage → Network shares**
+([NETMOUNTS](NETMOUNTS.md)), then pick it here under `/mnt/remotes`.
+
 The picker is `Procyon.pickFolder(start)` in `web/files.js`, built on the Files API (`/api/files/places` and
 `/api/files/list`), so other pages that take a folder can use it too.
 

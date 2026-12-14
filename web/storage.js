@@ -280,7 +280,7 @@
         h("td", { class: "act" }, m.unmountable ? h("button", { class: "btn sm", onclick: (e) => unmount(m.target, reload, e) }, "Unmount") : null));
     });
     body.replaceChildren(
-      h("p", { class: "muted" }, "Filesystems mounted on this server: disks, pools and network shares. Mount new disks from the Disks tab."),
+      h("p", { class: "muted" }, "Filesystems mounted on this server: disks, pools and network shares. Mount new disks from the Disks tab, and shares from other computers from ", h("a", { href: "#/storage/network" }, "Network shares"), "."),
       rows.length ? h("table", { class: "st-table" }, h("thead", {}, h("tr", {}, ["Mountpoint", ["Type", "hide-sm"], "Space", "", ""].map((c) =>
         Array.isArray(c) ? h("th", { class: c[1] }, c[0]) : h("th", {}, c)))), h("tbody", {}, rows))
         : h("div", { class: "empty" }, "Nothing mounted."));
@@ -562,10 +562,12 @@
     if (pool.job) setTimeout(() => { if (body.isConnected && location.hash.startsWith("#/storage/pool")) reload(); }, 10000);
   }
 
-  const TABS = [["disks", "Disks", disksTab], ["pool", "Pool", poolTab], ["mounts", "Mounts", mountsTab]];
+  // Other modules add tabs with P.storageTabs.push([id, label, fn(body, reload)]) (netmounts.js).
+  const BASE_TABS = [["disks", "Disks", disksTab], ["pool", "Pool", poolTab], ["mounts", "Mounts", mountsTab]];
 
   async function page(view, arg) {
     const h = P.h;
+    const TABS = [...BASE_TABS, ...(P.storageTabs || [])];
     const tab = TABS.find((t) => t[0] === arg) || TABS[0];
     const body = h("div", {}, h("p", { class: "muted" }, "Loading…"));
     const reload = () => page(view, tab[0]);
