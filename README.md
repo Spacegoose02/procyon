@@ -150,7 +150,7 @@ The installer:
 | Option | Example | Purpose |
 |---|---|---|
 | `PROCYON_PORT` | `PROCYON_PORT=8088` | Use a different web UI port |
-| `PROCYON_VERSION` | `PROCYON_VERSION=v0.5.2` | Install a specific release |
+| `PROCYON_VERSION` | `PROCYON_VERSION=v0.5.3` | Install a specific release |
 | `PROCYON_APPDATA` | `PROCYON_APPDATA=/mnt/pool/appdata` | Default folder for app data |
 | `PROCYON_SAMBA` | `PROCYON_SAMBA=0` | Don't install Samba (SMB shares) |
 | `PROCYON_NETMOUNTS` | `PROCYON_NETMOUNTS=0` | Don't install the SMB and NFS clients (Network shares) |
@@ -244,7 +244,7 @@ make run       # http://127.0.0.1:8899 with state in ./.dev
 make dist      # linux amd64 and arm64 binaries in ./dist
 ```
 
-Releases: publish a release (or push a tag) such as `v0.5.2`. The Release workflow builds the binaries and
+Releases: publish a release (or push a tag) such as `v0.5.3`. The Release workflow builds the binaries and
 `checksums.txt`, and the installer and in-app updater pick them up.
 
 ## Roadmap
@@ -255,11 +255,12 @@ Releases: publish a release (or push a tag) such as `v0.5.2`. The Release workfl
 - **v0.3 (released):** Unraid-style storage: a mergerfs pool of mixed drives, SnapRAID parity and a cache with a mover.
 - **v0.4 (released, now v0.4.1):** VMs (KVM/libvirt with a browser console and GPU passthrough), a Proxmox helper
   script, and in v0.4.1 the Doctor, notifications, app updates with rollback, app bundles and remote access.
-- **v0.5 (released, now v0.5.2):** personality: dashboard layouts, themes with a retro pack and theme sharing, Baxter the
+- **v0.5 (released, now v0.5.3):** personality: dashboard layouts, themes with a retro pack and theme sharing, Baxter the
   raccoon mascot, and more app bundles (photos, home automation, passwords, cloud, community bundles). v0.5.1 adds
   live update progress, automatic image cleanup, snoozing Doctor findings and CasaOS migration fixes;
   v0.5.2 adds Start all, Stop all and Update all on the dashboard, Baxter in the Assistant chat, and a Web UI
-  port setting on the Networks page.
+  port setting on the Networks page; v0.5.3 adds App data tidy-up, folder owners and access, mounting network
+  shares, a folder picker for shares, Stop for crash-looping apps and Check for updates on the dashboard.
 - **Next:** a one-time setup code for new servers, testing on real hardware, more app bundles and store templates.
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/HANDOFF.md) for current status.
