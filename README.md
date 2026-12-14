@@ -63,6 +63,10 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
   version change, `1.4.2 → 1.5.0`), or updates every app with an update, with live progress. Each app card can
   check just that app.
   See [docs/BULK.md](docs/BULK.md).
+- **App data in one place.** Migrated CasaOS apps in `/DATA/AppData` and Procyon apps in `/srv/appdata`? Tidy up
+  moves each app's folders into one folder with a preview first, a health check after, and everything put back if
+  an app doesn't come up. It also fixes folders an app can't write to, gives new folders to the user the app runs as,
+  and lets your own login account open all app data. See [docs/APPDATA.md](docs/APPDATA.md).
 - **User Scripts.** Write shell scripts in the browser and run them by hand, on a schedule, at server start or
   when the storage pool starts, with live output and the last runs' logs. See [docs/SCRIPTS.md](docs/SCRIPTS.md).
 - **Plugins.** Add pages, dashboard sections, settings, a backend container and assistant tools from plugin
@@ -275,7 +279,7 @@ the web UI links to them from the sidebar (**Help and docs**) and **Settings →
 - [Reverse proxy and HTTPS](docs/PROXY.md), [Remote access (Tailscale, WireGuard)](docs/REMOTE.md)
 - [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Network shares (mount a NAS)](docs/NETMOUNTS.md), [Users and two-factor sign-in](docs/USERS.md), [Widgets](docs/WIDGETS.md), [Dashboard layouts](docs/LAYOUT.md)
 - [Migrate from CasaOS](docs/MIGRATE.md), [Registry logins](docs/REGISTRIES.md), [AI assistant](docs/AI.md)
-- [App updates and rollback](docs/UPDATES.md), [Start all, Stop all, Check for updates, Update all](docs/BULK.md)
+- [App updates and rollback](docs/UPDATES.md), [Start all, Stop all, Check for updates, Update all](docs/BULK.md), [App data (tidy up, owners, access)](docs/APPDATA.md)
 - [Monitoring and alerts](docs/MONITORING.md), [Notifications](docs/NOTIFICATIONS.md), [Doctor](docs/DOCTOR.md), [UPS](docs/UPS.md), [User Scripts](docs/SCRIPTS.md)
 - [Baxter the mascot, celebrations and badges](docs/FUN.md)
 - [VMs and GPU passthrough](docs/VMS.md), [Proxmox](docs/PROXMOX.md)

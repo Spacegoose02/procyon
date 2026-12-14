@@ -79,11 +79,13 @@ const (
 // logs (Backups and User Scripts), and this server's own metrics history, events and active
 // alerts (Monitoring), and UPS history. Alert rules (monitor/alerts.json)
 // and UPS settings (ups/settings.json) are kept. App update check results
-// (updates/state.json) stay out; update settings are kept.
+// (updates/state.json) stay out; update settings are kept. App data
+// tidy-up leftovers and the last access apply are this server's own.
 var excludedPaths = []string{
 	"backups/cache", "backups/logs", "scripts/logs",
 	"monitor/history.json.gz", "monitor/events.json.gz", "monitor/active.json.gz",
 	"ups/history.json.gz", "notify/update.json", "updates/state.json",
+	"appdata/state.json", "appdata/access-result.json",
 }
 
 // skip reports whether rel (slash-separated, relative to the state folder)

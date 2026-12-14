@@ -40,7 +40,7 @@ follows the answer.
 
 | Update available | Up to date |
 |---|---|
-| ![Update available](screenshots/123-app-check-update.png) | ![Up to date](screenshots/124-app-check-current.png) |
+| ![Update available](screenshots/127-app-check-update.png) | ![Up to date](screenshots/128-app-check-current.png) |
 
 ## The update dialog
 

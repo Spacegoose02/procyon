@@ -45,7 +45,7 @@ with a newer version first, with the version change (`2026.11.3 → 2026.12.1`) 
 apps that couldn't be checked (with the registry's answer), then the apps that are up to date with the version they
 run. **Update all (N)** in the dialog goes straight on to Update all.
 
-![Check for updates](screenshots/122-check-for-updates.png)
+![Check for updates](screenshots/126-check-for-updates.png)
 
 Each app card also has **Check for updates**, which checks only that app (see
 [App Updates](UPDATES.md#check-one-app)).
@@ -88,7 +88,7 @@ The four buttons and **Install app** fill the width above the app cards, and the
 
 ![Apps header on a phone](screenshots/112-phone-apps-bulk.png)
 
-![Check for updates on a phone](screenshots/125-phone-check-for-updates.png)
+![Check for updates on a phone](screenshots/129-phone-check-for-updates.png)
 
 ## API
 
