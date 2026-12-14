@@ -46,6 +46,7 @@
 .up-bar.done i{background:var(--green)}.up-bar.err i{background:var(--red)}
 .up-dlg details pre{margin:6px 0 0;max-height:180px;overflow:auto;font-size:11px;line-height:1.5;white-space:pre-wrap;background:var(--panel2);border-radius:8px;padding:8px 10px}
 .up-dlg .foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.up-dlg .foot .hint{font-size:12px;color:var(--muted)}
+.up-dlg .foot .btns{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
 .up-badge-btn{cursor:pointer;background:transparent;font-family:inherit;line-height:inherit}
 @media(max-width:760px){.up-table .hide-sm{display:none}.up-table .show-sm{display:block}.up-table td{padding:10px 8px}.up-table td.act{white-space:normal}.up-table td.act .btn{margin:2px 0}}
 `;
@@ -84,11 +85,82 @@
     if (!u) return null;
     if (u.busy === "updating") return P.h("button", { class: "pill up-busy up-badge-btn", title: "Show the update's progress", onclick: () => P.updateDialog(app, { watch: true }) }, "updating…");
     if (u.busy) return P.h("span", { class: "pill up-busy" }, u.busy + "…");
-    if (u.available) return P.h("a", { class: "pill up-avail", href: "#/updates", title: "A newer image is available" }, "update available");
+    if (u.available) return P.h("a", { class: "pill up-avail", href: "#/updates", title: u.images.filter((i) => i.latest).map((i) => `${i.version} → ${i.latest}`).join(", ") || "A newer image is available" }, "update available");
     if (u.last && u.last.outcome === "rolled-back" && u.skipped) return P.h("a", { class: "pill up-skip", href: "#/updates", title: u.last.text }, "update rolled back");
     return null;
   });
 
+
+  // ---- check for updates ----
+  // What one app's last check found: a kind for the result box (ok, warn,
+  // avail), a title, and one line per image ("image: 1.4.2 → 1.5.0").
+  // Also used by bulk.js's Check for updates.
+  // opts.bare leaves the image name out when the app has only one image.
+  P.updateSummary = (a, opts = {}) => {
+    const imgs = a.images || [];
+    const bare = opts.bare && imgs.length === 1;
+    const line = (i) => {
+      // Words get a capital in bare lines; versions and registry errors don't.
+      const t = (x, word = true) => bare ? (word ? x[0].toUpperCase() + x.slice(1) : x) : `${i.image}: ${x}`;
+      if (i.status === "available" || i.status === "skipped") return t(`${i.version || "?"} → ${i.latest || "newer"}`, false);
+      if (i.status === "current") return i.version ? t(`on ${i.version}`) : bare ? "Up to date" : i.image;
+      if (i.status === "pinned") return t("pinned to a digest, so it never changes");
+      if (i.status === "missing") return t("not downloaded yet");
+      return i.error ? t(i.error, false) : t("couldn't check");
+    };
+    const lines = imgs.map(line);
+    if (a.busy) return { kind: "avail", title: a.busy === "updating" ? "Updating now" : `${a.busy[0].toUpperCase()}${a.busy.slice(1)} now`, lines };
+    if (a.available) return { kind: "avail", title: "Update available", lines };
+    if (a.skipped) return { kind: "warn", title: "The newer version failed its health check before", lines };
+    if (!imgs.length) return { kind: "warn", title: "Nothing to check", lines: ["This app has no images."] };
+    if (imgs.some((i) => i.status === "error" || i.status === "missing")) return { kind: "warn", title: "Couldn't check every image", lines };
+    if (imgs.every((i) => i.status === "pinned")) return { kind: "ok", title: "Pinned", lines };
+    return { kind: "ok", title: "Up to date", lines };
+  };
+
+  // One app: asks its registries now and shows what they have, with an
+  // Update button when there is a newer version.
+  P.checkUpdates = async (app) => {
+    const h = P.h, name = app.name, label = app.title || app.name;
+    let changed = false;
+    const head = h("h3", {}, `Checking ${label}…`);
+    const res = h("div", { class: "up-res", hidden: true });
+    const steps = h("ul", { class: "up-steps" }, h("li", { class: "active" }, h("span", { class: "ic" }), h("div", {}, "Asking the registry for the latest version…")));
+    const hint = h("span", { class: "hint" });
+    const btns = h("span", { class: "btns" });
+    const close = (primary) => h("button", { class: "btn" + (primary ? " primary" : ""), type: "button", onclick: () => dlg.close() }, "Close");
+    const dlg = h("dialog", { class: "up-dlg", "aria-live": "polite", onclose: () => { dlg.remove(); if (changed) P.route(); } },
+      h("div", { class: "in" },
+        h("div", { class: "top" }, P.icon(app.icon), h("div", { style: "min-width:0" }, head, h("div", { class: "sub" }, app.image || ""))),
+        res, steps, h("div", { class: "foot" }, hint, btns)));
+    document.body.append(dlg);
+    dlg.showModal();
+    btns.replaceChildren(close());
+
+    let v;
+    try { v = await P.api("POST", `/updates/apps/${enc(name)}/check`); }
+    catch (e) {
+      steps.remove(); head.textContent = label;
+      res.className = "up-res bad"; res.hidden = false;
+      res.replaceChildren(h("b", {}, "Couldn't check for updates"), h("div", { class: "muted", style: "font-size:13px" }, e.message));
+      btns.replaceChildren(close(true)); return;
+    }
+    if (!dlg.open) return;
+    changed = true;
+    const s = P.updateSummary(v, { bare: true });
+    steps.remove();
+    head.textContent = label;
+    res.className = "up-res " + (s.kind === "avail" ? "ok" : s.kind); res.hidden = false;
+    res.replaceChildren(h("b", {}, s.title), ...s.lines.map((l) => h("div", { class: "up-ver" }, l)));
+    hint.textContent = "Checked just now.";
+    const image = v.images.map((i) => i.image).join(", ");
+    const upd = (text) => h("button", { class: "btn primary", type: "button", onclick: () => { changed = false; dlg.close(); P.updateDialog({ ...app, image: image || app.image }, { watch: v.busy === "updating" }); } }, text);
+    if (v.busy === "updating") btns.replaceChildren(close(), upd("Show progress"));
+    else if (v.available) btns.replaceChildren(close(), upd("Update"));
+    else if (v.skipped) btns.replaceChildren(close(), upd("Try again"));
+    else btns.replaceChildren(close(true));
+    btns.lastChild.focus();
+  };
 
   // ---- update dialog ----
   // Opens when Update is clicked (app cards and this page). It starts the
@@ -227,10 +299,12 @@
         h("div", {}, a.title || a.name),
         h("div", { class: "sub" }, a.images.map((i) => i.image).join(", ") || "—"),
         h("div", { class: "sub show-sm" }, status(a), " ", lastText(a))))),
-      h("td", { class: "hide-sm" }, status(a), a.last && a.last.outcome !== "current" ? h("div", { class: "sub", title: a.last.text }, lastText(a)) : null),
+      h("td", { class: "hide-sm" }, status(a), a.available ? h("div", { class: "sub" }, a.images.filter((i) => i.latest).map((i) => `${i.version} → ${i.latest}`).join(", ")) : null,
+        a.last && a.last.outcome !== "current" ? h("div", { class: "sub", title: a.last.text }, lastText(a)) : null),
       h("td", { class: "hide-sm" }, h("label", { class: "up-switch", title: o.settings.autoAll ? "Every app updates automatically (see settings below)" : "" },
         h("input", { type: "checkbox", checked: a.auto, disabled: o.settings.autoAll, onchange: (e) => toggleAuto(a.name, e.target.checked) }), "Auto")),
       h("td", { class: "act" },
+        h("button", { class: "btn sm", disabled: !!a.busy, title: "Check this app for updates now", onclick: () => P.checkUpdates({ ...a, image: a.images.map((i) => i.image).join(", ") }) }, "Check"), " ",
         h("button", { class: "btn sm" + (a.available ? " primary" : ""), disabled: !!a.busy && a.busy !== "updating",
           onclick: () => P.updateDialog({ ...a, image: a.images.map((i) => i.image).join(", ") }, { watch: a.busy === "updating" }) },
           a.busy === "updating" ? "Show progress" : a.skipped ? "Try again" : "Update"), " ",

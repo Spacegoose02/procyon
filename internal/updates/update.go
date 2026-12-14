@@ -232,12 +232,21 @@ func (m *Module) versions(ctx context.Context, imgs []Saved) []string {
 	res := make([]string, len(imgs))
 	for i, s := range imgs {
 		res[i] = short(s.ID)
-		o, err := m.docker(ctx, "image", "inspect", "--format", `{{index .Config.Labels "org.opencontainers.image.version"}}`, "--", s.ID)
-		if v := lastLine(o); err == nil && v != "" && v != "<no value>" && len(v) <= 64 && !strings.ContainsAny(v, "{}[]\"") {
+		if v := m.localVersion(ctx, s.ID); v != "" {
 			res[i] = v
 		}
 	}
 	return res
+}
+
+// localVersion is the org.opencontainers.image.version label of a local
+// image (a tag or an ID), or "".
+func (m *Module) localVersion(ctx context.Context, img string) string {
+	o, err := m.docker(ctx, "image", "inspect", "--format", `{{index .Config.Labels "org.opencontainers.image.version"}}`, "--", img)
+	if err != nil {
+		return ""
+	}
+	return cleanVersion(lastLine(o))
 }
 
 // versionPairs matches the versions before and after by image. When a

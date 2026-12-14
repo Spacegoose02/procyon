@@ -1,6 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-14 (App data: Tidy up gathers CasaOS's /DATA/AppData and /srv/appdata into one folder with a health check and rollback, folder owners for non-root containers, and access for server users through ACLs; Stop and Restart on partly running and crash-looping apps; Network shares: mount SMB and NFS shares from a NAS or PC; folder picker and copy buttons on Shares; v0.5.2 released: Start all, Stop all and Update all on the dashboard, Baxter in the Assistant chat, and the Web UI port on the Networks page with a free-port fallback at startup)_
+_Last updated: 2026-12-14 (Check for updates on the dashboard and on each app card, with the version change; App data: Tidy up gathers CasaOS's /DATA/AppData and /srv/appdata into one folder with a health check and rollback, folder owners for non-root containers, and access for server users through ACLs; Stop and Restart on partly running and crash-looping apps; Network shares: mount SMB and NFS shares from a NAS or PC; folder picker and copy buttons on Shares; v0.5.2 released: Start all, Stop all and Update all on the dashboard, Baxter in the Assistant chat, and the Web UI port on the Networks page with a free-port fallback at startup)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next.
 
@@ -86,7 +86,10 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
   order worked out from their settings (an app waits for the apps its environment or compose file names), stop in
   reverse after a confirm that lets you keep some running, and Update all reuses App Updates with a per-app list and
   each app's update dialog. Runs happen on the server with live progress; `apps_start_all`, `apps_stop_all` and
-  `apps_bulk_status` tools.
+  `apps_bulk_status` tools. **Check for updates** beside them checks every app now and lists the ones with a newer
+  version, with the version change and an Update button each; each app card (and each row on App Updates) has its
+  own check. Checks name versions from the `org.opencontainers.image.version` label (the registry's image is read
+  once per new digest), or short digests.
 - App data (Settings → App data, see [APPDATA](APPDATA.md)): Tidy up gathers every app's folders into one app data
   folder (a preview, then per app: stop, rename or copy, repoint, start, health check, roll back on failure; originals
   of copies kept until removed), new installs give the folders they create to the user the container runs as, Fix
@@ -138,7 +141,7 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 | Remote access: Tailscale and a WireGuard server | [REMOTE](REMOTE.md) | Fixture-tested with stub `tailscale`, `wg` and `ip`; the firewall rules were loaded into real iptables (nf_tables) in a network namespace. Not yet with a real tailnet or a phone over WireGuard |
 | Themes, theme editor, sharing and community themes | [THEMES](THEMES.md) | Every theme checked on the dashboard in headless Chromium, Light on Logs, Storage and Doctor, 8-Bit Arcade on a phone (no sideways scroll). The Condensed font falls back to the system font where no condensed font is installed |
 | Baxter the raccoon mascot (mood from Doctor), celebrations, crash-free streak and badges | [FUN](FUN.md) | Checked in headless Chromium against real Docker: a SIGSEGV'd app reset the streak and turned Baxter alarmed. Badges and celebrations in the screenshots come from a seeded `fun/state.json`. Themes recolor Baxter through `--pip-*` variables. Renamed from Pip to Baxter, with a name setting; Baxter is the face of the Assistant chat (moods checked in headless Chromium with the chat endpoint stubbed in Playwright). Code identifiers (`Procyon.pip`, `.pip` classes, `--pip-*`) keep the old name so themes and plugins don't break |
-| Start all, Stop all, Update all | [BULK](BULK.md) | Start and Stop all clicked through in headless Chromium against the real server with a fake docker CLI (dependency order, a start failure, keeping an app running, no sideways scroll at 390 px). Update all checked with `/api/updates` stubbed in Playwright. Not yet against real Docker |
+| Start all, Stop all, Check for updates, Update all | [BULK](BULK.md) | Check for updates (all and per app) clicked through in headless Chromium with `/api/apps` and the update endpoints stubbed; the version lookup is unit-tested against a fake registry and reached the config blob on ghcr.io (the sandbox blocks its CDN, and Docker Hub rate-limited the sandbox). Start and Stop all clicked through in headless Chromium against the real server with a fake docker CLI (dependency order, a start failure, keeping an app running, no sideways scroll at 390 px). Update all checked with `/api/updates` stubbed in Playwright. Not yet against real Docker |
 | User Scripts | [SCRIPTS](SCRIPTS.md) | Runs as root. "At pool start" is checked once a minute; there is no "at pool stop" yet |
 
 **Verified:** `make test`, `GOOS=windows go vet`, `storegen -check`, and `node --check` on every web file. The install
@@ -177,7 +180,8 @@ download anonymously.
    (see [NOTIFICATIONS](NOTIFICATIONS.md)). Unplug the UPS once to check the "on battery" message arrives.
 10. Publish a first plugin with a service (a small image on ghcr.io) to try the plugin service path on a real server.
 11. Turn on automatic updates on a real server for a few apps and watch a week of nightly runs (Monitoring → Events,
-   kind `updates`). Check an lscr.io and a ghcr.io app show the right status.
+   kind `updates`). Check an lscr.io and a ghcr.io app show the right status, and that **Check for updates** shows
+   their version change (for example a linuxserver image, which carries a version label).
 12. Try the Media server bundle on a real server with the pool mounted (`/mnt/user/data`), then automate the
    finishing steps (see [BUNDLES](BUNDLES.md#what-is-not-automatic-yet)). Install the Photos, Home automation and
    Paperwork bundles there too (their images are on ghcr.io, which the sandbox can't pull), and check the phone apps
@@ -254,6 +258,7 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 60 | Settings → Registry logins |
 | 48 | App Updates → Image cleanup (element capture of `#image-cleanup`, after an update so it shows a last run) |
 | 100–104 | Update dialog: downloading (100, the progress response stubbed in Playwright because a local pull is too quick to catch), health check, finished with old → new, rolled back, and downloading on a phone. Run `registry:2` on port 5000, install an app from `localhost:5000/demo:latest`, and push images labeled `org.opencontainers.image.version` (1.4.2, 1.5.0, then a 1.6.0 whose command exits 1) to that tag before each update |
+| 126–129 | Check for updates: the dashboard dialog, one app with an update (element capture of `.up-dlg`), one app up to date, the dashboard dialog on a phone. Same seven apps as 107 with `GET /api/apps`, `/api/bulk`, `/api/updates`, `POST /api/updates/check` and `.../apps/*/check` stubbed in Playwright (images with `version` and `latest`). 107, 112, 63 and 64 were retaken from the same stubs |
 | 63–65 | App Updates page, update badges on the dashboard, App Updates on a phone (install an app whose tag is retagged to an older image, e.g. `docker tag nginx:1.27-alpine nginx:alpine`, then Check now) |
 | 73–78 | Dashboard layouts: custom layout, Customize mode, Compact with the top bar, TV mode at 1920×1080, Settings → Dashboard layout (element capture of `#layout`), Customize on a phone. Seed the layout with `PUT /api/layout`, two custom JSON widgets and three apps |
 | 91–99 | Baxter: dashboard (worried), celebration, Settings → Fun touches (element capture of `#fun`), error page, welcome wizard first and last step, phone dashboard, alarmed after a crash, the mood sheet (every mood in `Procyon.pipMoods` at 76 px, reduced motion). Seed `.dev/data/fun/state.json` (streak, counts and a celebration from the last minutes) with the server stopped; crash an app with `docker kill -s SIGSEGV <name>` for 98. Celebration shots need `reducedMotion: 'no-preference'` and a capture about 1.5 s after load |

@@ -102,11 +102,10 @@ Each step ships something usable on its own.
 - "Update available" badges, checks every 12 hours against the image registries, update by hand or on a schedule
   (all apps or chosen ones), a health check after each update and an automatic rollback when it fails, and Roll back
   by hand, and an update dialog with live progress and the old → new version (see [UPDATES](UPDATES.md)). Unused
-  images are removed weekly and after each update, keeping the rollback images. Next: checking private images with
-  registry credentials, and showing release
-  notes or version numbers for the new image.
+  images are removed weekly and after each update, keeping the rollback images. **Check for updates** on the dashboard and on each app card shows the version change for the new image (done). Next:
+  checking private images with registry credentials, and showing release notes for the new image.
 
-## Start all, Stop all, Update all (done)
+## Start all, Stop all, Check for updates, Update all (done)
 - Bulk actions on the dashboard's Apps section with dependency order and live progress (see [BULK](BULK.md)). Next:
   an explicit "start after" setting per app for references Procyon can't see, and waiting for a dependency's health
   check before starting the next app.

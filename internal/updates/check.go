@@ -152,8 +152,68 @@ func (m *Module) CheckApp(ctx context.Context, name string) (AppView, error) {
 }
 
 type remote struct {
-	digest string
-	err    error
+	digest  string
+	err     error
+	version *string // the registry image's version label, once looked up
+}
+
+// addVersions names the version running and, when there is a newer one, the
+// version the registry has. The registry's label is looked up once per
+// digest (the last check's answer is reused), because Docker Hub counts
+// manifest downloads against its pull limit.
+func (m *Module) addVersions(ctx context.Context, res *Image, id string, before []Image, cache map[string]remote) {
+	if res.Local == "" {
+		return
+	}
+	what := res.Image
+	if id != "" {
+		what = id
+	}
+	res.Version = m.localVersion(ctx, what)
+	if res.Remote == "" || res.Remote == res.Local {
+		if res.Version == "" {
+			res.Version = short(res.Local)
+		}
+		return
+	}
+	for _, b := range before {
+		if b.Image == res.Image && b.Remote == res.Remote && b.RemoteLabel != nil {
+			res.RemoteLabel = b.RemoteLabel
+		}
+	}
+	label := ""
+	if res.RemoteLabel != nil {
+		label = *res.RemoteLabel
+	} else if r := cache[res.Image]; r.version != nil {
+		label, res.RemoteLabel = *r.version, r.version
+	} else if ref, err := ParseRef(res.Image); err == nil && m.Reg != nil {
+		cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		l, err := m.Reg.Version(cctx, ref, res.Remote)
+		cancel()
+		if err == nil { // a failed lookup is tried again at the next check
+			label, res.RemoteLabel = l, &l
+			r.version = &l
+			cache[res.Image] = r
+		}
+	}
+	res.Version, res.Latest = versionChange(res.Version, label, res.Local, res.Remote)
+}
+
+// versionChange names the two sides of an update: the version labels, with
+// short digests added when a label is missing or the same on both sides.
+func versionChange(from, to, local, remote string) (string, string) {
+	if from != "" && to != "" && from != to {
+		return from, to
+	}
+	from, to = withDigest(from, local), withDigest(to, remote)
+	return from, to
+}
+
+func withDigest(label, digest string) string {
+	if label == "" {
+		return short(digest)
+	}
+	return label + " (" + short(digest) + ")"
 }
 
 // check compares each image of an app with its registry. newly is true when
@@ -162,9 +222,11 @@ func (m *Module) check(ctx context.Context, a apps.Status, cache map[string]remo
 	m.mu.Lock()
 	prev := m.load().Apps[a.Name]
 	var bad []string
+	var before []Image
 	wasAvailable := false
 	if prev != nil {
 		bad = prev.Bad
+		before = prev.Images
 		wasAvailable, _ = summarize(prev.Images)
 	}
 	m.mu.Unlock()
@@ -176,7 +238,9 @@ func (m *Module) check(ctx context.Context, a apps.Status, cache map[string]remo
 		running[s.Image] = s.ID
 	}
 	for _, img := range images {
-		imgs = append(imgs, m.checkImage(ctx, img, running[img], bad, cache))
+		res := m.checkImage(ctx, img, running[img], bad, cache)
+		m.addVersions(ctx, &res, running[img], before, cache)
+		imgs = append(imgs, res)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()

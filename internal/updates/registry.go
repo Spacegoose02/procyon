@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -241,4 +242,114 @@ func parseChallenge(s string) map[string]string {
 		s = strings.TrimPrefix(rest, ",")
 	}
 	return res
+}
+
+// get fetches a registry path (manifests/... or blobs/...) with an anonymous
+// pull token when the registry asks for one. token carries it between calls.
+func (g *Registry) get(ctx context.Context, r Ref, path, accept string, token *string) ([]byte, error) {
+	u := "https://" + r.Registry + "/v2/" + r.Repo + "/" + path
+	for attempt := 0; attempt < 2; attempt++ {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+		if err != nil {
+			return nil, err
+		}
+		if accept != "" {
+			req.Header.Set("Accept", accept)
+		}
+		if *token != "" {
+			req.Header.Set("Authorization", "Bearer "+*token)
+		}
+		resp, err := g.client().Do(req)
+		if err != nil {
+			return nil, fmt.Errorf("contacting %s: %w", r.Registry, err)
+		}
+		body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
+		resp.Body.Close()
+		switch {
+		case resp.StatusCode == http.StatusUnauthorized && *token == "" && attempt == 0:
+			if *token, err = g.token(ctx, r, resp.Header.Get("Www-Authenticate")); err != nil {
+				return nil, err
+			}
+			continue
+		case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
+			return nil, ErrAuth
+		case resp.StatusCode/100 != 2:
+			return nil, fmt.Errorf("%s answered %s", r.Registry, resp.Status)
+		case err != nil:
+			return nil, err
+		}
+		return body, nil
+	}
+	return nil, ErrAuth
+}
+
+// Version reads the org.opencontainers.image.version label of the image the
+// registry has under digest, picking this server's platform from a
+// multi-platform index. "" means the image has no such label.
+func (g *Registry) Version(ctx context.Context, r Ref, digest string) (string, error) {
+	if !digestRe.MatchString(digest) {
+		return "", errors.New("not a digest")
+	}
+	token := ""
+	var man struct {
+		Manifests []struct {
+			Digest   string `json:"digest"`
+			Platform struct {
+				OS           string `json:"os"`
+				Architecture string `json:"architecture"`
+			} `json:"platform"`
+		} `json:"manifests"`
+		Config struct {
+			Digest string `json:"digest"`
+		} `json:"config"`
+	}
+	body, err := g.get(ctx, r, "manifests/"+digest, acceptManifests, &token)
+	if err != nil {
+		return "", err
+	}
+	if err := json.Unmarshal(body, &man); err != nil {
+		return "", fmt.Errorf("reading the manifest: %v", err)
+	}
+	if len(man.Manifests) > 0 {
+		pick := ""
+		for _, m := range man.Manifests {
+			if m.Platform.OS == "linux" && m.Platform.Architecture == runtime.GOARCH {
+				pick = m.Digest
+				break
+			}
+		}
+		if !digestRe.MatchString(pick) {
+			return "", fmt.Errorf("no %s image under that tag", runtime.GOARCH)
+		}
+		if body, err = g.get(ctx, r, "manifests/"+pick, acceptManifests, &token); err != nil {
+			return "", err
+		}
+		if err := json.Unmarshal(body, &man); err != nil {
+			return "", fmt.Errorf("reading the manifest: %v", err)
+		}
+	}
+	if !digestRe.MatchString(man.Config.Digest) {
+		return "", errors.New("the manifest names no image config")
+	}
+	if body, err = g.get(ctx, r, "blobs/"+man.Config.Digest, "", &token); err != nil {
+		return "", err
+	}
+	var cfg struct {
+		Config struct {
+			Labels map[string]string `json:"Labels"`
+		} `json:"config"`
+	}
+	if err := json.Unmarshal(body, &cfg); err != nil {
+		return "", fmt.Errorf("reading the image config: %v", err)
+	}
+	return cleanVersion(cfg.Config.Labels["org.opencontainers.image.version"]), nil
+}
+
+// cleanVersion keeps a version label short and plain, or drops it.
+func cleanVersion(v string) string {
+	v = strings.TrimSpace(v)
+	if v == "<no value>" || len(v) > 64 || strings.ContainsAny(v, "{}[]\"\n\r") {
+		return ""
+	}
+	return v
 }
