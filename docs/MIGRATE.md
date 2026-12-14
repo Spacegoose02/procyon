@@ -75,3 +75,19 @@ Use **Preview** on a card to see the exact app or compose file before migrating.
 
 Take a VM snapshot first. Then install Procyon. CasaOS holds port 80, so the installer picks the first free port from
 8080 up and prints the address. Open Settings → Migrate from CasaOS, and move one app at a time. Check that the app opens and that its data is still there.
+
+## After the last app
+
+Once every app shows as migrated, turn CasaOS off and give Procyon port 80:
+
+1. Stop CasaOS and keep it from starting at boot. `casaos-gateway` is the service that holds port 80:
+
+   ```bash
+   sudo systemctl disable --now casaos casaos-gateway casaos-app-management casaos-user-service casaos-local-storage casaos-message-bus
+   ```
+
+   This can be undone with `systemctl enable --now`. Leave `casaos-uninstall` for later: depending on the answers to
+   its questions it can delete app data.
+2. In Procyon, open **Networks**, click **Change** next to **Web UI port** and choose **80 (standard)**. Procyon
+   restarts on port 80 and the page moves there. See [Web UI port](NETWORKING.md#web-ui-port).
+3. For HTTPS on port 443, turn on **HTTPS** on the [Proxy](PROXY.md) page.

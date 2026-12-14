@@ -101,7 +101,8 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
   and load on the dashboard, alerts when the power goes out, and a safe shutdown on battery: VMs, containers and the
   pool are stopped before the server powers off. See [docs/UPS.md](docs/UPS.md).
 - **Docker networking.** Custom bridge networks, macvlan and ipvlan for apps with their own LAN IP, and static IPs.
-  See [docs/NETWORKING.md](docs/NETWORKING.md).
+  The server's own IP, DNS servers and web UI port (move Procyon back to port 80 after CasaOS) are set on the same
+  page. See [docs/NETWORKING.md](docs/NETWORKING.md).
 - **Dashboard widgets.** Live tiles from your apps and servers (sports, weather, media and more).
   See [docs/WIDGETS.md](docs/WIDGETS.md).
 - **Dashboard layouts.** Drag widgets around, resize and hide them, pick Compact, Comfy or TV mode, and a sidebar or
@@ -133,7 +134,8 @@ The installer:
 3. Installs Samba for SMB shares and adds one include line to `smb.conf`.
 4. Downloads the Procyon binary for your CPU (amd64 or arm64) and verifies its SHA-256.
 5. Sets up the `procyon` systemd service on port 80. If port 80 is taken, for example by CasaOS, it uses the first
-   free port from 8080 up (8080 to 8099, then 18080 to 18099) and prints the address to open.
+   free port from 8080 up (8080 to 8099, then 18080 to 18099) and prints the address to open. Move it to another
+   port later from **Networks → Web UI port** (see [docs/NETWORKING.md](docs/NETWORKING.md#web-ui-port)).
 
 | Option | Example | Purpose |
 |---|---|---|

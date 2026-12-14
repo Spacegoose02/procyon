@@ -23,7 +23,9 @@ type Module struct {
 	Apps *apps.Manager
 	// Dir holds network-pending.json (an unconfirmed server IP change).
 	Dir string
-	mu  sync.Mutex
+	// WebPort moves Procyon's web UI to another port (nil: not offered).
+	WebPort *WebPort
+	mu      sync.Mutex
 
 	env        *hostEnv // nil = the real system
 	hmu        sync.Mutex
@@ -42,6 +44,8 @@ func (m *Module) Routes(mux *http.ServeMux, authed func(http.HandlerFunc) http.H
 	mux.Handle("GET /api/network/interfaces", authed(m.interfaces))
 	mux.Handle("POST /api/network/restore", authed(m.restore))
 	m.hostRoutes(mux, authed)
+	mux.Handle("GET /api/network/webport", authed(m.getWebPort))
+	mux.Handle("PUT /api/network/webport", authed(m.putWebPort))
 }
 
 // RestoreAtBoot rebuilds host access shims once Docker answers. Run it in a

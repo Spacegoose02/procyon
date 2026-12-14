@@ -25,7 +25,8 @@ Choose one:
 
 - **Proxmox:** run the helper script on the Proxmox host to create a Procyon LXC or VM. See [Proxmox](PROXMOX.md).
 - **Moving from CasaOS:** install Procyon on the CasaOS machine with the command above, then follow
-  [Migrate from CasaOS](MIGRATE.md). Procyon picks a free port (8080 and up) if CasaOS still holds port 80.
+  [Migrate from CasaOS](MIGRATE.md). Procyon picks a free port (8080 and up) if CasaOS still holds port 80. Once
+  CasaOS is off, move Procyon to port 80 from **Networks → Web UI port** ([after the last app](MIGRATE.md#after-the-last-app)).
 
 At the end, the installer prints the address to open, such as `http://192.168.1.20`.
 

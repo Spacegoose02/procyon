@@ -9,7 +9,7 @@
     ".net-table td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}.net-help{margin:0 0 10px;padding-left:18px;line-height:1.6}" +
     ".net-table input[type=checkbox]{width:auto}.net-facts{display:flex;gap:28px;flex-wrap:wrap;margin:4px 0 10px}" +
     ".net-pending{border:1px solid var(--amber,#d29922);border-radius:10px;padding:12px 16px;margin:8px 0 14px;background:rgba(210,153,34,.08)}.net-pending p{margin:0 0 8px}" +
-    ".net-inline{display:flex;gap:6px;align-items:center}.net-inline input{flex:1}.net-inline select{flex:1}.section h3 a.btn{text-transform:none;letter-spacing:0}@media(max-width:760px){.net-table{display:block;overflow-x:auto}}" }));
+    ".net-inline{display:flex;gap:6px;align-items:center}.net-inline input{flex:1}.net-inline select{flex:1}.section h3 a.btn{text-transform:none;letter-spacing:0}.net-port{max-width:760px}.net-port .err:empty{display:none}@media(max-width:760px){.net-table{display:block;overflow-x:auto}}" }));
 
   const TYPES = {
     bridge: { label: "Bridge", blurb: "A private network on this server. Apps on the same bridge reach each other by name (http://appname:port). Publish ports to reach them from your LAN." },
@@ -32,6 +32,7 @@
     const { h, api, toast } = P;
     const [nets, ifaces, host] = await Promise.all([load(), api("GET", "/network/interfaces").catch(() => []),
       api("GET", "/network/host").catch((e) => ({ error: e.message }))]);
+    host.webPort = await api("GET", "/network/webport").catch(() => null);
 
     const builtin = nets.filter((n) => n.builtin);
     const custom = nets.filter((n) => !n.builtin && !n.appDefault);
@@ -90,7 +91,7 @@
           h("li", {}, h("b", {}, "None: "), "no network at all.")),
         table(builtin, false)),
       perApp.length ? h("details", { class: "section" }, h("summary", { class: "muted", style: "cursor:pointer" }, `App bridge networks (${perApp.length})`),
-        h("p", { class: "muted" }, "Created and removed with each app that uses the default bridge."), table(perApp, false)) : null);
+        h("p", { class: "muted" }, "Created and removed with each app that uses the default bridge."), table(perApp, false)) : "");
   };
 
   // ---------------- server (host) network ----------------
@@ -110,7 +111,9 @@
     box.append(h("div", { class: "net-facts" },
       h("div", {}, h("span", { class: "muted" }, "Hostname "), h("b", {}, st.hostname)),
       h("div", {}, h("span", { class: "muted" }, "DNS servers "), h("b", {}, st.dns.length ? st.dns.join(", ") : "none"),
-        h("span", { class: "muted" }, st.dnsSource === "systemd-resolved" ? " (via systemd-resolved)" : ""))));
+        h("span", { class: "muted" }, st.dnsSource === "systemd-resolved" ? " (via systemd-resolved)" : "")),
+      webPortFact(host.webPort, box)));
+    if (host.webPort && host.webPort.fallback) box.append(h("p", { class: "err" }, host.webPort.fallback));
 
     const rows = st.interfaces.map((i) => {
       const edit = h("div", { class: "hidden" });
@@ -130,6 +133,74 @@
       h("thead", {}, h("tr", {}, ["Interface", "Link", "Addresses", "IPv4", "Managed by", ""].map((t) => h("th", {}, t)))),
       h("tbody", {}, rows.flat())));
     return box;
+  }
+
+  // ---------------- Procyon's own web UI port ----------------
+  function webPortFact(wp, box) {
+    const { h } = P;
+    if (!wp || !wp.port) return null;
+    const saved = wp.saved && wp.saved !== wp.port && !wp.fallback ? h("span", { class: "muted" }, ` (port ${wp.saved} after the next restart)`) : null;
+    let form = null;
+    const btn = wp.canChange ? h("button", { class: "btn sm", style: "margin-left:8px", onclick: () => {
+      if (form) { form.remove(); form = null; return; }
+      form = webPortForm(wp, box);
+      box.querySelector(".net-facts").after(form);
+    } }, "Change") : null;
+    return h("div", {}, h("span", { class: "muted" }, "Web UI port "), h("b", {}, String(wp.port)), saved, btn,
+      wp.canChange ? null : h("div", { class: "muted", style: "font-size:12px" }, wp.reason));
+  }
+
+  // The address Procyon answers at after moving to port: the browser follows
+  // only when it came in on Procyon's own port (not through HTTPS or a name
+  // on the proxy, which stay the same).
+  function webPortURL(oldPort, port) {
+    const here = location.port || (location.protocol === "https:" ? "443" : "80");
+    if (location.protocol !== "http:" || here !== String(oldPort)) return location.origin;
+    const host = location.hostname.includes(":") ? `[${location.hostname}]` : location.hostname;
+    return `http://${host}${port === 80 ? "" : ":" + port}`;
+  }
+
+  function webPortForm(wp, box) {
+    const { h, api } = P;
+    const inp = h("input", { type: "number", min: 1, max: 65535, value: wp.port === 80 ? "" : "80", placeholder: "80", style: "max-width:140px" });
+    const err = h("p", { class: "err" });
+    const save = h("button", { class: "btn primary", type: "submit" }, "Move Procyon");
+    return h("form", { class: "form net-port", style: "margin:4px 0 14px", onsubmit: async (e) => {
+      e.preventDefault(); err.textContent = "";
+      const port = Number(inp.value);
+      if (!Number.isInteger(port) || port < 1 || port > 65535) { err.textContent = "Enter a port from 1 to 65535."; return; }
+      const url = webPortURL(wp.port, port);
+      if (!confirm(`Move Procyon's web UI to port ${port}?\n\nProcyon restarts, which takes a few seconds. Apps keep running.` +
+        (url !== location.origin ? `\n\nThis page then opens ${url}` : ""))) return;
+      save.disabled = true; save.textContent = "Moving…";
+      try { await api("PUT", "/network/webport", { port }); } catch (ex) { err.textContent = ex.message; save.disabled = false; save.textContent = "Move Procyon"; return; }
+      box.replaceChildren(h("h3", {}, "Server network"), h("div", { class: "net-pending" },
+        h("p", {}, "Procyon is restarting on port ", h("b", {}, String(port)), "…"),
+        h("p", { class: "muted" }, "This page opens ", h("a", { href: url + "/#/network" }, url), " when it answers.")));
+      webPortWait(url);
+    } },
+    h("div", { class: "row" }, h("label", {}, "New port"), h("div", {},
+      h("div", { class: "net-inline" }, inp, h("button", { class: "btn sm", type: "button", onclick: () => { inp.value = "80"; } }, "80 (standard)")),
+      h("div", { class: "hint" }, "Port 80 means you open Procyon at http://" + location.hostname + " with no port number. Stop CasaOS or any other web server on that port first. " +
+        "Saved in " + wp.envFile + ", so reinstalling and updating keep it. HTTPS (443) is set on the Proxy page."))),
+    err, h("div", { class: "foot" }, save));
+  }
+
+  // Wait for Procyon to come back (the old process exits a second after
+  // saving, systemd starts it again two seconds later), then open it.
+  function webPortWait(url) {
+    let tries = 0;
+    const poll = async () => {
+      tries++;
+      try {
+        await fetch(url + "/api/status", { mode: "no-cors", cache: "no-store" });
+        location.href = url + "/#/network";
+        if (url === location.origin) location.reload();
+        return;
+      } catch { /* not up yet */ }
+      if (tries < 40) setTimeout(poll, 1500);
+    };
+    setTimeout(poll, 4000);
   }
 
   function pendingBanner(p) {
