@@ -104,6 +104,11 @@ Each step ships something usable on its own.
   registry credentials, and showing release
   notes or version numbers for the new image.
 
+## Start all, Stop all, Update all (done)
+- Bulk actions on the dashboard's Apps section with dependency order and live progress (see [BULK](BULK.md)). Next:
+  an explicit "start after" setting per app for references Procyon can't see, and waiting for a dependency's health
+  check before starting the next app.
+
 ## Later
 - Container resource limits and health in the UI.
 - Reverse proxy follow-ups: wildcard certificates, more DNS providers than Cloudflare, and an optional Procyon login

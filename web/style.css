@@ -182,3 +182,5 @@ html.fx-caps h2{font-size:20px}
 .th-edit input[type=color]{width:34px;height:26px;padding:0;border:0;background:none;flex:none;cursor:pointer}
 .th-fx{display:flex;gap:8px;flex-wrap:wrap}.th-fx label{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
 .th-fx input{width:auto}.th-fx label:has(input:checked){border-color:var(--indigo);background:var(--sel)}
+.apps-tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+@media(max-width:760px){.apps-tools{width:100%;justify-content:stretch}.apps-tools>*{flex:1 1 auto;text-align:center}}
