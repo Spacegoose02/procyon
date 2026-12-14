@@ -47,6 +47,8 @@ type Result struct {
 	// Link is the page that deals with this, such as "#/storage".
 	Link string `json:"link,omitempty"`
 	Fix  *Fix   `json:"fix,omitempty"`
+	// Dismissed is set when the user snoozed or ignored this finding.
+	Dismissed *Dismissal `json:"dismissed,omitempty"`
 }
 
 // Fix is an action Procyon can take to fix a problem. The server only runs a
@@ -61,18 +63,23 @@ type Fix struct {
 
 // Report is one run of every check.
 type Report struct {
-	Time     time.Time      `json:"time"`
-	Duration float64        `json:"duration"` // seconds
-	Results  []Result       `json:"results"`
-	Counts   map[string]int `json:"counts"`
+	Time     time.Time `json:"time"`
+	Duration float64   `json:"duration"` // seconds
+	Results  []Result  `json:"results"`
+	// Counts counts results by status. Snoozed and ignored findings count
+	// under "dismissed" instead of warn or fail.
+	Counts map[string]int `json:"counts"`
+	// Dismissals are every snoozed and ignored finding, including ones whose
+	// check passes now.
+	Dismissals []Dismissal `json:"dismissals"`
 }
 
-// Problems returns the results that need attention (warn and fail), worst
-// first.
+// Problems returns the results that need attention (warn and fail, not
+// snoozed or ignored), worst first.
 func (r *Report) Problems() []Result {
 	var res []Result
 	for _, x := range r.Results {
-		if x.Status == Warn || x.Status == Fail {
+		if (x.Status == Warn || x.Status == Fail) && x.Dismissed == nil {
 			res = append(res, x)
 		}
 	}
@@ -196,11 +203,15 @@ type Module struct {
 	Exec         func(ctx context.Context, name string, args ...string) ([]byte, error)
 	Now          func() time.Time
 	CheckTimeout time.Duration
+	// Dir is the state folder, for doctor-dismissed.json. Empty turns off
+	// snoozing and ignoring.
+	Dir string
 
-	mu      sync.Mutex
-	last    *Report
-	running chan struct{} // closed when the running check ends
-	fixMu   sync.Mutex
+	mu        sync.Mutex
+	dismissMu sync.Mutex
+	last      *Report
+	running   chan struct{} // closed when the running check ends
+	fixMu     sync.Mutex
 }
 
 // ExecRunner runs a command and returns its combined output.
@@ -238,11 +249,12 @@ func (m *Module) Run(ctx context.Context) (*Report, error) {
 			return nil, ctx.Err()
 		}
 		m.mu.Lock()
-		defer m.mu.Unlock()
-		if m.last == nil {
+		last := m.last
+		m.mu.Unlock()
+		if last == nil {
 			return nil, errors.New("the checks did not finish")
 		}
-		return m.last, nil
+		return m.view(last), nil
 	}
 	ch := make(chan struct{})
 	m.running = ch
@@ -257,14 +269,17 @@ func (m *Module) Run(ctx context.Context) (*Report, error) {
 	m.mu.Unlock()
 	close(ch)
 	m.notifyChanges(prev, rep)
-	return rep, nil
+	m.pruneDismissals(rep)
+	return m.view(rep), nil
 }
 
-// Last returns the latest report, or nil before the first run.
+// Last returns the latest report with the current snoozes and ignores
+// applied, or nil before the first run.
 func (m *Module) Last() *Report {
 	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.last
+	last := m.last
+	m.mu.Unlock()
+	return m.view(last)
 }
 
 func (m *Module) runAll(ctx context.Context) *Report {
@@ -321,13 +336,22 @@ func (m *Module) runAll(ctx context.Context) *Report {
 }
 
 // notifyChanges logs an event for each problem that is new or got worse,
-// and for each failure that cleared.
+// and for each failure that cleared. Snoozed and ignored findings are left
+// out (a dismissed one that gets worse is no longer covered, so it's logged).
 func (m *Module) notifyChanges(prev, cur *Report) {
 	if m.Notify == nil {
 		return
 	}
+	m.dismissMu.Lock()
+	ds := m.loadDismissals()
+	m.dismissMu.Unlock()
+	now := m.now()
+	hidden := func(r Result) bool {
+		d, ok := ds[r.ID]
+		return ok && d.covers(r.Status, now)
+	}
 	for _, r := range cur.Results {
-		if r.Status != Warn && r.Status != Fail {
+		if (r.Status != Warn && r.Status != Fail) || hidden(r) {
 			continue
 		}
 		if prev != nil {
@@ -345,7 +369,7 @@ func (m *Module) notifyChanges(prev, cur *Report) {
 		return
 	}
 	for _, p := range prev.Results {
-		if p.Status != Fail {
+		if p.Status != Fail || hidden(p) {
 			continue
 		}
 		if r, ok := cur.find(p.ID); !ok || r.Status == OK {

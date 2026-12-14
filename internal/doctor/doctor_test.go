@@ -410,6 +410,9 @@ func TestAITools(t *testing.T) {
 		if tl.Name == "doctor_fix" && !tl.Confirm {
 			t.Error("doctor_fix must ask the user")
 		}
+		if tl.Name == "doctor_dismiss" && !tl.Confirm {
+			t.Error("doctor_dismiss must ask the user")
+		}
 		if tl.Name == "doctor_check" && tl.Confirm {
 			t.Error("doctor_check is read-only")
 		}
@@ -430,5 +433,144 @@ func TestAITools(t *testing.T) {
 	}
 	if len(*calls) != 1 {
 		t.Errorf("calls = %v", *calls)
+	}
+	m.Dir = t.TempDir()
+	m.TimeSynced = func(context.Context) (bool, bool) { return false, true }
+	run(t, m)
+	if _, err := tools["doctor_dismiss"](context.Background(), json.RawMessage(`{"id":"time","mode":"snooze","hours":0.1}`)); !errors.Is(err, ErrBadSnooze) {
+		t.Errorf("short snooze: %v", err)
+	}
+	if _, err := tools["doctor_dismiss"](context.Background(), json.RawMessage(`{"id":"time","mode":"ignore"}`)); err != nil {
+		t.Fatal(err)
+	}
+	res, _ = tools["doctor_check"](context.Background(), nil)
+	b, _ = json.Marshal(res)
+	if !strings.Contains(string(b), `"dismissed":"ignored"`) {
+		t.Errorf("doctor_check after ignore = %s", b)
+	}
+	if _, err := tools["doctor_dismiss"](context.Background(), json.RawMessage(`{"id":"time","mode":"restore"}`)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDismiss(t *testing.T) {
+	m, _ := fake()
+	m.Dir = t.TempDir()
+	clock := now
+	m.Now = func() time.Time { return clock }
+	var events []string
+	m.Notify = func(level, subject, text string) { events = append(events, level+" "+subject) }
+	mem := uint64(92) // percent: a warning
+	m.Memory = func() (uint64, uint64, bool) { return mem, 100, true }
+	m.TimeSynced = func(context.Context) (bool, bool) { return false, true }
+	run(t, m)
+	events = nil
+
+	if _, err := m.Dismiss("docker", 0); !errors.Is(err, ErrNotDismissable) {
+		t.Errorf("dismissing a passing check: %v", err)
+	}
+	if _, err := m.Dismiss("time", time.Minute); !errors.Is(err, ErrBadSnooze) {
+		t.Errorf("short snooze: %v", err)
+	}
+	rep, err := m.Dismiss("time", 0) // ignore
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Dismiss("memory", 24*time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	rep = m.Last()
+	if rep.Counts[Warn] != 0 || rep.Counts["dismissed"] != 2 || len(rep.Problems()) != 0 || len(rep.Dismissals) != 2 {
+		t.Fatalf("counts %v, problems %v, dismissals %v", rep.Counts, rep.Problems(), rep.Dismissals)
+	}
+	if r := status(t, rep, "time"); r.Dismissed == nil || !r.Dismissed.Ignored() {
+		t.Errorf("time not ignored: %+v", r.Dismissed)
+	}
+	// Survives a restart (a new module on the same folder).
+	m2, _ := fake()
+	m2.Dir, m2.Now = m.Dir, m.Now
+	if len(m2.Dismissals()) != 2 {
+		t.Errorf("not saved: %v", m2.Dismissals())
+	}
+
+	// Still a warning: no events, still hidden.
+	run(t, m)
+	if len(events) != 0 || m.Last().Counts[Warn] != 0 {
+		t.Errorf("events %v counts %v", events, m.Last().Counts)
+	}
+	// Memory gets worse: it's back and logged, and the snooze is dropped.
+	mem = 98
+	rep = run(t, m)
+	if r := status(t, rep, "memory"); r.Dismissed != nil || r.Status != Fail {
+		t.Errorf("memory after getting worse: %s %+v", r.Status, r.Dismissed)
+	}
+	if strings.Join(events, ",") != "err Memory" || len(m.Dismissals()) != 1 {
+		t.Errorf("events %v dismissals %v", events, m.Dismissals())
+	}
+	// A snooze ends.
+	mem = 92
+	run(t, m)
+	if _, err := m.Dismiss("memory", 2*time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	clock = clock.Add(3 * time.Hour)
+	if r := status(t, m.Last(), "memory"); r.Dismissed != nil {
+		t.Errorf("snooze didn't end: %+v", r.Dismissed)
+	}
+	// A snooze is dropped when the check passes; an ignore stays.
+	if _, err := m.Dismiss("memory", 24*time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	mem = 10
+	m.TimeSynced = func(context.Context) (bool, bool) { return true, true }
+	run(t, m)
+	if ds := m.Dismissals(); len(ds) != 1 || ds[0].ID != "time" {
+		t.Errorf("after passing: %v", ds)
+	}
+	// Restore.
+	if _, err := m.Restore("time"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Restore("time"); !errors.Is(err, ErrNotDismissed) {
+		t.Errorf("restore twice: %v", err)
+	}
+	if len(m.Dismissals()) != 0 {
+		t.Errorf("left: %v", m.Dismissals())
+	}
+}
+
+func TestDismissHTTP(t *testing.T) {
+	m, _ := fake()
+	m.Dir = t.TempDir()
+	m.TimeSynced = func(context.Context) (bool, bool) { return false, true }
+	mux := http.NewServeMux()
+	m.Routes(mux, func(f http.HandlerFunc) http.Handler { return f })
+	do := func(path, body string) (int, string) {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest("POST", path, strings.NewReader(body)))
+		return rec.Code, rec.Body.String()
+	}
+	if code, _ := do("/api/doctor/dismiss", `{"id":"time"}`); code != 409 {
+		t.Errorf("before a run: %d", code)
+	}
+	run(t, m)
+	if code, _ := do("/api/doctor/dismiss", `{"id":"time","hours":-1}`); code != 400 {
+		t.Errorf("negative: %d", code)
+	}
+	if code, _ := do("/api/doctor/dismiss", `{"id":"time","hours":5000}`); code != 400 {
+		t.Errorf("too long: %d", code)
+	}
+	code, body := do("/api/doctor/dismiss", `{"id":"time","hours":24}`)
+	if code != 200 || !strings.Contains(body, `"dismissed":1`) || !strings.Contains(body, `"until":`) {
+		t.Errorf("snooze: %d %s", code, body)
+	}
+	if code, body := do("/api/doctor/restore", `{"id":"time"}`); code != 200 || !strings.Contains(body, `"dismissals":[]`) {
+		t.Errorf("restore: %d %s", code, body)
+	}
+	if code, _ := do("/api/doctor/restore", `{"id":"time"}`); code != 404 {
+		t.Errorf("restore again: %d", code)
+	}
+	if _, err := os.Stat(filepath.Join(m.Dir, dismissFile)); err != nil {
+		t.Error(err)
 	}
 }

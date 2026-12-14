@@ -43,8 +43,9 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
   throttled per address, store links must be http(s), app files are root-only, and the UI has a CSP.
 - Doctor: one health page (Docker, apps, ports, disk space, S.M.A.R.T., pool and parity, backups, DNS, internet,
   clock, services, certificates, UPS, updates) with Fix buttons that only run what the latest report offers, a
-  Diagnose button that opens the assistant, `doctor_check`/`doctor_fix` tools, a background run every 6 hours
-  and a dashboard banner.
+  Diagnose button that opens the assistant, `doctor_check`/`doctor_fix`/`doctor_dismiss` tools, a background run
+  every 6 hours and a dashboard banner. Findings can be snoozed (1 hour to 1 month) or ignored per check and target,
+  which hides them from the banner, Pip and events until they get worse; a "Snoozed and ignored" section restores them.
 - Notifications (Settings → Notifications): ntfy, email, Discord and webhook channels with level and kind filters,
   a test button, dedupe (15 min) and an hourly limit. Monitoring's event log is the bus: every event (except clean
   container starts and stops) is offered to the channels. New events: backups and restores, disk S.M.A.R.T. changes
@@ -112,7 +113,7 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 | Proxmox LXC or VM | [PROXMOX](PROXMOX.md) | Dry-run against stub `pct`/`qm`; not yet run on a real Proxmox host |
 | UPS (NUT, apcupsd) and safe shutdown | [UPS](UPS.md) | Tested against fake NUT and apcupsd servers only. Not yet with a real USB UPS |
 | Security model and review | [SECURITY](SECURITY.md) | Every page loads under the new CSP in headless Chromium. Open items are listed there |
-| Doctor (health checks, Fix, Diagnose) | [DOCTOR](DOCTOR.md) | Checked against real Docker with a crashed, a crash-looping and a running app (Fix started the crashed one). Pool, parity, certificates, UPS and failed-service checks are tested with fakes only |
+| Doctor (health checks, Fix, Diagnose, snooze and ignore) | [DOCTOR](DOCTOR.md) | Checked against real Docker with a crashed, a crash-looping and a running app (Fix started the crashed one). Snooze, Ignore and Restore clicked through in headless Chromium against real Docker (the banner and counts follow; no sideways scroll at 390 px). Pool, parity, certificates, UPS and failed-service checks are tested with fakes only |
 | Notifications: ntfy, email (SMTP), Discord, webhooks; `procyon notify` | [NOTIFICATIONS](NOTIFICATIONS.md) | ntfy and webhooks tested end to end against local fake servers, SMTP against a fake server in tests. Not yet sent to real ntfy.sh, Gmail or Discord (the sandbox can't reach them) |
 | App updates, automatic updates, rollback and image cleanup | [UPDATES](UPDATES.md) | Checked against Docker Hub with real Docker 29 (containerd image store): update, automatic rollback of a stack whose new image crash-loops, and Roll back by hand. The update dialog was checked with Docker 29.9 and Compose 5.7 against a local registry (1.4.2 → 1.5.0, then a crash-looping 1.6.0 rolled back); the Compose fallback without JSON progress is unit-tested only. Not yet with the classic image store, ghcr.io or lscr.io. Image cleanup checked against real Docker 29: an unused image removed, stopped, running and rollback images kept, after an update and by hand |
 | App Bundles (media server, books, photos, home automation, passwords, cloud, community) | [BUNDLES](BUNDLES.md) | Media server installed end to end against real Docker (images from Docker Hub tagged as lscr.io, which the sandbox can't reach): all five apps up on the `media` network, Sonarr reaches qBittorrent and Prowlarr by name, a hardlink from `/data/torrents` into `/data/media` works, the `media` share served by Samba 4. The books bundle is unit-tested only (ghcr.io blobs blocked in the sandbox). Against real Docker: Vaultwarden answers on 8222; Mosquitto and Node-RED installed, Node-RED runs as 1000 and reaches `mosquitto:1883` on `smarthome`; Nextcloud's setup page asked only for the admin account and installed with MariaDB and Redis, its data folder handed to `www-data`; Stirling PDF from the community Paperwork bundle (a local store source). Immich, Home Assistant, ESPHome and Paperless-ngx are on ghcr.io, so they are only validated, not run |
@@ -213,7 +214,8 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 40–42 | User Scripts list, script editor, live script output |
 | 50–55 `welcome-*` | welcome wizard: server, network, storage, assistant, apps, done (log in on a fresh `.dev` and the wizard opens) |
 | 43–45 | Plugins (installed), plugin review before install, Quick Links plugin on the dashboard |
-| 61–62 | Doctor, Doctor on a phone (install an app, stop it with `docker kill -s SIGSEGV <name>` and set `"restart":"no"` so it shows a Fix) |
+| 61–62 | Doctor (with the Snoozed and ignored section open), Doctor on a phone, full page with Remind me later open (install an app, stop it with `docker kill -s SIGSEGV <name>` and set `"restart":"no"` so it shows a Fix; nginx ignores that signal, so mounting a broken config over `/etc/nginx/conf.d` also works). Snooze one finding with `POST /api/doctor/dismiss` |
+| 105–106 | Doctor: Remind me later choices (element capture of the first `.doc-list`), the Snoozed and ignored section (element capture of `.doc-hidden`) |
 | 46–47 | Settings → Notifications with channels and recent deliveries, the add-channel dialog (email). Element captures of `#notifications` and `.nt-dlg`; see [NOTIFICATIONS](NOTIFICATIONS.md) |
 | 66–71 | App Bundles list, media server setup with Review, install in progress, installed with finishing steps, phone, a community bundle (Paperwork) with Review (Docker images present locally; run `smbd` for the share step; for 71, serve `store/` with `python3 -m http.server` and add it as a Procyon source) |
 | 60 | Settings → Registry logins |

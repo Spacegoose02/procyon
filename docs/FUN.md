@@ -9,7 +9,7 @@ keeps a streak of days without an app crash. Every part can be turned off in **S
 ## Pip's moods
 
 Pip's mood follows the latest [Doctor](DOCTOR.md) report, which Doctor refreshes every 6 hours (or when you press
-**Run checks**):
+**Run checks**). Findings you snoozed or ignored on the Doctor page don't count:
 
 | Mood | When |
 |---|---|

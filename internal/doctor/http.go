@@ -16,10 +16,14 @@ const maxAge = 10 * time.Minute
 //	GET  /api/doctor        the latest report (runs the checks if it's old)
 //	POST /api/doctor/run    run every check now
 //	POST /api/doctor/fix    {id, action, target}: run a fix the report offers
+//	POST /api/doctor/dismiss {id, hours}: snooze a finding for hours, or ignore it (hours 0)
+//	POST /api/doctor/restore {id}: put a snoozed or ignored finding back
 func (m *Module) Routes(mux *http.ServeMux, authed func(http.HandlerFunc) http.Handler) {
 	mux.Handle("GET /api/doctor", authed(m.hGet))
 	mux.Handle("POST /api/doctor/run", authed(m.hRun))
 	mux.Handle("POST /api/doctor/fix", authed(m.hFix))
+	mux.Handle("POST /api/doctor/dismiss", authed(m.hDismiss))
+	mux.Handle("POST /api/doctor/restore", authed(m.hRestore))
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
@@ -74,4 +78,47 @@ func (m *Module) hFix(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]any{"output": out, "report": rep})
+}
+
+func (m *Module) hDismiss(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ID    string
+		Hours float64
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	if body.Hours < 0 || body.Hours > MaxSnooze.Hours() {
+		writeErr(w, 400, ErrBadSnooze)
+		return
+	}
+	rep, err := m.Dismiss(body.ID, time.Duration(body.Hours*float64(time.Hour)))
+	switch {
+	case errors.Is(err, ErrNotDismissable):
+		writeErr(w, 409, err)
+	case errors.Is(err, ErrBadSnooze):
+		writeErr(w, 400, err)
+	case err != nil:
+		writeErr(w, 500, err)
+	default:
+		writeJSON(w, 200, map[string]any{"report": rep})
+	}
+}
+
+func (m *Module) hRestore(w http.ResponseWriter, r *http.Request) {
+	var body struct{ ID string }
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	rep, err := m.Restore(body.ID)
+	switch {
+	case errors.Is(err, ErrNotDismissed):
+		writeErr(w, 404, err)
+	case err != nil:
+		writeErr(w, 500, err)
+	default:
+		writeJSON(w, 200, map[string]any{"report": rep})
+	}
 }

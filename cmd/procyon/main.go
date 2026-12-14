@@ -192,7 +192,7 @@ func serve() {
 	plug := plugins.New(*data, func() string { return cfg.Get().AppDataRoot })
 	go plug.StartServices(context.Background()) // e.g. after a configuration restore
 	srv.Modules = append(srv.Modules, plug)
-	doc := doctorModule(doctorDeps{apps: mgr, mon: mon, stor: stor, backups: backupsMod, proxy: prx, logs: logsMod, ups: upsMod, version: version})
+	doc := doctorModule(doctorDeps{apps: mgr, mon: mon, stor: stor, backups: backupsMod, proxy: prx, logs: logsMod, ups: upsMod, version: version, dir: *data})
 	go doc.Loop(context.Background(), 3*time.Minute, 6*time.Hour) // checks in the background; problems go to Monitoring → Events
 	srv.Modules = append(srv.Modules, doc)
 	funMod.Health = func() (int, int, bool) {
