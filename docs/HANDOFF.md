@@ -1,6 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-14 (v0.5.1 released: update progress dialog, automatic image cleanup, Doctor snooze and ignore, CasaOS migration fixes)_
+_Last updated: 2026-12-14 (Start all, Stop all and Update all on the dashboard; v0.5.1 released: update progress dialog, automatic image cleanup, Doctor snooze and ignore, CasaOS migration fixes)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next.
 
@@ -76,6 +76,11 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
   rollback) that ends with the result and the old → new version; the update runs on the server, so closing it is safe.
   An image cleanup removes unused images weekly and after each successful update (rollback images kept), with the
   last run on the App Updates page.
+- Start all, Stop all and Update all in the dashboard's Apps header (see [BULK](BULK.md)): apps start in dependency
+  order worked out from their settings (an app waits for the apps its environment or compose file names), stop in
+  reverse after a confirm that lets you keep some running, and Update all reuses App Updates with a per-app list and
+  each app's update dialog. Runs happen on the server with live progress; `apps_start_all`, `apps_stop_all` and
+  `apps_bulk_status` tools.
 - Themes (Settings → Appearance): Procyon, Light, Modern and a retro pack (Phosphor, Wasteland, Reactor, Civil
   Defense, 8-Bit Arcade, Atomic Age). A theme is twelve hex colors, a font name and effect names (scanlines, glow,
   pixel, square, grain, caps, hazard), checked on the server and in the browser, so a shared theme can't inject CSS.
@@ -120,6 +125,7 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 | Remote access: Tailscale and a WireGuard server | [REMOTE](REMOTE.md) | Fixture-tested with stub `tailscale`, `wg` and `ip`; the firewall rules were loaded into real iptables (nf_tables) in a network namespace. Not yet with a real tailnet or a phone over WireGuard |
 | Themes, theme editor, sharing and community themes | [THEMES](THEMES.md) | Every theme checked on the dashboard in headless Chromium, Light on Logs, Storage and Doctor, 8-Bit Arcade on a phone (no sideways scroll). The Condensed font falls back to the system font where no condensed font is installed |
 | Baxter the raccoon mascot (mood from Doctor), celebrations, crash-free streak and badges | [FUN](FUN.md) | Checked in headless Chromium against real Docker: a SIGSEGV'd app reset the streak and turned Baxter alarmed. Badges and celebrations in the screenshots come from a seeded `fun/state.json`. Themes recolor Baxter through `--pip-*` variables. Renamed from Pip to Baxter, with a name setting; Baxter is the face of the Assistant chat (moods checked in headless Chromium with the chat endpoint stubbed in Playwright). Code identifiers (`Procyon.pip`, `.pip` classes, `--pip-*`) keep the old name so themes and plugins don't break |
+| Start all, Stop all, Update all | [BULK](BULK.md) | Start and Stop all clicked through in headless Chromium against the real server with a fake docker CLI (dependency order, a start failure, keeping an app running, no sideways scroll at 390 px). Update all checked with `/api/updates` stubbed in Playwright. Not yet against real Docker |
 | User Scripts | [SCRIPTS](SCRIPTS.md) | Runs as root. "At pool start" is checked once a minute; there is no "at pool stop" yet |
 
 **Verified:** `make test`, `GOOS=windows go vet`, `storegen -check`, and `node --check` on every web file. The install
@@ -217,7 +223,8 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 50–55 `welcome-*` | welcome wizard: server, network, storage, assistant, apps, done (log in on a fresh `.dev` and the wizard opens) |
 | 43–45 | Plugins (installed), plugin review before install, Quick Links plugin on the dashboard |
 | 61–62 | Doctor (with the Snoozed and ignored section open), Doctor on a phone, full page with Remind me later open (install an app, stop it with `docker kill -s SIGSEGV <name>` and set `"restart":"no"` so it shows a Fix; nginx ignores that signal, so mounting a broken config over `/etc/nginx/conf.d` also works). Snooze one finding with `POST /api/doctor/dismiss` |
-| 107–108 | Baxter in the Assistant chat: thinking, asking for approval, worried after a failed tool and dizzy on an error (a 2×2 sheet cropped from four captures), and a phone chat (390×844, cropped to 780 wide). Stub `POST /api/ai/chat` in Playwright (never answer for thinking; 502 for the error) and seed `procyon.ai.chat` in sessionStorage. 12 is the approval state |
+| 107–112 | Apps header with Start all, Stop all and Update all (scrolled to Apps), Start all running and finished (one app made to fail), Stop all confirm, Update all running, the Apps header on a phone. Seven apps where `immich` names `postgres` and `homeassistant` names `mosquitto` in their environment; a fake `docker` on `PATH` with a 1.2 s delay per start or stop, and `/api/updates` stubbed in Playwright for 111 |
+| 113–114 | Baxter in the Assistant chat: thinking, asking for approval, worried after a failed tool and dizzy on an error (a 2×2 sheet cropped from four captures), and a phone chat (390×844, cropped to 780 wide). Stub `POST /api/ai/chat` in Playwright (never answer for thinking; 502 for the error) and seed `procyon.ai.chat` in sessionStorage. 12 is the approval state |
 | 105–106 | Doctor: Remind me later choices (element capture of the first `.doc-list`), the Snoozed and ignored section (element capture of `.doc-hidden`) |
 | 46–47 | Settings → Notifications with channels and recent deliveries, the add-channel dialog (email). Element captures of `#notifications` and `.nt-dlg`; see [NOTIFICATIONS](NOTIFICATIONS.md) |
 | 66–71 | App Bundles list, media server setup with Review, install in progress, installed with finishing steps, phone, a community bundle (Paperwork) with Review (Docker images present locally; run `smbd` for the share step; for 71, serve `store/` with `python3 -m http.server` and add it as a Procyon source) |

@@ -11,7 +11,7 @@ worried when a tool failed, curious when asking for approval, dizzy on an error.
 stays still when the device asks for reduced motion. With the mascot turned off the chat shows plain bubbles. See
 [FUN](FUN.md#in-the-assistant-chat).
 
-![Baxter thinking, asking, worried and dizzy in the chat](screenshots/107-assistant-baxter-moods.png)
+![Baxter thinking, asking, worried and dizzy in the chat](screenshots/113-assistant-baxter-moods.png)
 
 ## Models
 

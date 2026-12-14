@@ -55,9 +55,9 @@ Older replies keep a still Baxter so a long chat doesn't fill up with moving rac
 off, replies are plain bubbles as before. The assistant also knows the name: when the mascot is on, its instructions
 say it appears as Baxter (or whatever you named him).
 
-![Baxter thinking, asking, worried and dizzy in the chat](screenshots/107-assistant-baxter-moods.png)
+![Baxter thinking, asking, worried and dizzy in the chat](screenshots/113-assistant-baxter-moods.png)
 
-![The assistant chat on a phone](screenshots/108-phone-assistant.png)
+![The assistant chat on a phone](screenshots/114-phone-assistant.png)
 
 ## Celebrations
 

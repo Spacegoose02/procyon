@@ -12,6 +12,8 @@ healthy, Procyon puts the previous version back on its own.
   **update rolled back** after a failed update). The card's **Update** button opens the update dialog (below) and uses
   the same health check and rollback. While an app updates, its card shows an **updating…** pill; click it to open
   the dialog again.
+- **Dashboard → Apps → Update all:** updates every app with an update in one dialog, with **Show progress** for the
+  app being updated (see [BULK](BULK.md)).
 - **App Updates** in the menu: every app with its status, an **Auto** switch per app, **Update**, **Roll back**,
   **Check now**, **Update all**, the settings, the image cleanup, and a history of the last updates.
 - **Monitoring → Events:** every "update available", update, rollback and failure is logged with kind `updates`, so

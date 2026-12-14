@@ -21,6 +21,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/ai"
 	"github.com/Spacegoose02/procyon/internal/apps"
 	"github.com/Spacegoose02/procyon/internal/backups"
+	"github.com/Spacegoose02/procyon/internal/bulk"
 	"github.com/Spacegoose02/procyon/internal/bundles"
 	"github.com/Spacegoose02/procyon/internal/config"
 	"github.com/Spacegoose02/procyon/internal/configbackup"
@@ -174,6 +175,11 @@ func serve() {
 	mgr.Updater = upd.UpdateApp // the app card's Update button rolls back too
 	go upd.Run(context.Background())
 	srv.Modules = append(srv.Modules, upd)
+	// Start all and Stop all on the dashboard skip apps that are updating.
+	bulkMod := bulk.New(mgr)
+	bulkMod.Notify = mon
+	bulkMod.Busy = func(name string) bool { p := upd.GetProgress(name); return p != nil && !p.Done }
+	srv.Modules = append(srv.Modules, bulkMod)
 	prx, err := proxy.New(*data, mgr, *listen)
 	if err != nil {
 		log.Fatalf("loading proxy config: %v", err)
