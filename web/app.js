@@ -259,7 +259,9 @@ function appCard(a) {
       h("span", { class: "muted", style: "font-size:12px" }, a.status)),
     h("div", { class: "actions" },
       open && running ? h("a", { class: "btn sm primary", href: open, target: "_blank", rel: "noopener" }, "Open") : null,
-      running ? act("stop", "Stop") : act("start", "Start"), act("restart", "Restart"), act("update", "Update"),
+      running ? act("stop", "Stop") : act("start", "Start"), act("restart", "Restart"),
+      // updates.js shows the update in a dialog with live progress.
+      Procyon.updateDialog ? h("button", { class: "btn sm", onclick: () => Procyon.updateDialog(a) }, "Update") : act("update", "Update"),
       h("a", { class: "btn sm", href: "#/edit/" + encodeURIComponent(a.name) }, "Edit"),
       h("button", { class: "btn sm", onclick: () => showLogs(a.name) }, "Logs"),
       ...Procyon.appActions.map((fn) => { try { return fn(a); } catch (e) { console.error(e); return null; } }),
