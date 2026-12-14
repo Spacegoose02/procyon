@@ -119,7 +119,7 @@ func (e *env) add(t *testing.T, name, state string, hosts ...string) {
 
 func TestPlanGroupsAndSkips(t *testing.T) {
 	e := setup(t)
-	e.add(t, "jellyfin", "running", e.src+"/jellyfin/config", "/mnt/media")
+	e.add(t, "jellyfin", "running", e.src+"/jellyfin/config", filepath.Join(filepath.Dir(filepath.Dir(e.src)), "mnt", "media"))
 	e.add(t, "sonarr", "running", e.src+"/sonarr", e.src+"/downloads")
 	e.add(t, "radarr", "exited", e.src+"/radarr", e.src+"/downloads/movies")
 	e.add(t, "trailmark", "running", e.dst+"/trailmark/data")
