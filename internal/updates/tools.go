@@ -145,6 +145,25 @@ func (m *Module) AITools() []ai.Tool {
 			},
 		},
 		{
+			Name:        "updates_progress",
+			Description: "Show the progress of an app's latest update since Procyon started: each step (download, recreate, health check, rollback), image downloads, versions before and after, and the result once done.",
+			Schema:      obj(map[string]any{"app": app}, "app"),
+			Run: func(ctx context.Context, input json.RawMessage) (any, error) {
+				var in struct{ App string }
+				if err := decode(input, &in); err != nil {
+					return nil, err
+				}
+				p := m.GetProgress(in.App)
+				if p == nil {
+					return nil, fmt.Errorf("no update has run for %s since Procyon started", in.App)
+				}
+				if len(p.Log) > 10 {
+					p.Log = p.Log[len(p.Log)-10:]
+				}
+				return p, nil
+			},
+		},
+		{
 			Name:        "updates_rollback",
 			Description: "Go back to the version an app had before its last update (only when updates_list shows canRollback). Automatic updates then skip the version rolled back from.",
 			Schema:      obj(map[string]any{"app": app}, "app"),

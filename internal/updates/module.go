@@ -29,6 +29,12 @@ type AppStore interface {
 	Compose(ctx context.Context, name string, args ...string) (string, error)
 }
 
+// ComposeLiner is implemented by app stores that can hand over compose's
+// output line by line (apps.Manager does); updates then show live progress.
+type ComposeLiner interface {
+	ComposeLines(ctx context.Context, name string, line func(string), args ...string) (string, error)
+}
+
 // Notifier receives events (monitor.Module implements it).
 type Notifier interface {
 	Notify(level, kind, subject, text string)
@@ -167,6 +173,9 @@ type Module struct {
 	checking bool
 	batch    bool // an "update all" run is going
 	cleaning bool // an image cleanup is running
+
+	pmu      sync.Mutex // guards progress
+	progress map[string]*Progress
 }
 
 // New loads the module's state from <data>/updates.
@@ -356,7 +365,7 @@ func (m *Module) UpdateMany(ctx context.Context, names []string, trigger string)
 	var res []Result
 	updated := false
 	for _, n := range names {
-		r, _ := m.update(ctx, n, trigger)
+		r, _ := m.updateNamed(ctx, n, trigger)
 		res = append(res, r)
 		updated = updated || r.Outcome == "updated"
 	}

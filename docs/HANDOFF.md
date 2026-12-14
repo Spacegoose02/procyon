@@ -71,6 +71,8 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 - App Updates: "update available" badges on app cards and a dashboard banner, an App Updates page, checks against
   the image registries every 12 hours, automatic updates on a schedule (all apps or chosen ones), and a health check
   after every update (including the card's Update button) that rolls back to the previous images when it fails.
+  Update opens a dialog with live progress (image download percent and layers, recreate, health check, the automatic
+  rollback) that ends with the result and the old → new version; the update runs on the server, so closing it is safe.
   An image cleanup removes unused images weekly and after each successful update (rollback images kept), with the
   last run on the App Updates page.
 - Themes (Settings → Appearance): Procyon, Light, Modern and a retro pack (Phosphor, Wasteland, Reactor, Civil
@@ -99,7 +101,7 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 | Plugins: sources, review, install, update, settings, service proxy, AI tools | [PLUGINS](PLUGINS.md) | Quick Links example plugin in `plugins/`. Service plugins tested with a fake runner and a local HTTP service, not yet with a real image |
 | Dashboard widgets | [WIDGETS](WIDGETS.md) | No Spacegoose02 app serves widget JSON yet |
 | Dashboard layouts: move, resize, hide widgets; Compact, Comfy, TV mode; sidebar or top bar | [LAYOUT](LAYOUT.md) | Drag, resize, hide, reload and the phone layout checked in headless Chromium (mouse and touch emulation); not yet on a real phone or TV |
-| Migrate from CasaOS | [MIGRATE](MIGRATE.md) | Pull failures and retry tested with a fake docker CLI |
+| Migrate from CasaOS | [MIGRATE](MIGRATE.md) | Pull failures and retry tested with a fake docker CLI; `$AppID`/`$PUID`/`$PGID`/`$TZ` filled in and apps named by title, after a real Big Bear Immich migration lost its data paths |
 | Registry logins | [REGISTRIES](REGISTRIES.md) | Validation and the `docker login` call tested with a fake docker CLI; not yet against a real private registry |
 | AI assistant | [AI](AI.md) | Ollama or Claude. Every module registers tools |
 | Welcome wizard (server name, timezone, network check, storage, AI, starter apps) | [WELCOME](WELCOME.md) | Hostname and timezone changes run `hostnamectl`/`timedatectl`; checked in a sandbox without systemd, not yet on a real server |
@@ -112,7 +114,7 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 | Security model and review | [SECURITY](SECURITY.md) | Every page loads under the new CSP in headless Chromium. Open items are listed there |
 | Doctor (health checks, Fix, Diagnose) | [DOCTOR](DOCTOR.md) | Checked against real Docker with a crashed, a crash-looping and a running app (Fix started the crashed one). Pool, parity, certificates, UPS and failed-service checks are tested with fakes only |
 | Notifications: ntfy, email (SMTP), Discord, webhooks; `procyon notify` | [NOTIFICATIONS](NOTIFICATIONS.md) | ntfy and webhooks tested end to end against local fake servers, SMTP against a fake server in tests. Not yet sent to real ntfy.sh, Gmail or Discord (the sandbox can't reach them) |
-| App updates, automatic updates, rollback and image cleanup | [UPDATES](UPDATES.md) | Checked against Docker Hub with real Docker 29 (containerd image store): update, automatic rollback of a stack whose new image crash-loops, and Roll back by hand. Not yet with the classic image store, ghcr.io or lscr.io. Image cleanup checked against real Docker 29: an unused image removed, stopped, running and rollback images kept, after an update and by hand |
+| App updates, automatic updates, rollback and image cleanup | [UPDATES](UPDATES.md) | Checked against Docker Hub with real Docker 29 (containerd image store): update, automatic rollback of a stack whose new image crash-loops, and Roll back by hand. The update dialog was checked with Docker 29.9 and Compose 5.7 against a local registry (1.4.2 → 1.5.0, then a crash-looping 1.6.0 rolled back); the Compose fallback without JSON progress is unit-tested only. Not yet with the classic image store, ghcr.io or lscr.io. Image cleanup checked against real Docker 29: an unused image removed, stopped, running and rollback images kept, after an update and by hand |
 | App Bundles (media server, books, photos, home automation, passwords, cloud, community) | [BUNDLES](BUNDLES.md) | Media server installed end to end against real Docker (images from Docker Hub tagged as lscr.io, which the sandbox can't reach): all five apps up on the `media` network, Sonarr reaches qBittorrent and Prowlarr by name, a hardlink from `/data/torrents` into `/data/media` works, the `media` share served by Samba 4. The books bundle is unit-tested only (ghcr.io blobs blocked in the sandbox). Against real Docker: Vaultwarden answers on 8222; Mosquitto and Node-RED installed, Node-RED runs as 1000 and reaches `mosquitto:1883` on `smarthome`; Nextcloud's setup page asked only for the admin account and installed with MariaDB and Redis, its data folder handed to `www-data`; Stirling PDF from the community Paperwork bundle (a local store source). Immich, Home Assistant, ESPHome and Paperless-ngx are on ghcr.io, so they are only validated, not run |
 | Remote access: Tailscale and a WireGuard server | [REMOTE](REMOTE.md) | Fixture-tested with stub `tailscale`, `wg` and `ip`; the firewall rules were loaded into real iptables (nf_tables) in a network namespace. Not yet with a real tailnet or a phone over WireGuard |
 | Themes, theme editor, sharing and community themes | [THEMES](THEMES.md) | Every theme checked on the dashboard in headless Chromium, Light on Logs, Storage and Doctor, 8-Bit Arcade on a phone (no sideways scroll). The Condensed font falls back to the system font where no condensed font is installed |
@@ -128,7 +130,8 @@ download anonymously.
 - GPU passthrough on real NVIDIA, Intel or AMD hardware. An NVIDIA server is being set up next.
 - VM GPU passthrough (vfio-pci at boot, `update-grub` for the IOMMU) and `scripts/proxmox.sh` on a real Proxmox host.
 - The Racky image (`git.sgiu.net/underwood02/racky`), which the sandbox can't reach.
-- Migrating a real CasaOS box end to end.
+- Migrating a real CasaOS box end to end. A first real run (Big Bear Immich, copied from another server) found the
+  `$AppID` bug, now fixed; re-run it on a fresh copy to confirm.
 
 ## Next actions
 
@@ -215,6 +218,7 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 66–71 | App Bundles list, media server setup with Review, install in progress, installed with finishing steps, phone, a community bundle (Paperwork) with Review (Docker images present locally; run `smbd` for the share step; for 71, serve `store/` with `python3 -m http.server` and add it as a Procyon source) |
 | 60 | Settings → Registry logins |
 | 48 | App Updates → Image cleanup (element capture of `#image-cleanup`, after an update so it shows a last run) |
+| 100–104 | Update dialog: downloading (100, the progress response stubbed in Playwright because a local pull is too quick to catch), health check, finished with old → new, rolled back, and downloading on a phone. Run `registry:2` on port 5000, install an app from `localhost:5000/demo:latest`, and push images labeled `org.opencontainers.image.version` (1.4.2, 1.5.0, then a 1.6.0 whose command exits 1) to that tag before each update |
 | 63–65 | App Updates page, update badges on the dashboard, App Updates on a phone (install an app whose tag is retagged to an older image, e.g. `docker tag nginx:1.27-alpine nginx:alpine`, then Check now) |
 | 73–78 | Dashboard layouts: custom layout, Customize mode, Compact with the top bar, TV mode at 1920×1080, Settings → Dashboard layout (element capture of `#layout`), Customize on a phone. Seed the layout with `PUT /api/layout`, two custom JSON widgets and three apps |
 | 91–99 | Pip: dashboard (worried), celebration, Settings → Fun touches (element capture of `#fun`), error page, welcome wizard first and last step, phone dashboard, alarmed after a crash, the mood sheet. Seed `.dev/data/fun/state.json` (streak, counts and a celebration from the last minutes) with the server stopped; crash an app with `docker kill -s SIGSEGV <name>` for 98. Celebration shots need `reducedMotion: 'no-preference'` and a capture about 1.5 s after load |

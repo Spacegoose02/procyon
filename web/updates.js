@@ -22,6 +22,31 @@
 .up-hist b.updated,.up-hist b.current,.up-hist b.rollback{color:var(--green)}.up-hist b.rolled-back{color:var(--amber)}.up-hist b.failed{color:var(--red)}
 .up-card label.up-switch,.up-table label.up-switch{display:flex;align-items:center;gap:8px}.up-switch input{width:auto;margin:0}
 .up-table .show-sm{display:none}
+.up-dlg{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);padding:0;width:min(620px,95vw);max-height:90vh}
+.up-dlg::backdrop{background:#000a}.up-dlg .in{padding:18px;display:grid;gap:14px}
+.up-dlg .top{display:flex;gap:12px;align-items:center}.up-dlg .top .icon{width:40px;height:40px;flex:none}.up-dlg h3{margin:0;font-size:17px}
+.up-dlg .top .sub{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.up-res{border-radius:10px;padding:10px 14px;border:1px solid var(--line);display:grid;gap:4px}.up-res b{font-size:15px}
+.up-res.ok{border-color:var(--mint-line);background:color-mix(in srgb,var(--green) 10%,transparent)}
+.up-res.warn{border-color:var(--warn-line);background:color-mix(in srgb,var(--amber) 10%,transparent)}
+.up-res.bad{border-color:var(--red);background:color-mix(in srgb,var(--red) 10%,transparent)}
+.up-ver{font-size:13px;overflow-wrap:anywhere}.up-ver code{font-size:12px}
+.up-steps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.up-steps li{display:grid;grid-template-columns:22px 1fr;gap:8px;align-items:start}
+.up-steps .ic{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:11px;font-weight:700;margin-top:1px}
+.up-steps li.active .ic{border-color:var(--indigo);border-right-color:transparent;animation:up-spin .8s linear infinite}
+.up-steps li.done .ic{border-color:var(--green);color:var(--green)}.up-steps li.failed .ic{border-color:var(--red);color:var(--red)}
+.up-steps li.skipped,.up-steps li.pending{color:var(--muted)}.up-steps li.skipped .ic{border-style:dashed}
+.up-steps .d{font-size:12px;color:var(--muted);overflow-wrap:anywhere;margin-top:2px}
+@keyframes up-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.up-steps li.active .ic{animation:none;border-right-color:var(--indigo)}}
+.up-res[hidden],.up-dlg details[hidden]{display:none}
+.up-pull{display:grid;gap:8px;margin-top:8px}.up-pull .n{font-size:12px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;margin-bottom:4px}.up-pull .n span:first-child{overflow-wrap:anywhere;min-width:0}
+.up-bar{height:6px;border-radius:3px;background:var(--panel2);overflow:hidden}.up-bar i{display:block;height:100%;background:var(--indigo);transition:width .4s}
+.up-bar.done i{background:var(--green)}.up-bar.err i{background:var(--red)}
+.up-dlg details pre{margin:6px 0 0;max-height:180px;overflow:auto;font-size:11px;line-height:1.5;white-space:pre-wrap;background:var(--panel2);border-radius:8px;padding:8px 10px}
+.up-dlg .foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.up-dlg .foot .hint{font-size:12px;color:var(--muted)}
+.up-badge-btn{cursor:pointer;background:transparent;font-family:inherit;line-height:inherit}
 @media(max-width:760px){.up-table .hide-sm{display:none}.up-table .show-sm{display:block}.up-table td{padding:10px 8px}.up-table td.act{white-space:normal}.up-table td.act .btn{margin:2px 0}}
 `;
   document.head.append(Object.assign(document.createElement("style"), { textContent: css }));
@@ -57,11 +82,97 @@
   P.appBadges.push((app) => {
     const u = byName(app.name);
     if (!u) return null;
+    if (u.busy === "updating") return P.h("button", { class: "pill up-busy up-badge-btn", title: "Show the update's progress", onclick: () => P.updateDialog(app, { watch: true }) }, "updating…");
     if (u.busy) return P.h("span", { class: "pill up-busy" }, u.busy + "…");
     if (u.available) return P.h("a", { class: "pill up-avail", href: "#/updates", title: "A newer image is available" }, "update available");
     if (u.last && u.last.outcome === "rolled-back" && u.skipped) return P.h("a", { class: "pill up-skip", href: "#/updates", title: u.last.text }, "update rolled back");
     return null;
   });
+
+
+  // ---- update dialog ----
+  // Opens when Update is clicked (app cards and this page). It starts the
+  // update in the background (POST .../start) and polls .../progress, so
+  // closing the dialog or reloading the page doesn't stop the update.
+  // opts.watch follows an update that is already running.
+  const STEP_ICON = { done: "✓", failed: "✕", skipped: "–", pending: "", active: "" };
+  P.updateDialog = async (app, opts = {}) => {
+    const h = P.h, name = app.name, label = app.title || app.name;
+    let timer = null, done = false;
+    const head = h("h3", {}, `Updating ${label}`);
+    const res = h("div", { class: "up-res", hidden: true });
+    const steps = h("ul", { class: "up-steps" });
+    const logPre = h("pre", {});
+    const log = h("details", { hidden: true }, h("summary", { class: "muted", style: "font-size:12px;cursor:pointer" }, "Details"), logPre);
+    const hint = h("span", { class: "hint" }, "You can close this; the update keeps going.");
+    const close = h("button", { class: "btn", type: "button", onclick: () => dlg.close() }, "Close");
+    const dlg = h("dialog", { class: "up-dlg", "aria-live": "polite", onclose: () => { clearTimeout(timer); dlg.remove(); if (done) P.route(); } },
+      h("div", { class: "in" },
+        h("div", { class: "top" }, P.icon(app.icon), h("div", { style: "min-width:0" }, head, h("div", { class: "sub" }, app.image || ""))),
+        res, steps, log,
+        h("div", { class: "foot" }, hint, h("span", {}, h("a", { class: "btn", href: "#/updates", onclick: () => dlg.close() }, "App Updates"), " ", close))));
+    document.body.append(dlg);
+    dlg.showModal();
+    steps.append(h("li", { class: "active" }, h("span", { class: "ic" }), h("div", {}, "Starting the update…")));
+
+    const pct = (i) => Math.max(0, Math.min(100, i.percent || 0));
+    const pullView = (imgs) => h("div", { class: "up-pull" }, imgs.map((i) => {
+      const err = i.status === "Error", fin = i.percent >= 100 && !err;
+      const facts = [err ? "failed" : fin ? "done" : pct(i) + "%",
+        !fin && i.total ? `${P.fmtBytes(i.current)} of ${P.fmtBytes(i.total)}` : null,
+        i.layers ? `${i.layersDone}/${i.layers} layers` : null].filter(Boolean).join(" · ");
+      return h("div", {},
+        h("div", { class: "n" }, h("span", {}, i.image), h("span", { class: "muted" }, facts)),
+        h("div", { class: "up-bar" + (fin ? " done" : err ? " err" : "") }, h("i", { style: `width:${fin ? 100 : pct(i)}%` })),
+        err && i.detail ? h("div", { class: "d", style: "font-size:12px;color:var(--red);overflow-wrap:anywhere" }, i.detail) : null);
+    }));
+    const verList = (vs, key) => vs.map((v) => h("div", { class: "up-ver" }, h("code", {}, v.image), ": ",
+      key === "both" ? [h("b", {}, v.from), " → ", h("b", {}, v.to)] : h("b", {}, v[key])));
+
+    function render(p) {
+      steps.replaceChildren(...p.steps.map((s) => h("li", { class: s.state },
+        h("span", { class: "ic", "aria-hidden": "true" }, STEP_ICON[s.state] || ""),
+        h("div", {}, h("div", {}, s.label), s.detail ? h("div", { class: "d" }, s.detail) : null,
+          s.id === "pull" && (p.images || []).length && (s.state === "active" || s.state === "failed") ? pullView(p.images) : null))));
+      if ((p.log || []).length) { log.hidden = false; logPre.textContent = p.log.join("\n"); }
+      if (!p.done || !p.result) return;
+      done = true;
+      const r = p.result, vs = p.versions || [];
+      const changed = vs.filter((v) => v.from !== v.to);
+      const kind = { updated: "ok", current: "ok", "rolled-back": "warn", rollback: "ok" }[r.outcome] || "bad";
+      head.textContent = { updated: `${label} updated`, current: `${label} is up to date`, "rolled-back": `${label}: update rolled back` }[r.outcome] || `${label}: update failed`;
+      res.className = "up-res " + kind; res.hidden = false;
+      res.replaceChildren(
+        h("b", {}, { updated: "Update finished", current: "Already on the latest version", "rolled-back": "The new version failed, so Procyon went back" }[r.outcome] || "The update failed"),
+        ...(r.outcome === "updated" ? verList(changed.length ? changed : vs, "both")
+          : r.outcome === "current" ? verList(vs, "from")
+          : r.outcome === "rolled-back" ? vs.map((v) => h("div", { class: "up-ver" }, h("code", {}, v.image), ": back on ", h("b", {}, v.from),
+            v.to !== v.from ? ` (${v.to} failed)` : "")) : []),
+        h("div", { class: "muted", style: "font-size:13px" }, r.text));
+      hint.textContent = r.outcome === "rolled-back" ? "Automatic updates skip the version that failed." : "";
+      close.classList.add("primary"); close.focus();
+    }
+
+    async function tick() {
+      if (!dlg.open) return;
+      try { const p = await P.api("GET", `/updates/apps/${enc(name)}/progress`); render(p); if (p.done) return; }
+      catch (e) { if (!dlg.open) return; hint.textContent = "Lost touch with the server, retrying… " + e.message; }
+      timer = setTimeout(tick, 1000);
+    }
+
+    if (opts.watch) return tick();
+    try { render(await P.api("POST", `/updates/apps/${enc(name)}/start`)); }
+    catch (e) {
+      // Already updating (from another tab or a schedule): follow that one.
+      if (e.data && e.data.progress && !e.data.progress.done) { render(e.data.progress); }
+      else {
+        done = true; head.textContent = `${label}: update failed`;
+        res.className = "up-res bad"; res.hidden = false; res.replaceChildren(h("b", {}, "The update did not start"), h("div", { class: "muted", style: "font-size:13px" }, e.message));
+        steps.replaceChildren(); hint.textContent = ""; return;
+      }
+    }
+    timer = setTimeout(tick, 700);
+  };
 
   // ---- page ----
   P.nav.push({ page: "updates", label: "App Updates", order: 15 });
@@ -120,8 +231,9 @@
       h("td", { class: "hide-sm" }, h("label", { class: "up-switch", title: o.settings.autoAll ? "Every app updates automatically (see settings below)" : "" },
         h("input", { type: "checkbox", checked: a.auto, disabled: o.settings.autoAll, onchange: (e) => toggleAuto(a.name, e.target.checked) }), "Auto")),
       h("td", { class: "act" },
-        h("button", { class: "btn sm" + (a.available ? " primary" : ""), disabled: !!a.busy, onclick: (e) => run(e.target, "Updating…", async () => {
-          const r = await P.api("POST", `/updates/apps/${enc(a.name)}/update`); P.toast(r.result.text); }) }, a.skipped ? "Try again" : "Update"), " ",
+        h("button", { class: "btn sm" + (a.available ? " primary" : ""), disabled: !!a.busy && a.busy !== "updating",
+          onclick: () => P.updateDialog({ ...a, image: a.images.map((i) => i.image).join(", ") }, { watch: a.busy === "updating" }) },
+          a.busy === "updating" ? "Show progress" : a.skipped ? "Try again" : "Update"), " ",
         a.canRollback ? h("button", { class: "btn sm", disabled: !!a.busy, onclick: (e) => {
           if (!confirm(`Go back to the version ${a.title || a.name} had before its last update?`)) return;
           run(e.target, "Going back…", async () => { const r = await P.api("POST", `/updates/apps/${enc(a.name)}/rollback`); P.toast(r.result.text); });

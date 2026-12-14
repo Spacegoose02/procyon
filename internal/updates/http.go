@@ -21,6 +21,8 @@ func (m *Module) Routes(mux *http.ServeMux, authed func(http.HandlerFunc) http.H
 	mux.Handle("POST /api/updates/apps/{name}/check", authed(m.checkOne))
 	mux.Handle("POST /api/updates/apps/{name}/update", authed(m.updateOne))
 	mux.Handle("POST /api/updates/apps/{name}/rollback", authed(m.rollbackOne))
+	mux.Handle("POST /api/updates/apps/{name}/start", authed(m.startOne))
+	mux.Handle("GET /api/updates/apps/{name}/progress", authed(m.progressOne))
 	mux.Handle("POST /api/updates/cleanup", authed(m.cleanup))
 }
 
@@ -89,6 +91,31 @@ func (m *Module) updateOne(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	res, err := m.Update(ctx, r.PathValue("name"), "manual")
 	m.result(w, res, err)
+}
+
+// startOne starts an update in the background for the update dialog, which
+// follows it with GET .../progress. A busy app answers 409 with its current
+// progress, so the dialog can follow an update that is already running.
+func (m *Module) startOne(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	err := m.Start(name, "manual")
+	switch {
+	case errors.Is(err, apps.ErrNotFound):
+		writeErr(w, 404, err)
+	case err != nil:
+		writeJSON(w, 409, map[string]any{"error": err.Error(), "progress": m.GetProgress(name)})
+	default:
+		writeJSON(w, 202, m.GetProgress(name))
+	}
+}
+
+func (m *Module) progressOne(w http.ResponseWriter, r *http.Request) {
+	p := m.GetProgress(r.PathValue("name"))
+	if p == nil {
+		writeErr(w, 404, errors.New("no update has run for this app since Procyon started"))
+		return
+	}
+	writeJSON(w, 200, p)
 }
 
 func (m *Module) rollbackOne(w http.ResponseWriter, r *http.Request) {

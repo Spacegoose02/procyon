@@ -4,9 +4,11 @@
 package docker
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"os/exec"
 	"strings"
 	"time"
@@ -40,6 +42,41 @@ func RunInput(ctx context.Context, stdin string, args ...string) (string, error)
 		return s, fmt.Errorf("%s (%v)", lastLine(s), err)
 	}
 	return s, nil
+}
+
+// RunLines is Run that also hands each line of output to line as it
+// arrives, for commands whose progress is shown live.
+func RunLines(ctx context.Context, line func(string), args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, "docker", args...)
+	pr, pw := io.Pipe()
+	cmd.Stdout = pw
+	cmd.Stderr = pw
+	var out bytes.Buffer
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		sc := bufio.NewScanner(pr)
+		sc.Buffer(make([]byte, 64*1024), 1<<20)
+		for sc.Scan() {
+			out.WriteString(sc.Text() + "\n")
+			line(sc.Text())
+		}
+		_, _ = io.Copy(&out, pr) // a line too long to scan
+	}()
+	err := cmd.Run()
+	_ = pw.Close()
+	<-done
+	s := strings.TrimSpace(out.String())
+	if err != nil {
+		return s, fmt.Errorf("%s (%v)", lastLine(s), err)
+	}
+	return s, nil
+}
+
+// ComposeLines is Compose with RunLines.
+func ComposeLines(ctx context.Context, line func(string), project, file string, args ...string) (string, error) {
+	full := append([]string{"compose", "-p", project, "-f", file}, args...)
+	return RunLines(ctx, line, full...)
 }
 
 // Compose runs `docker compose -p <project> -f <file> <args...>`.
