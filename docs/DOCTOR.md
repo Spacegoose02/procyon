@@ -29,11 +29,13 @@ On a phone the cards stack (see [MOBILE](MOBILE.md)):
 | System | Procyon updates | a newer release exists (a note, not a problem) | Link to Settings |
 | Docker | Docker | the daemon doesn't answer | Restart Docker (`systemctl restart docker`) |
 | Apps | each app | crash loop (restarting, also one container of a multi-container app), exited with an error code, dead, some containers stopped, no container. A clean stop (exit 0, 137, 143) is only a note | Start the app (`compose up -d`). Not offered for a crash loop: use Diagnose |
+| Apps | App data folder owner | an app's container runs as another user but root owns a folder it mounts read-write inside an app data folder ([APPDATA](APPDATA.md#folder-owners)) | Fix owner (`chown -R` to the app's user, then restart it) |
 | Network | Ports | two apps want the same host port, a stopped app's port is taken by another program (`/proc/net/tcp`), or Procyon/the proxy can't listen on its port | |
 | Network | DNS | `github.com`, `ghcr.io` or `registry-1.docker.io` don't resolve. Details list the DNS servers in `/etc/resolv.conf` | |
 | Network | Internet | `https://ghcr.io/v2/` doesn't answer | |
 | Network | Certificates | with HTTPS on: a certificate expired, failed to issue, or expires within 14 days | Try again now (renew) |
 | Storage | Disk space | a filesystem is 85% full (warning) or 95% (problem) | On the filesystem with Docker's data root: remove unused image layers (`docker image prune --force`, dangling layers only, apps and data untouched). App Updates also removes unused images weekly and after updates ([UPDATES](UPDATES.md#image-cleanup)) |
+| Storage | App data folders | some apps keep data outside the current app data folder, such as CasaOS's `/DATA/AppData` (a note) | Link to Settings → App data → Tidy up |
 | Storage | Disk health | S.M.A.R.T. says warning or failing; an HDD at 50 °C (60 °C problem) or an SSD at 70 °C. A note when no disk reports S.M.A.R.T. | |
 | Storage | Pool and parity | the pool has data disks but isn't mounted; parity never synced, last sync failed, or older than 8 days | Sync parity now |
 | Backups | Backups | no backup jobs (warning), restic missing, a job's last run failed, warned or was canceled | Run backup now |

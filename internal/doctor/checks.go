@@ -620,6 +620,39 @@ func (m *Module) checkUpdate(ctx context.Context) []Result {
 	return []Result{r}
 }
 
+// ---------- App data ----------
+
+// OwnerProblem is an app data folder its app can't write to.
+type OwnerProblem struct {
+	App, Path, Owner, Want string
+}
+
+func (m *Module) checkAppData(ctx context.Context) []Result {
+	var res []Result
+	if m.AppDataOwners != nil {
+		ps, err := m.AppDataOwners(ctx)
+		if err == nil {
+			for _, p := range ps {
+				r := Result{ID: "appdata-owner:" + p.Path, Group: "Apps", Title: p.App + " data folder", Status: Warn, Link: "#/settings",
+					Summary: p.App + " runs as " + p.Want + " but root owns " + p.Path + ", so it can't save its data.",
+					Details: []string{"Owner now: " + p.Owner + ". Fixing gives the folder and everything in it to " + p.Want + " and restarts " + p.App + "."}}
+				if m.FixAppDataOwner != nil {
+					r.Fix = &Fix{Action: "appdata_owner", Target: p.Path, Label: "Fix owner", Confirm: "Give " + p.Path + " to " + p.Want + " and restart " + p.App + "?"}
+				}
+				res = append(res, r)
+			}
+		}
+	}
+	if m.AppDataSplit != nil {
+		if others, cur := m.AppDataSplit(ctx); len(others) > 0 {
+			res = append(res, Result{ID: "appdata-split", Group: "Storage", Title: "App data folders", Status: Info, Link: "#/settings",
+				Summary: "Some apps keep their data outside " + cur + ". Settings → App data can gather it in one place.",
+				Details: others})
+		}
+	}
+	return res
+}
+
 // ---------- Power ----------
 
 func (m *Module) checkUPS(ctx context.Context) []Result {
@@ -682,6 +715,9 @@ func (m *Module) fixes() map[string]fixFunc {
 		fx["backup_run"] = func(_ context.Context, id string) (string, error) {
 			return "Backup started. Follow it on the Backups page.", m.RunBackup(id)
 		}
+	}
+	if m.FixAppDataOwner != nil {
+		fx["appdata_owner"] = func(ctx context.Context, path string) (string, error) { return m.FixAppDataOwner(ctx, path) }
 	}
 	if m.RenewCert != nil {
 		fx["cert_renew"] = func(ctx context.Context, host string) (string, error) {

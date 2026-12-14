@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Spacegoose02/procyon/internal/appdata"
 	"github.com/Spacegoose02/procyon/internal/apps"
 	"github.com/Spacegoose02/procyon/internal/backups"
 	"github.com/Spacegoose02/procyon/internal/docker"
@@ -20,6 +21,7 @@ import (
 
 // doctorDeps are the modules Procyon Doctor checks.
 type doctorDeps struct {
+	appData *appdata.Module
 	apps    *apps.Manager
 	mon     *monitor.Module
 	stor    *storage.Module
@@ -45,6 +47,30 @@ func doctorModule(d doctorDeps) *doctor.Module {
 		ListenPorts: func() (map[int]bool, error) { return doctor.ListenPorts("/proc") },
 	}
 	m.TimeSynced = m.TimeSyncedFromTimedatectl
+	if d.appData != nil {
+		m.AppDataOwners = func(ctx context.Context) ([]doctor.OwnerProblem, error) {
+			ps, err := d.appData.Problems(ctx)
+			var res []doctor.OwnerProblem
+			for _, p := range ps {
+				res = append(res, doctor.OwnerProblem{App: p.App, Path: p.Path, Owner: p.Owner, Want: p.Want})
+			}
+			return res, err
+		}
+		m.FixAppDataOwner = d.appData.FixOwner
+		m.AppDataSplit = func(ctx context.Context) ([]string, string) {
+			ov, err := d.appData.Overview(ctx)
+			if err != nil {
+				return nil, ""
+			}
+			var others []string
+			for _, r := range ov.Roots {
+				if !r.Current && len(r.Apps) > 0 {
+					others = append(others, r.Path+": "+strings.Join(r.Apps, ", "))
+				}
+			}
+			return others, ov.Current
+		}
+	}
 	m.DockerRoot = func(ctx context.Context) string {
 		out, err := docker.Run(ctx, "info", "--format", "{{.DockerRootDir}}")
 		if err != nil {
