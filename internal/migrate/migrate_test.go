@@ -125,6 +125,78 @@ func TestConvertKeepsUnsupportedKeysAndFixesRelativePaths(t *testing.T) {
 	}
 }
 
+// stubHost makes Convert see only the given paths, in time zone Europe/London.
+func stubHost(t *testing.T, existing ...string) {
+	t.Helper()
+	oldExists, oldTZ := pathExists, hostTimezone
+	t.Cleanup(func() { pathExists, hostTimezone = oldExists, oldTZ })
+	pathExists = func(p string) bool {
+		for _, e := range existing {
+			if p == e {
+				return true
+			}
+		}
+		return false
+	}
+	hostTimezone = func() string { return "Europe/London" }
+}
+
+func TestConvertFillsCasaOSVariables(t *testing.T) {
+	// The data lives under the store app id, not the generated project name.
+	stubHost(t, "/DATA/AppData/big-bear-immich/upload", "/DATA/AppData/big-bear-immich/pgdata")
+	c, err := Convert("testdata/apps/excellent_tanthep/docker-compose.yml", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.App.Name != "immich" || c.Project != "excellent_tanthep" || c.Mode != ModeStack {
+		t.Fatalf("got name %q project %q mode %q", c.App.Name, c.Project, c.Mode)
+	}
+	for _, want := range []string{
+		"source: /DATA/AppData/big-bear-immich/upload",
+		"/DATA/AppData/big-bear-immich/pgdata:/var/lib/postgresql/data",
+		"TZ: Europe/London",
+		"PUID: 1000",
+	} {
+		if !strings.Contains(c.App.Compose, want) {
+			t.Errorf("compose lacks %q:\n%s", want, c.App.Compose)
+		}
+	}
+	if strings.Contains(c.App.Compose, "$") {
+		t.Errorf("unfilled variable left:\n%s", c.App.Compose)
+	}
+
+	// With no data folders to go by, $AppID is the project, as CasaOS sets it.
+	stubHost(t)
+	c, err = Convert("testdata/apps/excellent_tanthep/docker-compose.yml", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(c.App.Compose, "/DATA/AppData/excellent_tanthep/upload") {
+		t.Errorf("want the project as $AppID:\n%s", c.App.Compose)
+	}
+}
+
+func TestFillCasaVarsLeavesOtherVariables(t *testing.T) {
+	stubHost(t)
+	got := string(fillCasaVars([]byte("a: $AppID/${AppID} $TZ_X $TZ ${PGID} $APPID $PUIDX"), "x"))
+	if want := "a: x/x $TZ_X Europe/London 1000 $APPID $PUIDX"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestNameFor(t *testing.T) {
+	for _, tc := range [][3]string{
+		{"Immich", "excellent_tanthep", "immich"},
+		{"Home Assistant", "big-bear-ha", "home-assistant"},
+		{"", "excellent_tanthep", "excellent_tanthep"},
+		{"相册", "photos", "photos"},
+	} {
+		if got := nameFor(tc[0], tc[1]); got != tc[2] {
+			t.Errorf("nameFor(%q, %q) = %q, want %q", tc[0], tc[1], got, tc[2])
+		}
+	}
+}
+
 func TestConvertBroken(t *testing.T) {
 	if _, err := Convert("testdata/apps/broken/docker-compose.yml", nil); err == nil {
 		t.Error("want error for invalid YAML")
@@ -203,8 +275,12 @@ func TestScan(t *testing.T) {
 	for _, c := range list {
 		got[c.Name] = c
 	}
-	if len(list) != 4 {
-		t.Fatalf("want 4 candidates, got %d: %+v", len(list), list)
+	if len(list) != 5 {
+		t.Fatalf("want 5 candidates, got %d: %+v", len(list), list)
+	}
+	// Both Immich installs are titled Immich, so each keeps its project name.
+	if got["excellent_tanthep"].Status != "ready" || got["immich"].Project != "immich" {
+		t.Errorf("duplicate titles: %+v", list)
 	}
 	if j := got["jellyfin"]; j.Status != "ready" || j.State != "running" || j.Mode != ModeApp {
 		t.Errorf("jellyfin = %+v", j)
@@ -412,4 +488,21 @@ func findCandidate(t *testing.T, m *Module, name string) Candidate {
 	}
 	t.Fatalf("%s not found", name)
 	return Candidate{}
+}
+
+func TestScanKeepsTheNameOfAnAlreadyMigratedApp(t *testing.T) {
+	m, _ := newTestModule(t, &fakeDocker{})
+	src := filepath.Join("testdata/apps", "jellyfin", "docker-compose.yml")
+	if err := m.writeRecord(Record{Name: "old-jellyfin", Source: src}); err != nil {
+		t.Fatal(err)
+	}
+	_, list, err := m.Scan(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range list {
+		if c.Source == src && (c.Name != "old-jellyfin" || c.Status != "migrated") {
+			t.Errorf("got %+v", c)
+		}
+	}
 }

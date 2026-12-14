@@ -143,14 +143,26 @@ func (m *Module) Scan(ctx context.Context) (found bool, list []Candidate, err er
 		if _, err := os.Stat(path); err != nil {
 			continue
 		}
-		list = append(list, m.inspect(ctx, path))
+		list = append(list, m.inspect(ctx, path, false))
+	}
+	// Two CasaOS apps with the same title would get the same name: keep
+	// their project names instead, which are unique.
+	count := map[string]int{}
+	for _, c := range list {
+		count[c.Name]++
+	}
+	for i, c := range list {
+		if count[c.Name] > 1 && c.Status != "error" {
+			list[i] = m.inspect(ctx, c.Source, true)
+		}
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].Name < list[j].Name })
 	return true, list, nil
 }
 
 // inspect converts one CasaOS app and works out whether it can be migrated.
-func (m *Module) inspect(ctx context.Context, path string) Candidate {
+// byProject names it after its compose project instead of its title.
+func (m *Module) inspect(ctx context.Context, path string, byProject bool) Candidate {
 	dirName := filepath.Base(filepath.Dir(path))
 	c := Candidate{Name: appName(dirName), Title: dirName, Source: path, Status: "ready", State: "none"}
 	conv, err := Convert(path, func(name string) bool {
@@ -160,6 +172,13 @@ func (m *Module) inspect(ctx context.Context, path string) Candidate {
 	if err != nil {
 		c.Status, c.Error = "error", err.Error()
 		return c
+	}
+	if byProject {
+		conv.App.Name = appName(conv.Project)
+	}
+	// An app migrated before keeps the name it was migrated under.
+	if rec, ok := m.recordFor(path); ok {
+		conv.App.Name = rec.Name
 	}
 	c.Name, c.Project, c.Services, c.Mode = conv.App.Name, conv.Project, conv.Services, conv.Mode
 	c.Title, c.Icon, c.Image, c.Warnings = conv.App.Title, conv.App.Icon, conv.App.Image, conv.Warnings
@@ -459,6 +478,21 @@ func (m *Module) record(name string) (Record, bool) {
 		return r, false
 	}
 	return r, true
+}
+
+// recordFor finds the migration record of a CasaOS compose file.
+func (m *Module) recordFor(source string) (Record, bool) {
+	if m.StateDir == "" {
+		return Record{}, false
+	}
+	files, _ := filepath.Glob(filepath.Join(m.StateDir, "*.json"))
+	for _, f := range files {
+		var r Record
+		if b, err := os.ReadFile(f); err == nil && json.Unmarshal(b, &r) == nil && r.Source == source && r.Name != "" {
+			return r, true
+		}
+	}
+	return Record{}, false
 }
 
 func (m *Module) writeRecord(r Record) error {

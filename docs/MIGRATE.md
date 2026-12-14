@@ -31,7 +31,19 @@ because both copies would want the same ports and container names.
 
 ## How apps are converted
 
-CasaOS saves each installed compose file with the variables already filled in, so the values are used exactly as they are.
+CasaOS saves each installed compose file with most values filled in, but it keeps `$AppID`, `$PUID`, `$PGID` and `$TZ`
+and sets them only when it runs the app. Procyon fills them in when it reads the file, so a path such as
+`/DATA/AppData/$AppID/pgdata` keeps pointing at the same folder:
+
+- `$AppID` is normally the compose project name. If the app's data folders exist under another name CasaOS knows (its
+  store app id, like `big-bear-immich`, or its folder name), that name is used, because the folders on disk decide.
+- `$PUID` and `$PGID` become `1000`, CasaOS's defaults, and `$TZ` becomes this server's time zone.
+
+Every other value is used exactly as it is.
+
+Each app is named after its title in the CasaOS dashboard (Immich becomes `immich`), because CasaOS gives some apps
+generated project names such as `excellent_tanthep`. If two apps share a title, or the title has no usable letters, the
+project name is used instead. An app that was already migrated keeps the name it was migrated under.
 
 - **Single-container apps** go through `store.ParseCompose` and become normal apps that you edit in the form. First,
   Procyon drops the keys CasaOS adds that have no effect: `cpu_shares`, the `icon` label, an empty `command` or

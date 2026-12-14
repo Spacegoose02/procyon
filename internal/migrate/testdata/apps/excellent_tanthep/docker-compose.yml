@@ -1,0 +1,29 @@
+name: excellent_tanthep
+services:
+  big-bear-immich:
+    container_name: immich-server
+    image: ghcr.io/immich-app/immich-server:v1.120.0
+    environment:
+      DB_HOSTNAME: immich-postgres
+      TZ: $TZ
+    ports:
+      - target: 2283
+        published: "2283"
+        protocol: tcp
+    volumes:
+      - type: bind
+        source: /DATA/AppData/$AppID/upload
+        target: /usr/src/app/upload
+  immich-postgres:
+    container_name: immich-postgres
+    image: tensorchord/pgvecto-rs:pg14-v0.2.0
+    environment:
+      PUID: ${PUID}
+    volumes:
+      - /DATA/AppData/${AppID}/pgdata:/var/lib/postgresql/data
+x-casaos:
+  main: big-bear-immich
+  port_map: "2283"
+  store_app_id: big-bear-immich
+  title:
+    en_us: Immich
