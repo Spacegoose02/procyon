@@ -1,12 +1,12 @@
 # Handoff
 
-_Last updated: 2026-12-14 (Check for updates on the dashboard and on each app card, with the version change; App data: Tidy up gathers CasaOS's /DATA/AppData and /srv/appdata into one folder with a health check and rollback, folder owners for non-root containers, and access for server users through ACLs; Stop and Restart on partly running and crash-looping apps; Network shares: mount SMB and NFS shares from a NAS or PC; folder picker and copy buttons on Shares; v0.5.2 released: Start all, Stop all and Update all on the dashboard, Baxter in the Assistant chat, and the Web UI port on the Networks page with a free-port fallback at startup)_
+_Last updated: 2026-12-14 (v0.5.3 released: App data (Tidy up into one folder, folder owners, access for server users), Network shares for SMB and NFS, a folder picker and copy buttons on Shares, Stop and Restart on partly running and crash-looping apps, and Check for updates on the dashboard and app cards with the version change)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next.
 
 ## Status
 
-**Released:** v0.5.2 (2026-12-14) with `procyon-linux-amd64`, `procyon-linux-arm64`, `install.sh` and
+**Released:** v0.5.3 (2026-12-14) with `procyon-linux-amd64`, `procyon-linux-arm64`, `install.sh` and
 `checksums.txt`. Servers update from **Settings → Updates**, `sudo procyon upgrade`, or by re-running the installer.
 
 **Docs site:** [notes.sgiu.net/procyon](https://notes.sgiu.net/procyon) is built from `docs/` on GitHub (README.md
@@ -14,7 +14,7 @@ is its Overview page, and every `docs/*.md` becomes a page). The web UI links to
 docs**) and **Settings → Help**; the address is `DOCS_URL` in `web/app.js` (also `Procyon.docsURL` for modules).
 New users start at [GETTING-STARTED](GETTING-STARTED.md).
 
-**Shipped since v0.2.1** (in v0.3.0, v0.4.0, v0.4.1, v0.5.0, v0.5.1 and v0.5.2):
+**Shipped since v0.2.1** (in v0.3.0, v0.4.0, v0.4.1, v0.5.0, v0.5.1, v0.5.2 and v0.5.3):
 - AI setup moved into Settings, with a Test connection button (PR 18).
 - App cards offer Stop for partly running and crash-looping apps, name the crash-looping container, and Doctor fails
   a multi-container app whose container crash loops (an app with no running container but one restarting no longer
@@ -159,14 +159,14 @@ download anonymously.
 ## Next actions
 
 - **Installer ISO:** it is released separately from Procyon (tags `iso-v*`; a Procyon `v*` tag doesn't rebuild it).
-  `iso-v2026.1` is out and installs the latest Procyon release on first boot, so it picks up v0.5.2 without a rebuild.
+  `iso-v2026.1` is out and installs the latest Procyon release on first boot, so it picks up v0.5.3 without a rebuild.
   Push a new `iso-v*` tag only when the ISO itself changes (see docs/ISO.md).
 1. On the CasaOS-migrated server: run Settings → App data → Tidy up into `/srv/appdata`, check each app afterwards,
    and add the admin's login under Access for server users. Fix owner should clear Trailmark's PermissionError.
 1. Help set up the NVIDIA server: install Procyon, check that the dashboard detects the GPU, and install
    Trailmark (NVIDIA) and an app using the NVIDIA option in the GPU picker.
-2. Check that the docs site picked up v0.5.2's pages (the new Bulk page for Start, Stop and Update all, Baxter in
-   Fun and AI, and the Web UI port in Networking) and its version badge says v0.5.2.
+2. Check that the docs site picked up v0.5.3's pages (the new App data and Network shares pages, and the folder
+   picker in Shares) and its version badge says v0.5.3.
 3. Widget endpoints inside the Spacegoose02 apps, then add `widget` blocks to their store templates.
 4. Try the reverse proxy on a real server: a public name with the HTTP challenge (port 80 forwarded), a name with
    the Cloudflare DNS challenge, and a `.lan` name with the CA trusted on a phone.
