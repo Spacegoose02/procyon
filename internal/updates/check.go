@@ -32,9 +32,13 @@ type Overview struct {
 	Settings  Settings  `json:"settings"`
 	LastCheck time.Time `json:"lastCheck,omitempty"`
 	NextAuto  time.Time `json:"nextAuto,omitempty"`
-	Checking  bool      `json:"checking"`
-	Batch     bool      `json:"batch"`
-	Apps      []AppView `json:"apps"`
+	// Cleanup is the last image cleanup; NextCleanup the next scheduled one.
+	Cleanup     *Cleanup  `json:"cleanup,omitempty"`
+	NextCleanup time.Time `json:"nextCleanup,omitempty"`
+	Cleaning    bool      `json:"cleaning"`
+	Checking    bool      `json:"checking"`
+	Batch       bool      `json:"batch"`
+	Apps        []AppView `json:"apps"`
 }
 
 // Overview lists every app with its last check result.
@@ -51,6 +55,10 @@ func (m *Module) Overview(ctx context.Context) (Overview, error) {
 	if c, err := parseSchedule(s.AutoSchedule); err == nil && c != nil {
 		o.NextAuto = c.Next(m.now())
 	}
+	if c, err := parseSchedule(s.CleanupSchedule); err == nil && c != nil {
+		o.NextCleanup = c.Next(m.now())
+	}
+	o.Cleanup, o.Cleaning = st.Cleanup, m.cleaning
 	for _, a := range list {
 		o.Apps = append(o.Apps, m.view(st, a, s))
 	}

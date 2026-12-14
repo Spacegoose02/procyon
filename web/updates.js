@@ -181,7 +181,7 @@
     const o = await load();
     const h = P.h;
     const busy = o.batch || o.apps.some((a) => a.busy);
-    if (busy || o.checking) poll = setTimeout(() => { if (location.hash.startsWith("#/updates")) P.route(); }, 3000);
+    if (busy || o.checking || o.cleaning) poll = setTimeout(() => { if (location.hash.startsWith("#/updates")) P.route(); }, 3000);
     const avail = o.apps.filter((a) => a.available);
 
     const run = async (btn, label, fn) => {
@@ -242,7 +242,7 @@
       ? h("table", { class: "up-table" }, h("thead", {}, h("tr", {}, h("th", {}, "App"), h("th", { class: "hide-sm" }, "Status"), h("th", { class: "hide-sm" }, "Automatic"), h("th", {}))), h("tbody", {}, rows))
       : h("div", { class: "empty" }, "No apps yet.");
 
-    view.replaceChildren(head, info, table, h("div", { class: "up-cards" }, settingsCard(o.settings, saveSettings), await historyCard()));
+    view.replaceChildren(head, info, table, h("div", { class: "up-cards" }, settingsCard(o.settings, saveSettings), cleanupCard(o, saveSettings, run), await historyCard()));
   };
 
   // Automatic update settings. Presets cover the usual choices; anything
@@ -283,6 +283,70 @@
         catch (ex) { err.textContent = ex.message; }
         e.target.disabled = false;
       } }, "Save")));
+  }
+
+  // Schedule presets shared by the cleanup card: off, daily or weekly at a
+  // time, or a cron expression.
+  function schedulePicker(expr, offLabel) {
+    const h = P.h;
+    const m = /^(\d{1,2}) (\d{1,2}) \* \* (\*|[0-6])$/.exec(expr || "");
+    let mode = !expr ? "off" : m ? (m[3] === "*" ? "daily" : "weekly") : "custom";
+    const hour = h("input", { type: "time", value: m ? `${m[2].padStart(2, "0")}:${m[1].padStart(2, "0")}` : "03:30", style: "max-width:140px" });
+    const day = h("select", { style: "max-width:160px" }, ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((d, i) =>
+      h("option", { value: String(i), selected: m ? m[3] === String(i) : i === 0 }, d)));
+    const cron = h("input", { value: mode === "custom" ? expr : "", placeholder: "30 3 * * 0" });
+    const dayL = h("label", { class: "hint" }, "Day", day), hourL = h("label", { class: "hint" }, "Time", hour), cronL = h("label", { class: "hint" }, "Cron expression", cron);
+    const row = h("div", { style: "display:flex;gap:10px;flex-wrap:wrap" }, dayL, hourL);
+    const sync = () => { row.classList.toggle("hidden", !["daily", "weekly"].includes(mode)); dayL.classList.toggle("hidden", mode !== "weekly"); cronL.classList.toggle("hidden", mode !== "custom"); };
+    const sel = h("select", { onchange: (e) => { mode = e.target.value; sync(); } },
+      [["off", offLabel], ["daily", "Every day"], ["weekly", "Every week"], ["custom", "Custom (cron)"]].map(([v, l]) => h("option", { value: v, selected: v === mode }, l)));
+    sync();
+    const value = () => {
+      const [hh, mm] = (hour.value || "03:30").split(":").map(Number);
+      return { off: "", daily: `${mm} ${hh} * * *`, weekly: `${mm} ${hh} * * ${day.value}`, custom: cron.value.trim() }[mode];
+    };
+    return { sel, row, cronL, value };
+  }
+
+  const size = (n) => {
+    const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0;
+    while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+    return i ? `${n.toFixed(1)} ${u[i]}` : `${n} B`;
+  };
+  const CLEAN_TRIGGER = { manual: "by hand", schedule: "on schedule", update: "after an update", assistant: "by the assistant" };
+
+  // Image cleanup: removes images no container uses, weekly and after
+  // updates, keeping the ones saved for a rollback.
+  function cleanupCard(o, save, run) {
+    const h = P.h, s = o.settings, c = o.cleanup;
+    const pick = schedulePicker(s.cleanupSchedule, "Never");
+    const after = h("input", { type: "checkbox", checked: s.cleanupAfterUpdate });
+    const err = h("p", { class: "err" });
+    const last = c
+      ? h("div", { class: "up-hist" }, h("div", {},
+          h("b", { class: c.error || (c.failed || []).length ? "failed" : "updated" }, c.error ? "Failed" : c.count ? `Freed ${c.freed >= 0 ? size(c.freed) : "space"}` : "Nothing to remove"),
+          " · ", h("span", { class: "muted" }, `${when(c.time)}, ${CLEAN_TRIGGER[c.trigger] || c.trigger}`),
+          c.removed && c.removed.length ? [" · ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); P.modal(`Removed ${when(c.time)}`, c.removed.join("\n") + (c.count > c.removed.length ? `\n… and ${c.count - c.removed.length} more` : "")); } }, "images")] : null,
+          h("div", { class: "muted" }, c.text)))
+      : h("p", { class: "muted" }, "Not run yet.");
+    return h("div", { class: "up-card", id: "image-cleanup" }, h("h3", {}, "Image cleanup"),
+      h("p", { class: "hint", style: "margin:0" }, "Updates leave the old images behind. Procyon removes images that no container uses, but keeps the ones saved for rolling back an update. Volumes and app data are never touched."),
+      h("label", { class: "up-switch hint" }, after, "Remove unused images after an update succeeds"),
+      h("label", { class: "hint" }, "Scheduled cleanup", pick.sel), pick.row, pick.cronL,
+      h("div", { class: "hint" }, s.cleanupSchedule && !zero(o.nextCleanup) ? `Next cleanup ${when(o.nextCleanup)}.` : "No scheduled cleanup."),
+      h("div", {}, h("div", { class: "hint", style: "margin-bottom:4px" }, "Last cleanup"), last),
+      err,
+      h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
+        h("button", { class: "btn primary", onclick: async (e) => {
+          err.textContent = ""; e.target.disabled = true;
+          try { await save({ ...s, cleanupSchedule: pick.value(), cleanupAfterUpdate: after.checked }); P.route(); }
+          catch (ex) { err.textContent = ex.message; }
+          e.target.disabled = false;
+        } }, "Save"),
+        h("button", { class: "btn", disabled: o.cleaning || o.batch, onclick: (e) => {
+          if (!confirm("Remove every image that no container uses? Images kept for rolling back an update stay. Apps and their data are not touched.")) return;
+          run(e.target, "Cleaning up…", async () => { const r = await P.api("POST", "/updates/cleanup"); P.toast(r.text); });
+        } }, o.cleaning ? "Cleaning up…" : "Clean up now")));
   }
 
   async function historyCard() {

@@ -58,7 +58,19 @@ func (m *Module) UpdateApp(ctx context.Context, name string) (string, error) {
 // aren't, it puts the previous images back and recreates the containers
 // again. The returned error is set when the app did not end up on a new
 // version (failed or rolled back). GetProgress follows it while it runs.
+// After a successful update, and so after the health check that could roll
+// it back, it removes unused images when the settings ask for it; the images
+// kept for a rollback by hand stay.
 func (m *Module) Update(ctx context.Context, name, trigger string) (Result, error) {
+	r, err := m.updateNamed(ctx, name, trigger)
+	if r.Outcome == "updated" {
+		m.cleanupAfterUpdate(ctx)
+	}
+	return r, err
+}
+
+// updateNamed is Update without the cleanup, for runs that update several apps.
+func (m *Module) updateNamed(ctx context.Context, name, trigger string) (Result, error) {
 	a, err := m.begin(name, trigger)
 	if err != nil {
 		return Result{}, err
@@ -76,10 +88,13 @@ func (m *Module) Start(name, trigger string) error {
 		return err
 	}
 	go func() {
-		defer m.release(name)
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 		defer cancel()
-		_, _ = m.update(ctx, *a, trigger)
+		r, _ := m.update(ctx, *a, trigger)
+		m.release(name)
+		if r.Outcome == "updated" {
+			m.cleanupAfterUpdate(ctx)
+		}
 	}()
 	return nil
 }
