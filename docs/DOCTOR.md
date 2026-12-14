@@ -49,9 +49,9 @@ restore it. Either way it moves into **Snoozed and ignored (N)**, a collapsed se
 row there says whether the finding is still a problem, a warning, or passing now, when a snooze ends, and has a
 **Restore** button.
 
-![Remind me later](screenshots/100-doctor-snooze.png)
+![Remind me later](screenshots/105-doctor-snooze.png)
 
-![Snoozed and ignored](screenshots/101-doctor-snoozed-ignored.png)
+![Snoozed and ignored](screenshots/106-doctor-snoozed-ignored.png)
 
 A snoozed or ignored finding:
 
