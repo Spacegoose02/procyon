@@ -142,6 +142,17 @@ if [ "${PROCYON_SAMBA:-1}" != "0" ]; then
   done
 fi
 
+# --- Network shares from other machines (Storage > Network shares) ------
+# SMB and NFS clients for mounting a NAS or PC under /mnt/remotes. Optional:
+# the page offers to install them if this fails. Skip with PROCYON_NETMOUNTS=0.
+if [ "${PROCYON_NETMOUNTS:-1}" != "0" ]; then
+  if [ ! -x /usr/sbin/mount.cifs ] && [ ! -x /sbin/mount.cifs ] || ! command -v smbclient >/dev/null || ! command -v showmount >/dev/null; then
+    say "Installing SMB and NFS clients for network shares"
+    apt-get install -y -qq --no-install-recommends cifs-utils nfs-common smbclient >/dev/null 2>&1 \
+      || warn "Couldn't install cifs-utils, nfs-common and smbclient. Storage > Network shares can install them later."
+  fi
+fi
+
 # --- Backups (restic + rclone, managed on the Backups page) --------------
 # restic does encrypted, deduplicated backups; rclone reaches SMB shares and
 # cloud storage. Both are plain Debian/Ubuntu packages, so re-running is safe.

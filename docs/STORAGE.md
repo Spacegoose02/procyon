@@ -158,6 +158,12 @@ using reports that it's in use.
 
 The **Mounts** tab lists real filesystems (disks, mergerfs, NFS, SMB, ...) with space used, and hides Docker and snap internals.
 
+## Network shares
+
+The **Network shares** tab mounts SMB and NFS shares from a NAS or another PC under `/mnt/remotes`. See
+[NETMOUNTS](NETMOUNTS.md). Other modules can add a tab to this page with
+`Procyon.storageTabs.push([id, label, render(body, reload)])`.
+
 ## API
 
 | Method | Path | |

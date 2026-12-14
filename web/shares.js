@@ -108,7 +108,9 @@
       h("span", {}, desc))));
     drawUsers();
     dialog(existing ? "Edit share " + existing.name : "Add share", () => [
-      field("Share name", h("input", { required: true, value: s.name, pattern: "[A-Za-z0-9][A-Za-z0-9_.\\-]*", maxlength: 64, placeholder: "Media", oninput: (e) => (s.name = e.target.value) }),
+      field("Share name", h("input", { required: true, value: s.name, pattern: "[A-Za-z0-9][A-Za-z0-9_.\\-]*", maxlength: 64, placeholder: "Media",
+        title: "Letters, digits, _ . - only, starting with a letter or digit. No spaces.",
+        oninput: (e) => { s.name = e.target.value; e.target.setCustomValidity(e.target.validity.patternMismatch ? `"${s.name}" can't be a share name: use letters, digits, _ . - only (no spaces), starting with a letter or digit. For example ${s.name.replace(/[^A-Za-z0-9_.-]+/g, "-").replace(/^[^A-Za-z0-9]+/, "") || "Media"}.` : ""); } }),
         "What people see on the network. Letters, digits, _ . -"),
       field("Folder", folderInput(s),
         existing ? "Type a path or pick one with Browse." : "Type a path or pick one with Browse. Created if it doesn't exist. Files already in it are never changed."),
@@ -173,6 +175,7 @@
       ...banners.map((b) => h("div", { class: "sh-banner" }, b)),
       h("p", { class: "muted" }, "Share folders on your network with SMB. Windows: open ", h("code", {}, `\\\\${host}`),
         " in File Explorer. macOS: Finder › Go › Connect to Server › ", h("code", {}, `smb://${host}`), ". Linux and phones: open the same smb:// address in the file manager. Each share below has copy buttons for its address."),
+      h("p", { class: "hint" }, "Want a folder from your NAS or another PC on this server? Mount it under ", h("a", { href: "#/storage/network" }, "Storage › Network shares"), "."),
       table([["Share"], ["Folder", "hide-sm"], ["Security", "hide-sm"], ["Access"], ["", "act"]], shareRows,
         "No shares yet. Add one to make a folder available on your network."),
       h("p", { class: "hint" }, `${ov.users.length} share user${ov.users.length === 1 ? "" : "s"}. Add users, change passwords and see each user's access on the `,

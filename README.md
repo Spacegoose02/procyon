@@ -28,6 +28,9 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
   no access, read-only or read/write per share, with Unraid's private, secure and public modes. Pick the folder
   by browsing your disks and mounts, and copy each share's address for Windows, macOS, Linux or a phone.
   See [docs/SHARES.md](docs/SHARES.md).
+- **Mount your NAS or another PC.** Find SMB and NFS servers on your network, list their shares, and mount one under
+  `/mnt/remotes` with a login that never touches a command line. Mounts come back at boot and are retried if the NAS
+  is off. See [docs/NETMOUNTS.md](docs/NETMOUNTS.md).
 - **Users like Unraid.** root is the admin and the only account that signs in to Procyon, with optional two-factor
   sign-in (authenticator app codes and recovery codes). Every other user is for file sharing, with a password and
   access per share. See [docs/USERS.md](docs/USERS.md).
@@ -144,6 +147,7 @@ The installer:
 | `PROCYON_VERSION` | `PROCYON_VERSION=v0.5.2` | Install a specific release |
 | `PROCYON_APPDATA` | `PROCYON_APPDATA=/mnt/pool/appdata` | Default folder for app data |
 | `PROCYON_SAMBA` | `PROCYON_SAMBA=0` | Don't install Samba (SMB shares) |
+| `PROCYON_NETMOUNTS` | `PROCYON_NETMOUNTS=0` | Don't install the SMB and NFS clients (Network shares) |
 | `PROCYON_BACKUPS` | `PROCYON_BACKUPS=0` | Don't install restic and rclone (Backups) |
 | `PROCYON_GITHUB_TOKEN` | a fine-grained read-only token | Only for installing from a private fork |
 | `--binary PATH` | `--binary ./bin/procyon` | Install a binary you built yourself |
@@ -267,7 +271,7 @@ the web UI links to them from the sidebar (**Help and docs**) and **Settings →
 - [App Store and sources](docs/STORE.md), [App Bundles](docs/BUNDLES.md), [Themes](docs/THEMES.md)
 - [Terminal and SSH](docs/TERMINAL.md), [Files](docs/FILES.md), [Logs](docs/LOGS.md)
 - [Reverse proxy and HTTPS](docs/PROXY.md), [Remote access (Tailscale, WireGuard)](docs/REMOTE.md)
-- [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Users and two-factor sign-in](docs/USERS.md), [Widgets](docs/WIDGETS.md), [Dashboard layouts](docs/LAYOUT.md)
+- [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Network shares (mount a NAS)](docs/NETMOUNTS.md), [Users and two-factor sign-in](docs/USERS.md), [Widgets](docs/WIDGETS.md), [Dashboard layouts](docs/LAYOUT.md)
 - [Migrate from CasaOS](docs/MIGRATE.md), [Registry logins](docs/REGISTRIES.md), [AI assistant](docs/AI.md)
 - [App updates and rollback](docs/UPDATES.md), [Start all, Stop all, Update all](docs/BULK.md)
 - [Monitoring and alerts](docs/MONITORING.md), [Notifications](docs/NOTIFICATIONS.md), [Doctor](docs/DOCTOR.md), [UPS](docs/UPS.md), [User Scripts](docs/SCRIPTS.md)

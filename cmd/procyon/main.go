@@ -38,6 +38,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/logs"
 	"github.com/Spacegoose02/procyon/internal/migrate"
 	"github.com/Spacegoose02/procyon/internal/monitor"
+	"github.com/Spacegoose02/procyon/internal/netmounts"
 	"github.com/Spacegoose02/procyon/internal/network"
 	"github.com/Spacegoose02/procyon/internal/notify"
 	"github.com/Spacegoose02/procyon/internal/plugins"
@@ -166,6 +167,10 @@ func serve() {
 	stor.Events = mon
 	go stor.RunSchedule(context.Background()) // SnapRAID sync and scrub
 	srv.Modules = append(srv.Modules, stor)
+	netMounts := netmounts.New(*data) // SMB and NFS shares from other machines
+	netMounts.Events = mon
+	go netMounts.Watch(context.Background())
+	srv.Modules = append(srv.Modules, netMounts)
 	userScripts := scripts.New(*data)
 	userScripts.PoolPath, userScripts.MountsFile = stor.PoolPath, stor.MountsFile
 	go userScripts.Start(context.Background()) // schedules, at boot, at pool start
