@@ -9,13 +9,17 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/Spacegoose02/procyon/internal/ai"
@@ -117,8 +121,9 @@ func serve() {
 	go netMod.RestoreAtBoot() // rebuild macvlan host access after a reboot
 	sharesMod := sharesModule(*data)
 	logsMod := logs.New()
+	envFile := env("PROCYON_ENV_FILE", "/etc/procyon/procyon.env")
 	backup := &configbackup.Module{
-		Dir: *data, EnvFile: env("PROCYON_ENV_FILE", "/etc/procyon/procyon.env"), Version: version,
+		Dir: *data, EnvFile: envFile, Version: version,
 		Apps: mgr, Networks: netMod, Shares: sharesMod, NeedsSetup: cfg.NeedsSetup, DockerReady: docker.Available,
 	}
 	go backup.ResumeAtBoot(context.Background()) // finish a restore after the restart
@@ -180,11 +185,26 @@ func serve() {
 	bulkMod.Notify = mon
 	bulkMod.Busy = func(name string) bool { p := upd.GetProgress(name); return p != nil && !p.Done }
 	srv.Modules = append(srv.Modules, bulkMod)
-	prx, err := proxy.New(*data, mgr, *listen)
+	// Open Procyon's port before anything else uses it. If it's taken (CasaOS
+	// came back, say), use the first free port from 8080 up like the
+	// installer does, instead of failing and restarting forever.
+	ln, addr, err := listenOrFallback(*listen)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if addr != *listen {
+		mon.Notify("warn", "procyon", "Procyon", fmt.Sprintf("Port %s was in use by another program, so Procyon's web UI is on port %s for now. Free the port and restart Procyon, or pick another port on the Networks page.", portStr(*listen), portStr(addr)))
+	}
+	netMod.WebPort = &network.WebPort{EnvFile: envFile, Addr: addr, Wanted: *listen, Restart: func() {
+		log.Print("web UI port changed, restarting")
+		os.Exit(0) // systemd starts Procyon again on the new port
+	}}
+	prx, err := proxy.New(*data, mgr, addr)
 	if err != nil {
 		log.Fatalf("loading proxy config: %v", err)
 	}
 	srv.Modules = append(srv.Modules, prx)
+	netMod.WebPort.Check = prx.PortUse
 	remoteMod := remoteModule(*data)
 	go remoteMod.RunLoop(context.Background()) // WireGuard back up after a reboot or a restore
 	srv.Modules = append(srv.Modules, remoteMod)
@@ -233,13 +253,49 @@ func serve() {
 	}
 	srv.Modules = append(srv.Modules, assistant)
 
-	log.Printf("SGIU Procyon %s listening on %s (data %s)", version, *listen, *data)
+	log.Printf("SGIU Procyon %s listening on %s (data %s)", version, addr, *data)
 	// The reverse proxy sits in front of everything: requests for a routed
 	// hostname go to that app, the rest to Procyon. It also opens the HTTPS
 	// port (and port 80, if Procyon itself is on another port).
-	hs := &http.Server{Addr: *listen, Handler: prx.Wrap(srv.Handler()), ReadHeaderTimeout: 10 * time.Second}
+	hs := &http.Server{Addr: addr, Handler: prx.Wrap(srv.Handler()), ReadHeaderTimeout: 10 * time.Second}
 	prx.Start(context.Background())
-	log.Fatal(hs.ListenAndServe())
+	log.Fatal(hs.Serve(ln))
+}
+
+// listenOrFallback opens addr. If its port is in use, it opens the first free
+// port of 8080, 8081-8099 and 18080-18099 instead (the installer's list).
+func listenOrFallback(addr string) (net.Listener, string, error) {
+	ln, err := net.Listen("tcp", addr)
+	if err == nil || !errors.Is(err, syscall.EADDRINUSE) {
+		return ln, addr, err
+	}
+	host, _, _ := net.SplitHostPort(addr)
+	var ports []int
+	for p := 8080; p <= 8099; p++ {
+		ports = append(ports, p)
+	}
+	for p := 18080; p <= 18099; p++ {
+		ports = append(ports, p)
+	}
+	for _, p := range ports {
+		a := net.JoinHostPort(host, strconv.Itoa(p))
+		if a == addr {
+			continue
+		}
+		if l, e := net.Listen("tcp", a); e == nil {
+			log.Printf("%s is in use; listening on %s instead", addr, a)
+			return l, a, nil
+		}
+	}
+	return nil, "", fmt.Errorf("listening on %s: %w (and no free port from 8080 up)", addr, err)
+}
+
+func portStr(addr string) string {
+	_, p, err := net.SplitHostPort(addr)
+	if err != nil {
+		return addr
+	}
+	return p
 }
 
 // funModule wires Baxter the mascot, celebrations and badges: Monitoring's

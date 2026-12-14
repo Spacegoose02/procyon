@@ -128,10 +128,43 @@ Look it up in your router, open it, log in and click Keep.
 
 Changing the server's subnet doesn't move macvlan networks. Recreate those with the new subnet.
 
+## Web UI port
+
+**Web UI port** in the Server network section shows the port Procyon's own web UI answers on. **Change** moves it,
+for example back to port 80 once CasaOS is gone, so you open Procyon at `http://<server>` with no port number.
+**80 (standard)** fills in port 80.
+
+![Web UI port](screenshots/115-web-port.png)
+
+1. Procyon checks the port: it must be free (port 80 is fine while Procyon's own reverse proxy holds it) and not the
+   proxy's HTTPS port (443 by default; HTTPS itself is set on the [Proxy](PROXY.md) page).
+2. It saves `PROCYON_LISTEN=:<port>` in `/etc/procyon/procyon.env`, keeping the rest of the file. The installer
+   reads that file, so re-running it or updating keeps the port.
+3. A second later Procyon restarts on the new port (systemd starts it again within a few seconds). Apps keep running.
+4. The page waits for Procyon to answer on the new port and opens it there. You stay signed in. If you came in over
+   HTTPS or an app hostname, the address doesn't change and the page just reloads.
+
+This needs Procyon installed with the installer. Without `/etc/procyon/procyon.env` (`make run`, a custom service),
+the page says so; start Procyon with `-listen` or `PROCYON_LISTEN` instead.
+
+**If the port is taken at startup** (CasaOS came back, or another program grabbed it), Procyon doesn't fail and
+restart over and over. It opens the first free port from 8080 up (8080 to 8099, then 18080 to 18099, the installer's
+list), logs a warning to Monitoring → Events (also sent as a notification), and the Networks page explains it.
+Free the port and restart Procyon, or pick another port.
+
+From a shell, the same change is:
+
+```bash
+sudo sed -i 's/^PROCYON_LISTEN=.*/PROCYON_LISTEN=:80/' /etc/procyon/procyon.env
+sudo systemctl restart procyon
+```
+
 ## AI tools
 
 `network_list` and `network_host_get` (read-only), plus `network_create`, `network_remove`, `network_host_set_dns` and
 `network_host_set_ipv4`, which need approval in the chat. `network_host_set_ipv4` uses the same confirm-or-revert.
+`network_web_port_get` (read-only) shows the web UI port, and `network_web_port_set` (asks first) moves it; Procyon
+restarts, which ends the chat.
 
 ## API
 
@@ -141,6 +174,8 @@ Changing the server's subnet doesn't move macvlan networks. Recreate those with 
 | PUT | /api/network/host | `{interface, ipv4?: {method: dhcp\|static, address, gateway}, dns?: [..]}`. `dns: []` means from DHCP. Returns `{pending}` for IP changes |
 | POST | /api/network/host/revert | undo the pending change now |
 | GET/POST | /api/network/host/confirm | no session needed. The page, then `{token}` with `X-Procyon: 1` |
+| GET | /api/network/webport | `{port, saved, fallback, canChange, reason, envFile}`. `port` is the port Procyon answers on now, `saved` the one in the settings file |
+| PUT | /api/network/webport | `{port}`. Checks the port, saves it and restarts Procyon a second later. Returns `{state, restarting: true}`; 400 `{error}` when the port is taken or reserved |
 
 ## Verified
 
