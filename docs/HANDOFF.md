@@ -97,7 +97,7 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 | Plugins: sources, review, install, update, settings, service proxy, AI tools | [PLUGINS](PLUGINS.md) | Quick Links example plugin in `plugins/`. Service plugins tested with a fake runner and a local HTTP service, not yet with a real image |
 | Dashboard widgets | [WIDGETS](WIDGETS.md) | No Spacegoose02 app serves widget JSON yet |
 | Dashboard layouts: move, resize, hide widgets; Compact, Comfy, TV mode; sidebar or top bar | [LAYOUT](LAYOUT.md) | Drag, resize, hide, reload and the phone layout checked in headless Chromium (mouse and touch emulation); not yet on a real phone or TV |
-| Migrate from CasaOS | [MIGRATE](MIGRATE.md) | Pull failures and retry tested with a fake docker CLI |
+| Migrate from CasaOS | [MIGRATE](MIGRATE.md) | Pull failures and retry tested with a fake docker CLI; `$AppID`/`$PUID`/`$PGID`/`$TZ` filled in and apps named by title, after a real Big Bear Immich migration lost its data paths |
 | Registry logins | [REGISTRIES](REGISTRIES.md) | Validation and the `docker login` call tested with a fake docker CLI; not yet against a real private registry |
 | AI assistant | [AI](AI.md) | Ollama or Claude. Every module registers tools |
 | Welcome wizard (server name, timezone, network check, storage, AI, starter apps) | [WELCOME](WELCOME.md) | Hostname and timezone changes run `hostnamectl`/`timedatectl`; checked in a sandbox without systemd, not yet on a real server |
@@ -126,7 +126,8 @@ download anonymously.
 - GPU passthrough on real NVIDIA, Intel or AMD hardware. An NVIDIA server is being set up next.
 - VM GPU passthrough (vfio-pci at boot, `update-grub` for the IOMMU) and `scripts/proxmox.sh` on a real Proxmox host.
 - The Racky image (`git.sgiu.net/underwood02/racky`), which the sandbox can't reach.
-- Migrating a real CasaOS box end to end.
+- Migrating a real CasaOS box end to end. A first real run (Big Bear Immich, copied from another server) found the
+  `$AppID` bug, now fixed; re-run it on a fresh copy to confirm.
 
 ## Next actions
 

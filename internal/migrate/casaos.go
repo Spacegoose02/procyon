@@ -61,12 +61,9 @@ func Convert(composePath string, hasVolume volumeExists) (*Converted, error) {
 	if err != nil {
 		return nil, err
 	}
-	var doc map[string]any
-	if err := yaml.Unmarshal(src, &doc); err != nil {
-		return nil, fmt.Errorf("reading %s: %v", composePath, err)
-	}
-	if doc == nil {
-		return nil, fmt.Errorf("%s is empty", composePath)
+	doc, err := readDoc(src, composePath)
+	if err != nil {
+		return nil, err
 	}
 	if p, err := filepath.Abs(composePath); err == nil {
 		composePath = p
@@ -82,6 +79,18 @@ func Convert(composePath string, hasVolume volumeExists) (*Converted, error) {
 		return nil, fmt.Errorf("compose project name %q is not valid", project)
 	}
 
+	// CasaOS keeps $AppID, $PUID, $PGID and $TZ in the saved file and sets
+	// them when it runs compose. Procyon doesn't, so fill them in now:
+	// otherwise /DATA/AppData/$AppID/x becomes /DATA/AppData/x.
+	if casaVarRe.Match(src) {
+		meta, _ := doc["x-casaos"].(map[string]any)
+		storeID, _ := meta["store_app_id"].(string)
+		appID := pickAppID(src, project, storeID, filepath.Base(dir))
+		if doc, err = readDoc(fillCasaVars(src, appID), composePath); err != nil {
+			return nil, err
+		}
+	}
+
 	svcs, _ := doc["services"].(map[string]any)
 	if len(svcs) == 0 {
 		return nil, errors.New("no services in the compose file")
@@ -95,8 +104,8 @@ func Convert(composePath string, hasVolume volumeExists) (*Converted, error) {
 	meta, _ := doc["x-casaos"].(map[string]any)
 	c := &Converted{Project: project, Services: names}
 	a := &c.App
-	a.Name = appName(project)
 	a.Title = localized(meta["title"])
+	a.Name = nameFor(a.Title, project)
 	a.Icon, _ = meta["icon"].(string)
 	a.Description = firstLine(localized(meta["tagline"]))
 	if a.Description == "" {
@@ -133,7 +142,7 @@ func Convert(composePath string, hasVolume volumeExists) (*Converted, error) {
 	}
 
 	if len(names) == 1 && len(named) == 0 {
-		if app, ok := asFormApp(doc, names[0], a); ok {
+		if app, ok := asFormApp(doc, names[0], project, a); ok {
 			c.App, c.Mode = *app, ModeApp
 			return c, nil
 		}
@@ -154,7 +163,7 @@ func Convert(composePath string, hasVolume volumeExists) (*Converted, error) {
 
 // asFormApp tries to express a single-service app as a normal Procyon app
 // through store.ParseCompose. It returns false when that would lose anything.
-func asFormApp(doc map[string]any, svcName string, meta *apps.App) (*apps.App, bool) {
+func asFormApp(doc map[string]any, svcName, project string, meta *apps.App) (*apps.App, bool) {
 	svc := doc["services"].(map[string]any)[svcName].(map[string]any)
 	// Drop keys CasaOS adds that change nothing for the user.
 	delete(svc, "cpu_shares")
@@ -169,7 +178,7 @@ func asFormApp(doc map[string]any, svcName string, meta *apps.App) (*apps.App, b
 			delete(svc, k)
 		}
 	}
-	if hn, _ := svc["hostname"].(string); hn == "" || hn == svcName || hn == meta.Name {
+	if hn, _ := svc["hostname"].(string); hn == "" || hn == svcName || hn == meta.Name || hn == project {
 		delete(svc, "hostname")
 	}
 	if nets, ok := doc["networks"].(map[string]any); ok && len(nets) <= 1 {
@@ -318,6 +327,95 @@ func unpinNetworks(doc map[string]any, project string) {
 			nets[key] = nil
 		}
 	}
+}
+
+func readDoc(src []byte, path string) (map[string]any, error) {
+	var doc map[string]any
+	if err := yaml.Unmarshal(src, &doc); err != nil {
+		return nil, fmt.Errorf("reading %s: %v", path, err)
+	}
+	if doc == nil {
+		return nil, fmt.Errorf("%s is empty", path)
+	}
+	return doc, nil
+}
+
+// casaVarRe matches the variables CasaOS sets when it runs an app's compose
+// file: $AppID or ${AppID}, and the same for PUID, PGID and TZ.
+var casaVarRe = regexp.MustCompile(`\$(?:\{(AppID|PUID|PGID|TZ)\}|(AppID|PUID|PGID|TZ)\b)`)
+
+// appIDPathRe finds host paths that use $AppID, such as /DATA/AppData/$AppID/config.
+var appIDPathRe = regexp.MustCompile(`/[^\s"':,\]}]*\$\{?AppID\}?[^\s"':,\]}]*`)
+
+// pathExists and hostTimezone look at this machine. Replaced in tests.
+var (
+	pathExists = func(p string) bool {
+		_, err := os.Stat(p)
+		return err == nil
+	}
+	hostTimezone = func() string {
+		if b, err := os.ReadFile("/etc/timezone"); err == nil && strings.TrimSpace(string(b)) != "" {
+			return strings.TrimSpace(string(b))
+		}
+		if l, err := os.Readlink("/etc/localtime"); err == nil {
+			if _, tz, ok := strings.Cut(l, "/zoneinfo/"); ok && tz != "" {
+				return tz
+			}
+		}
+		return "Etc/UTC"
+	}
+)
+
+// pickAppID works out what CasaOS set $AppID to. That is normally the
+// compose project, but the data folders decide: the candidate whose
+// $AppID paths exist on this machine wins, and the project wins a tie.
+func pickAppID(src []byte, candidates ...string) string {
+	paths := appIDPathRe.FindAllString(string(src), -1)
+	best, bestN := "", -1
+	seen := map[string]bool{}
+	for _, c := range candidates {
+		if c == "" || seen[c] {
+			continue
+		}
+		seen[c] = true
+		n := 0
+		for _, p := range paths {
+			if pathExists(string(fillCasaVars([]byte(p), c))) {
+				n++
+			}
+		}
+		if n > bestN {
+			best, bestN = c, n
+		}
+	}
+	return best
+}
+
+// fillCasaVars puts CasaOS's values in place of its variables. PUID and
+// PGID are CasaOS's defaults; TZ is this machine's time zone.
+func fillCasaVars(src []byte, appID string) []byte {
+	return casaVarRe.ReplaceAllFunc(src, func(m []byte) []byte {
+		switch strings.Trim(string(m), "${}") {
+		case "AppID":
+			return []byte(appID)
+		case "PUID", "PGID":
+			return []byte("1000")
+		case "TZ":
+			return []byte(hostTimezone())
+		}
+		return m
+	})
+}
+
+// nameFor picks the Procyon app name: the name the app had in the CasaOS
+// dashboard (its title), because CasaOS gives custom apps generated project
+// names such as excellent_tanthep. The project is the fallback when the
+// title has no usable letters.
+func nameFor(title, project string) string {
+	if n := appName(title); n != "app" && title != "" {
+		return n
+	}
+	return appName(project)
 }
 
 // appName turns a compose project name into a valid Procyon app name.
