@@ -151,5 +151,32 @@ func (m *Module) AITools() []ai.Tool {
 				}, nil
 			},
 		},
+		{
+			Name: "network_web_port_get",
+			Description: "Show the port Procyon's own web UI listens on, the port saved for the next restart, and why Procyon " +
+				"may be on another port (the one it was given was taken at startup, by CasaOS for example).",
+			Run: func(ctx context.Context, _ json.RawMessage) (any, error) { return m.webPortState(), nil },
+		},
+		{
+			Name: "network_web_port_set",
+			Description: "Move Procyon's own web UI to another port, e.g. 80 after removing CasaOS. Checks the port is free, " +
+				"saves it in /etc/procyon/procyon.env and restarts Procyon a second later, which ends this chat. Apps keep " +
+				"running. Tell the user the new address first (http://<server>:<port>, no port for 80).",
+			Schema: obj(map[string]any{
+				"port": map[string]any{"type": "integer", "description": "1 to 65535. 80 is the standard HTTP port."},
+			}, "port"),
+			Confirm: true,
+			Run: func(ctx context.Context, in json.RawMessage) (any, error) {
+				var p struct{ Port int }
+				if err := decode(in, &p); err != nil {
+					return nil, err
+				}
+				st, err := m.SetWebPort(p.Port)
+				if err != nil {
+					return nil, err
+				}
+				return map[string]any{"status": "saved; Procyon restarts on the new port in a second", "port": st.Saved}, nil
+			},
+		},
 	}
 }

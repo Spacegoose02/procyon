@@ -1,6 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-14 (folder picker and copy buttons on Shares; Start all, Stop all and Update all on the dashboard; v0.5.1 released: update progress dialog, automatic image cleanup, Doctor snooze and ignore, CasaOS migration fixes)_
+_Last updated: 2026-12-14 (folder picker and copy buttons on Shares; Web UI port on the Networks page, with a free-port fallback at startup; Start all, Stop all and Update all on the dashboard; v0.5.1 released: update progress dialog, automatic image cleanup, Doctor snooze and ignore, CasaOS migration fixes)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next.
 
@@ -62,6 +62,9 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
   per device, access enforced with iptables, brought back up at boot and after a configuration restore).
 - User Scripts: scripts written in the browser, run by hand, on a schedule, at server start or at pool start, with
   live output and logs of the last 10 runs.
+- Web UI port: **Networks → Web UI port** moves Procyon to another port (back to 80 after CasaOS) by saving
+  `PROCYON_LISTEN` in `/etc/procyon/procyon.env` and restarting; if the port is taken at startup, Procyon falls back
+  to the first free one from 8080 up and says so instead of restarting forever.
 - Install and migration reliability: the installer picks the first free port from 8080 up when port 80 is taken
   instead of stopping; the CasaOS migration downloads images before touching CasaOS, skips an app whose download
   fails (CasaOS untouched) and offers Retry; Registry logins in Settings for private images; sign-ins survive
@@ -98,7 +101,7 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 | Terminal, app consoles, SSH hosts | [TERMINAL](TERMINAL.md) | SSH needs `openssh-client` on the server |
 | Files | [FILES](FILES.md) | |
 | Logs and Problems | [LOGS](LOGS.md) | The journal needs systemd |
-| Networks | [NETWORKING](NETWORKING.md) | |
+| Networks | [NETWORKING](NETWORKING.md) | Web UI port: moved 8080 → 80 end to end in a dev container with a restart loop standing in for systemd (the page followed and stayed signed in), and the startup fallback when the saved port was taken |
 | Storage: disks, S.M.A.R.T., format, mounts, pool (mergerfs, system disk optional), parity (SnapRAID), cache with a mover | [STORAGE](STORAGE.md) | Fixture-tested; not yet on real disks. Next: per-share cache choice, rebuild a failed disk from the UI |
 | SMB shares | [SHARES](SHARES.md) | Tested against Samba 4 with smbclient. The folder picker (Browse…) and copy buttons were checked in a browser on desktop and at 390 × 844 |
 | Users (root admin, two-factor sign-in, share users) | [USERS](USERS.md) | Share users tested against Samba 4 with smbclient. Two-factor tested with RFC 6238 vectors and a browser sign-in; not yet with a real phone app |
@@ -224,8 +227,9 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 43–45 | Plugins (installed), plugin review before install, Quick Links plugin on the dashboard |
 | 61–62 | Doctor (with the Snoozed and ignored section open), Doctor on a phone, full page with Remind me later open (install an app, stop it with `docker kill -s SIGSEGV <name>` and set `"restart":"no"` so it shows a Fix; nginx ignores that signal, so mounting a broken config over `/etc/nginx/conf.d` also works). Snooze one finding with `POST /api/doctor/dismiss` |
 | 107–112 | Apps header with Start all, Stop all and Update all (scrolled to Apps), Start all running and finished (one app made to fail), Stop all confirm, Update all running, the Apps header on a phone. Seven apps where `immich` names `postgres` and `homeassistant` names `mosquitto` in their environment; a fake `docker` on `PATH` with a 1.2 s delay per start or stop, and `/api/updates` stubbed in Playwright for 111 |
+| 115 | Networks → Web UI port with Change open (element capture of the Server network section). Write `/etc/procyon/procyon.env` with `PROCYON_LISTEN=:8080` and run the dev server on `:8080`; to show a LAN address in the hint, point Chromium at the server with `--proxy-server=http://127.0.0.1:8080` and open `http://192.168.1.10:8080`. 12 shows the port too |
+| 116–117 | Shares folder picker (Browse… in Add share) on a desktop and on a phone. `/api/shares` and `/api/files/places` stubbed in Playwright (three shares, `user`, `disk1`, `disk2` as disks), with real folders under `/mnt/disk1/media`. 11 and 20 use the same stub |
 | 113–114 | Baxter in the Assistant chat: thinking, asking for approval, worried after a failed tool and dizzy on an error (a 2×2 sheet cropped from four captures), and a phone chat (390×844, cropped to 780 wide). Stub `POST /api/ai/chat` in Playwright (never answer for thinking; 502 for the error) and seed `procyon.ai.chat` in sessionStorage. 12 is the approval state |
-| 115–116 | Shares folder picker (Browse… in Add share) on a desktop and on a phone. `/api/shares` and `/api/files/places` stubbed in Playwright (three shares, `user`, `disk1`, `disk2` as disks), with real folders under `/mnt/disk1/media`. 11 and 20 use the same stub |
 | 105–106 | Doctor: Remind me later choices (element capture of the first `.doc-list`), the Snoozed and ignored section (element capture of `.doc-hidden`) |
 | 46–47 | Settings → Notifications with channels and recent deliveries, the add-channel dialog (email). Element captures of `#notifications` and `.nt-dlg`; see [NOTIFICATIONS](NOTIFICATIONS.md) |
 | 66–71 | App Bundles list, media server setup with Review, install in progress, installed with finishing steps, phone, a community bundle (Paperwork) with Review (Docker images present locally; run `smbd` for the share step; for 71, serve `store/` with `python3 -m http.server` and add it as a Procyon source) |

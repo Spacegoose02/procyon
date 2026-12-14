@@ -13,11 +13,11 @@ folder and the usual places (`/mnt`, `/srv`, `/home`), and you click through fol
 You can also type a path in the picker and press **Go**. Hidden folders (starting with `.`) aren't listed. A folder
 that doesn't exist yet is created when you save, so type the new name after picking its parent.
 
-![Choosing a share's folder](screenshots/115-share-folder-picker.png)
+![Choosing a share's folder](screenshots/116-share-folder-picker.png)
 
 The picker on a phone:
 
-<img src="screenshots/116-phone-share-folder-picker.png" alt="Folder picker on a phone" width="300">
+<img src="screenshots/117-phone-share-folder-picker.png" alt="Folder picker on a phone" width="300">
 
 The picker is `Procyon.pickFolder(start)` in `web/files.js`, built on the Files API (`/api/files/places` and
 `/api/files/list`), so other pages that take a folder can use it too.
