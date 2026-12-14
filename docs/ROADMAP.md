@@ -54,7 +54,8 @@ Each step ships something usable on its own.
   [Getting started](GETTING-STARTED.md) guide. Next: a demo server or a short video tour.
 - **Install and migration reliability (done):** the installer picks a free port when 80 is taken, the CasaOS migration
   skips an app whose image download fails and lets you retry it, registry logins for private images
-  ([REGISTRIES](REGISTRIES.md)), and sign-ins that survive restarts.
+  ([REGISTRIES](REGISTRIES.md)), and sign-ins that survive restarts. After migrating, **Networks → Web UI port**
+  moves Procyon back to port 80 ([NETWORKING](NETWORKING.md#web-ui-port)).
 - **Welcome wizard** after the first password: server name, timezone, network check, storage, AI assistant and
   starter apps. **Done**, see [WELCOME](WELCOME.md).
 - **Phone layout:** every page works on a phone (a drawer menu, touch-sized controls), and Procyon installs as an

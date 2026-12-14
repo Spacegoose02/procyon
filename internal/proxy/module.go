@@ -686,3 +686,18 @@ func (m *Module) Renew(ctx context.Context, host string) error {
 
 // Listeners reports the ports the proxy and Procyon listen on (for Doctor).
 func (m *Module) Listeners() map[string]ListenerStatus { return m.listenerStatus() }
+
+// PortUse reports whether Procyon already holds port through the proxy (its
+// port 80 handover), or why Procyon's web UI can't move there.
+func (m *Module) PortUse(port int) (ours bool, conflict string) {
+	s := m.Settings()
+	if port == s.HTTPSPort {
+		return false, fmt.Sprintf("port %d is the reverse proxy's HTTPS port. Pick another port, or change the HTTPS port on the Proxy page first", port)
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if l := m.listeners["http"]; l != nil && l.err == nil && portOf(l.addr) == port {
+		return true, ""
+	}
+	return false, ""
+}
