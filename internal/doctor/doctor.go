@@ -207,6 +207,14 @@ type Module struct {
 	// snoozing and ignoring.
 	Dir string
 
+	// AppDataOwners lists app data folders root owns while their container
+	// runs as another user, FixAppDataOwner fixes one, and AppDataSplit
+	// lists app data folders other than the current one that apps use
+	// (internal/appdata).
+	AppDataOwners   func(ctx context.Context) ([]OwnerProblem, error)
+	FixAppDataOwner func(ctx context.Context, path string) (string, error)
+	AppDataSplit    func(ctx context.Context) (others []string, current string)
+
 	mu        sync.Mutex
 	dismissMu sync.Mutex
 	last      *Report
@@ -233,7 +241,7 @@ func (m *Module) checkers() []checker {
 	return []checker{
 		m.checkDocker, m.checkApps, m.checkPorts, m.checkDiskSpace, m.checkSmart, m.checkPool,
 		m.checkBackups, m.checkDNS, m.checkInternet, m.checkTime, m.checkMemory, m.checkUnits,
-		m.checkCerts, m.checkUPS, m.checkUpdate,
+		m.checkCerts, m.checkUPS, m.checkUpdate, m.checkAppData,
 	}
 }
 

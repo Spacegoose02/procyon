@@ -172,3 +172,25 @@ func TestImages(t *testing.T) {
 		t.Fatalf("%v", got)
 	}
 }
+
+func TestHostPathsAndRepoint(t *testing.T) {
+	a := App{Name: "x", Image: "x", Volumes: []Volume{{Host: "/DATA/AppData/x/config", Container: "/config"}, {Host: "/DATA/AppData/x2", Container: "/b"}, {Host: "/mnt/media", Container: "/media"}}}
+	if got := a.HostPaths(); strings.Join(got, ",") != "/DATA/AppData/x/config,/DATA/AppData/x2,/mnt/media" {
+		t.Fatalf("paths %v", got)
+	}
+	b := a.Repoint("/DATA/AppData/x", "/srv/appdata/x")
+	if b.Volumes[0].Host != "/srv/appdata/x/config" || b.Volumes[1].Host != "/DATA/AppData/x2" || a.Volumes[0].Host != "/DATA/AppData/x/config" {
+		t.Fatalf("repoint %+v (orig %+v)", b.Volumes, a.Volumes)
+	}
+
+	s := App{Name: "s", Compose: "services:\n  db:\n    image: postgres\n    volumes:\n      - /DATA/AppData/imm/pg:/var/lib/postgresql/data\n      - type: bind\n        source: \"/DATA/AppData/imm\"\n        target: /x\n      - /DATA/AppData/immich2:/y\n      - named:/z\n    environment:\n      UPLOAD: /DATA/AppData/imm/up\n"}
+	if got := s.HostPaths(); strings.Join(got, ",") != "/DATA/AppData/imm,/DATA/AppData/imm/pg,/DATA/AppData/immich2" {
+		t.Fatalf("stack paths %v", got)
+	}
+	r := s.Repoint("/DATA/AppData/imm", "/srv/appdata/imm")
+	for _, want := range []string{"- /srv/appdata/imm/pg:/var", `source: "/srv/appdata/imm"`, "/DATA/AppData/immich2:/y", "UPLOAD: /srv/appdata/imm/up"} {
+		if !strings.Contains(r.Compose, want) {
+			t.Fatalf("missing %q in\n%s", want, r.Compose)
+		}
+	}
+}

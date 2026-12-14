@@ -1,6 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-14 (Network shares: mount SMB and NFS shares from a NAS or PC; folder picker and copy buttons on Shares; v0.5.2 released: Start all, Stop all and Update all on the dashboard, Baxter in the Assistant chat, and the Web UI port on the Networks page with a free-port fallback at startup)_
+_Last updated: 2026-12-14 (App data: Tidy up gathers CasaOS's /DATA/AppData and /srv/appdata into one folder with a health check and rollback, folder owners for non-root containers, and access for server users through ACLs; Network shares: mount SMB and NFS shares from a NAS or PC; folder picker and copy buttons on Shares; v0.5.2 released: Start all, Stop all and Update all on the dashboard, Baxter in the Assistant chat, and the Web UI port on the Networks page with a free-port fallback at startup)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next.
 
@@ -84,6 +84,11 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
   reverse after a confirm that lets you keep some running, and Update all reuses App Updates with a per-app list and
   each app's update dialog. Runs happen on the server with live progress; `apps_start_all`, `apps_stop_all` and
   `apps_bulk_status` tools.
+- App data (Settings → App data, see [APPDATA](APPDATA.md)): Tidy up gathers every app's folders into one app data
+  folder (a preview, then per app: stop, rename or copy, repoint, start, health check, roll back on failure; originals
+  of copies kept until removed), new installs give the folders they create to the user the container runs as, Fix
+  owner for root-owned folders (also a Doctor check), and server users who get read or read and write access to all
+  app data through inherited ACLs (private files and PostgreSQL folders excluded). The installer now installs `acl`.
 - Themes (Settings → Appearance): Procyon, Light, Modern and a retro pack (Phosphor, Wasteland, Reactor, Civil
   Defense, 8-Bit Arcade, Atomic Age). A theme is twelve hex colors, a font name and effect names (scanlines, glow,
   pixel, square, grain, caps, hazard), checked on the server and in the browser, so a shared theme can't inject CSS.
@@ -94,6 +99,7 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 
 | Feature | Docs | Notes |
 |---|---|---|
+| App data: one folder (tidy-up), folder owners, access for server users | [APPDATA](APPDATA.md) | Moves, rollback, owners and ACL rules unit-tested with real folders and a fake app manager (rename and `cp -a`); the UI checked in headless Chromium on desktop and at 390 × 844 with the API stubbed. Not yet run against real Docker apps or on a server with two disks |
 | Getting started guide and docs site links | [GETTING-STARTED](GETTING-STARTED.md) | Docs site built from `docs/` on GitHub |
 | Docker app manager, GPU picker, installer, self-upgrade | [ARCHITECTURE](ARCHITECTURE.md), [TEMPLATES](TEMPLATES.md) | v0.1 |
 | App Store and sources | [STORE](STORE.md) | 21 Procyon Community templates, about 450 apps across the sources |
@@ -149,6 +155,8 @@ download anonymously.
 - **Installer ISO:** it is released separately from Procyon (tags `iso-v*`; a Procyon `v*` tag doesn't rebuild it).
   `iso-v2026.1` is out and installs the latest Procyon release on first boot, so it picks up v0.5.2 without a rebuild.
   Push a new `iso-v*` tag only when the ISO itself changes (see docs/ISO.md).
+1. On the CasaOS-migrated server: run Settings → App data → Tidy up into `/srv/appdata`, check each app afterwards,
+   and add the admin's login under Access for server users. Fix owner should clear Trailmark's PermissionError.
 1. Help set up the NVIDIA server: install Procyon, check that the dashboard detects the GPU, and install
    Trailmark (NVIDIA) and an app using the NVIDIA option in the GPU picker.
 2. Check that the docs site picked up v0.5.2's pages (the new Bulk page for Start, Stop and Update all, Baxter in
@@ -235,6 +243,7 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 115 | Networks → Web UI port with Change open (element capture of the Server network section). Write `/etc/procyon/procyon.env` with `PROCYON_LISTEN=:8080` and run the dev server on `:8080`; to show a LAN address in the hint, point Chromium at the server with `--proxy-server=http://127.0.0.1:8080` and open `http://192.168.1.10:8080`. 12 shows the port too |
 | 116–117 | Shares folder picker (Browse… in Add share) on a desktop and on a phone. `/api/shares` and `/api/files/places` stubbed in Playwright (three shares, `user`, `disk1`, `disk2` as disks), with real folders under `/mnt/disk1/media`. 11 and 20 use the same stub |
 | 118–120 | Storage → Network shares with three remotes (mounted SMB, mounted read-only NFS, an unmounted guest share), Add a network share after Find servers and List shares, and the list on a phone. `GET /api/netmounts`, `/api/netmounts/scan` and `/api/netmounts/browse` stubbed in Playwright. 11 was retaken for the Shares page's new hint |
+| 121–124 | Settings → App data (element capture of `#appdata`), the Tidy up preview, Tidy up finished with one group rolled back, and the section on a phone. `/api/appdata`, `/api/appdata/owners`, `/api/appdata/plan` and `/api/appdata/tidy` stubbed in Playwright: `/srv/appdata` with three apps, `/DATA/AppData` with four, Trailmark's data folder owned by root |
 | 105–106 | Doctor: Remind me later choices (element capture of the first `.doc-list`), the Snoozed and ignored section (element capture of `.doc-hidden`) |
 | 46–47 | Settings → Notifications with channels and recent deliveries, the add-channel dialog (email). Element captures of `#notifications` and `.nt-dlg`; see [NOTIFICATIONS](NOTIFICATIONS.md) |
 | 66–71 | App Bundles list, media server setup with Review, install in progress, installed with finishing steps, phone, a community bundle (Paperwork) with Review (Docker images present locally; run `smbd` for the share step; for 71, serve `store/` with `python3 -m http.server` and add it as a Procyon source) |

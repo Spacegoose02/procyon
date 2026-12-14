@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/Spacegoose02/procyon/internal/ai"
+	appdatamod "github.com/Spacegoose02/procyon/internal/appdata"
 	"github.com/Spacegoose02/procyon/internal/apps"
 	"github.com/Spacegoose02/procyon/internal/backups"
 	"github.com/Spacegoose02/procyon/internal/bulk"
@@ -190,6 +191,17 @@ func serve() {
 	bulkMod.Notify = mon
 	bulkMod.Busy = func(name string) bool { p := upd.GetProgress(name); return p != nil && !p.Done }
 	srv.Modules = append(srv.Modules, bulkMod)
+	// App data: one folder for all app data (tidy-up), folder owners that
+	// match the container's user, and users who can open all app data.
+	appData := appdatamod.New(*data, mgr)
+	appData.Root = func() string { return cfg.Get().AppDataRoot }
+	appData.SetRoot = func(p string) error { return cfg.Update(p, "") }
+	appData.Healthy = upd.WaitHealthy
+	appData.Busy = bulkMod.Busy
+	appData.Notify = mon
+	mgr.NewFolders = appData.NewFolders
+	go appData.Run(context.Background())
+	srv.Modules = append(srv.Modules, appData)
 	// Open Procyon's port before anything else uses it. If it's taken (CasaOS
 	// came back, say), use the first free port from 8080 up like the
 	// installer does, instead of failing and restarting forever.
@@ -223,7 +235,7 @@ func serve() {
 	plug := plugins.New(*data, func() string { return cfg.Get().AppDataRoot })
 	go plug.StartServices(context.Background()) // e.g. after a configuration restore
 	srv.Modules = append(srv.Modules, plug)
-	doc := doctorModule(doctorDeps{apps: mgr, mon: mon, stor: stor, backups: backupsMod, proxy: prx, logs: logsMod, ups: upsMod, version: version, dir: *data})
+	doc := doctorModule(doctorDeps{appData: appData, apps: mgr, mon: mon, stor: stor, backups: backupsMod, proxy: prx, logs: logsMod, ups: upsMod, version: version, dir: *data})
 	go doc.Loop(context.Background(), 3*time.Minute, 6*time.Hour) // checks in the background; problems go to Monitoring → Events
 	srv.Modules = append(srv.Modules, doc)
 	funMod.Health = func() (int, int, bool) {

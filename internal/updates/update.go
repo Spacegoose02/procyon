@@ -599,3 +599,11 @@ func (m *Module) containers(ctx context.Context, name string) ([]container, erro
 	}
 	return res, nil
 }
+
+// WaitHealthy watches an app's containers like the check after an update:
+// after a settle time every container must be running (and healthy, if it
+// has a health check) or have finished cleanly, with no restarts. App data
+// tidy-up uses it after moving an app's folders.
+func (m *Module) WaitHealthy(ctx context.Context, name string, wait time.Duration) (bool, string) {
+	return m.waitHealthy(ctx, name, wait)
+}

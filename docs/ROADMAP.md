@@ -111,6 +111,11 @@ Each step ships something usable on its own.
   an explicit "start after" setting per app for references Procyon can't see, and waiting for a dependency's health
   check before starting the next app.
 
+## App data (done)
+- One app data folder for all apps (tidy-up with a preview, health check and rollback), folder owners that match the
+  container's user, and access for server users through inherited ACLs (see [APPDATA](APPDATA.md)). Next: offer to
+  update backup sources and shares that name a moved folder, and a tidy-up for folders outside the app data folders.
+
 ## Later
 - Container resource limits and health in the UI.
 - Reverse proxy follow-ups: wildcard certificates, more DNS providers than Cloudflare, and an optional Procyon login

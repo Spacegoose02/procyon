@@ -57,6 +57,10 @@ project name is used instead. An app that was already migrated keeps the name it
   - Network names like `<project>_default` are unpinned, so the new project creates its own.
   - Relative bind paths are made absolute against the CasaOS app folder.
 
+Migrated apps keep using their folders in `/DATA/AppData`, so after a migration app data is in two places: CasaOS's
+folder and Procyon's `/srv/appdata`. **Settings → App data → Tidy up** gathers it in one folder afterwards (see
+[APPDATA](APPDATA.md)).
+
 Use **Preview** on a card to see the exact app or compose file before migrating.
 
 ## API

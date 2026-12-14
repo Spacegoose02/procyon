@@ -23,7 +23,13 @@ type Manager struct {
 	// Updater, when set, runs the "update" action instead of a plain pull
 	// and up (internal/updates sets it: health check and rollback).
 	Updater func(ctx context.Context, name string) (string, error)
-	mu      sync.Mutex
+	// NewFolders, when set, runs after an install or edit that created host
+	// folders and started the app. It gives the folders a sensible owner
+	// (the user the container runs as) and the app data access list
+	// (internal/appdata sets it). It returns true when the app should be
+	// restarted to pick up the change.
+	NewFolders func(ctx context.Context, a *App, created []string) bool
+	mu         sync.Mutex
 }
 
 // Status combines an app definition with its live container state.
@@ -138,11 +144,13 @@ func (m *Manager) Save(ctx context.Context, a *App, create bool) (string, error)
 	}
 	// Make sure host folders exist so Docker doesn't create them as root-owned
 	// surprises, and so missing parent paths don't fail the start.
+	var created []string
 	for _, v := range a.volumesToCreate() {
 		if _, err := os.Stat(v.Host); errors.Is(err, os.ErrNotExist) {
 			if err := os.MkdirAll(v.Host, 0o755); err != nil {
 				return "", fmt.Errorf("creating %s: %w", v.Host, err)
 			}
+			created = append(created, v.Host)
 		}
 	}
 	if err := os.MkdirAll(m.appDir(a.Name), 0o755); err != nil {
@@ -160,6 +168,9 @@ func (m *Manager) Save(ctx context.Context, a *App, create bool) (string, error)
 		return "", err
 	}
 	out, err := docker.Compose(ctx, ProjectName(a.Name), m.composeFile(a.Name), "up", "-d", "--pull", "missing", "--remove-orphans")
+	if err == nil && len(created) > 0 && m.NewFolders != nil && m.NewFolders(ctx, a, created) {
+		_, _ = docker.Compose(ctx, ProjectName(a.Name), m.composeFile(a.Name), "restart")
+	}
 	if err != nil && create {
 		// Roll back a failed first install so the user can just fix and retry.
 		_, _ = docker.Compose(ctx, ProjectName(a.Name), m.composeFile(a.Name), "down")
@@ -175,6 +186,30 @@ func (m *Manager) Save(ctx context.Context, a *App, create bool) (string, error)
 		}
 	}
 	return out, err
+}
+
+// SaveDefinition validates and writes app.json and compose.yaml without
+// touching the containers. The caller recreates them (App data tidy-up
+// moves folders while the app is stopped, then starts it).
+func (m *Manager) SaveDefinition(a *App) error {
+	a.Normalize()
+	if err := a.Validate(); err != nil {
+		return err
+	}
+	compose, err := a.RenderCompose(gpu.Detect().AMDCompute)
+	if err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, err := os.Stat(m.appFile(a.Name)); err != nil {
+		return ErrNotFound
+	}
+	js, _ := json.MarshalIndent(a, "", "  ")
+	if err := writeAtomic(m.appFile(a.Name), js); err != nil {
+		return err
+	}
+	return writeAtomic(m.composeFile(a.Name), compose)
 }
 
 // Action runs start, stop, restart or update on an app.
