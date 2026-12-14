@@ -251,18 +251,23 @@ async function dashboard(view) {
     ...blocks.filter((b) => !b.id.startsWith("stat-") && b.node).map((b) => b.node));
 }
 
+// An app counts as up while any of its containers runs, is paused, or crash
+// loops: those all need a Stop button, not Start. Same as bulk.Eligible.
+const ACTIVE = ["running", "partial", "restarting", "paused"];
+const STATE_LABEL = { partial: "partly running", restarting: "crash looping" };
 function appCard(a) {
-  const running = a.state === "running";
+  const running = ACTIVE.includes(a.state);
+  const loop = (a.restarting || []).length > 0;
   const host = a.ipv4 || location.hostname;
   const open = a.webuiPort ? `${location.protocol}//${host}:${a.webuiPort}${a.webuiPath || ""}` : null;
   const act = (action, label, cls = "") => h("button", { class: "btn sm " + cls, onclick: (e) => doAction(e.target, a.name, action, label) }, label);
   return h("div", { class: "card" },
     h("div", { class: "card-top" }, icon(a.icon), h("div", {}, h("h3", {}, a.title || a.name), h("div", { class: "sub" }, a.image))),
-    h("div", {}, h("span", { class: "pill " + a.state }, a.state), " ",
+    h("div", {}, h("span", { class: "pill " + a.state, title: loop ? "Docker keeps restarting " + a.restarting.join(", ") + ". Check the logs." : "" }, STATE_LABEL[a.state] || a.state), " ",
       ...Procyon.appBadges.map((fn) => { try { const b = fn(a); return b ? [b, " "] : null; } catch (e) { console.error(e); return null; } }),
       h("span", { class: "muted", style: "font-size:12px" }, a.status)),
     h("div", { class: "actions" },
-      open && running ? h("a", { class: "btn sm primary", href: open, target: "_blank", rel: "noopener" }, "Open") : null,
+      open && (a.state === "running" || a.state === "partial") ? h("a", { class: "btn sm primary", href: open, target: "_blank", rel: "noopener" }, "Open") : null,
       running ? act("stop", "Stop") : act("start", "Start"), act("restart", "Restart"),
       // updates.js shows the update in a dialog with live progress.
       Procyon.updateDialog ? h("button", { class: "btn sm", onclick: () => Procyon.updateDialog(a) }, "Update") : act("update", "Update"),

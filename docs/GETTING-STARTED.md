@@ -60,6 +60,13 @@ You can skip this and keep everything on the system disk to start.
 Each app gets a card on the dashboard with buttons to open, stop, update, edit and see its logs. Removing an app never
 deletes its data folders.
 
+The pill on the card shows the app's state. An app with several containers shows **partly running** when only some
+of them run, and the status text names any container that keeps crashing and restarting (**crash looping**). The card
+offers **Stop** whenever any of the app's containers runs, crash loops or is paused, so a half-broken app can always
+be stopped.
+
+![A partly running app with a crash-looping container](screenshots/121-partly-running-app.png)
+
 ## 6. Share folders on your network
 
 Open **Shares** to share folders over SMB (Windows, macOS and Linux file sharing), and **Users** to add people with

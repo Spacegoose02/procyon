@@ -23,7 +23,8 @@ channels pick it up.
 
 ## Stop all
 
-**Stop all** asks first. It lists every running app, ticked, in the order they will stop. Untick the apps you want to
+**Stop all** asks first. It lists every running app, ticked, including apps that are only partly running or crash
+looping, in the order they will stop. Untick the apps you want to
 keep running (Pi-hole or a VPN, say). Procyon remembers the apps you unticked, in this browser, and leaves them
 unticked next time.
 
