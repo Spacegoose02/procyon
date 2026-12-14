@@ -27,8 +27,12 @@
 .sh-seg button{background:none;border:0;color:var(--muted);padding:5px 10px;font:inherit;font-size:12px;cursor:pointer}
 .sh-seg button+button{border-left:1px solid var(--line)}.sh-seg button.on{background:var(--sel);color:var(--text)}
 .sh-seg button:disabled{cursor:not-allowed;opacity:.5}
+.sh-folder{display:flex;gap:6px}.sh-folder input{flex:1;min-width:0}
+.sh-links{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.sh-copy{background:none;border:1px solid var(--line);border-radius:6px;color:var(--muted);font:inherit;font-size:11px;padding:2px 6px;cursor:pointer}.sh-copy:hover{color:var(--text)}
+.sh-sm{display:none}
 .sh-chk{display:flex;gap:6px;align-items:center}.sh-chk input{width:auto}
-@media(max-width:760px){.sh-sec{grid-template-columns:1fr}.sh-table .hide-sm{display:none}}
+@media(max-width:760px){.sh-sec{grid-template-columns:1fr}.sh-table td{padding:10px 8px}.sh-table td.act .btn{display:block;margin:3px 0 3px auto}.sh-table .pill.sh-sm{display:inline-block;margin-top:4px}.sh-table .hide-sm{display:none}}
 `;
   document.head.append(Object.assign(document.createElement("style"), { textContent: css }));
 
@@ -57,6 +61,32 @@
   }
   const field = (label, input, hint) => P.h("label", { class: "hint" }, label, input, hint ? P.h("div", { class: "hint", style: "margin-top:4px" }, hint) : null);
 
+  // Folder text box plus a Browse button that opens the Files folder picker.
+  function folderInput(s) {
+    const h = P.h;
+    const inp = h("input", { required: true, value: s.path, placeholder: "/srv/media", spellcheck: "false", autocapitalize: "off", oninput: (e) => (s.path = e.target.value) });
+    const browse = P.pickFolder ? h("button", { class: "btn", type: "button", onclick: async (e) => {
+      e.preventDefault();
+      const p = await P.pickFolder(inp.value);
+      if (p) { inp.value = s.path = p; inp.focus(); }
+    } }, "Browse…") : null;
+    return h("div", { class: "sh-folder" }, inp, browse);
+  }
+
+  // Copy works on plain-http LAN pages too, where navigator.clipboard is missing.
+  async function copy(text) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
+      else {
+        const t = P.h("textarea", { style: "position:fixed;opacity:0" }); t.value = text;
+        document.body.append(t); t.select(); const ok = document.execCommand("copy"); t.remove();
+        if (!ok) throw new Error("copy failed");
+      }
+      P.toast("Copied " + text);
+    } catch { P.toast("Couldn't copy. Select the address instead.", true); }
+  }
+  const copyBtn = (text, label) => P.h("button", { class: "sh-copy", type: "button", title: "Copy " + text, onclick: () => copy(text) }, label);
+
   function shareDialog(ov, existing, reload) {
     const h = P.h;
     const s = existing ? structuredClone(existing) : { name: "", path: "", comment: "", security: "private", hidden: false, access: {}, forceUser: "" };
@@ -80,8 +110,8 @@
     dialog(existing ? "Edit share " + existing.name : "Add share", () => [
       field("Share name", h("input", { required: true, value: s.name, pattern: "[A-Za-z0-9][A-Za-z0-9_.\\-]*", maxlength: 64, placeholder: "Media", oninput: (e) => (s.name = e.target.value) }),
         "What people see on the network. Letters, digits, _ . -"),
-      field("Folder", h("input", { required: true, value: s.path, placeholder: "/srv/media", oninput: (e) => (s.path = e.target.value) }),
-        existing ? null : "Created if it doesn't exist. Files already in it are never changed."),
+      field("Folder", folderInput(s),
+        existing ? "Type a path or pick one with Browse." : "Type a path or pick one with Browse. Created if it doesn't exist. Files already in it are never changed."),
       field("Comment", h("input", { value: s.comment || "", maxlength: 200, placeholder: "Optional description", oninput: (e) => (s.comment = e.target.value) })),
       h("div", { class: "hint" }, "Security", secOpts),
       h("div", { class: "hint" }, "User access", users),
@@ -117,9 +147,11 @@
       return pills.length ? h("div", { class: "sh-acc" }, pills) : h("span", { class: "muted" }, "Nobody yet");
     };
     const shareRows = ov.shares.map((s) => h("tr", {},
-      h("td", {}, h("div", {}, s.name, s.hidden ? h("span", { class: "muted" }, " (hidden)") : null), h("div", { class: "sub" }, `\\\\${host}\\${s.name}`)),
+      h("td", {}, h("div", {}, s.name, s.hidden ? h("span", { class: "muted" }, " (hidden)") : null), h("div", { class: "sub" }, `\\\\${host}\\${s.name}`),
+        h("span", { class: "pill sh-sm " + s.security, title: SEC[s.security][1] }, SEC[s.security][0]),
+        h("div", { class: "sh-links" }, copyBtn(`\\\\${host}\\${s.name}`, "📋 Windows"), copyBtn(`smb://${host}/${encodeURIComponent(s.name)}`, "📋 smb://"))),
       h("td", { class: "hide-sm" }, h("div", { class: "sub" }, s.path), s.comment ? h("div", { class: "hint" }, s.comment) : null),
-      h("td", {}, h("span", { class: "pill " + s.security, title: SEC[s.security][1] }, SEC[s.security][0])),
+      h("td", { class: "hide-sm" }, h("span", { class: "pill " + s.security, title: SEC[s.security][1] }, SEC[s.security][0])),
       h("td", {}, accessPills(s)),
       h("td", { class: "act" },
         h("button", { class: "btn sm", onclick: () => shareDialog(ov, s, reload) }, "Edit"), " ",
@@ -140,8 +172,8 @@
           h("button", { class: "btn primary", disabled: !st.installed, onclick: () => shareDialog(ov, null, reload) }, "Add share"))),
       ...banners.map((b) => h("div", { class: "sh-banner" }, b)),
       h("p", { class: "muted" }, "Share folders on your network with SMB. Windows: open ", h("code", {}, `\\\\${host}`),
-        " in File Explorer. macOS: Finder › Go › Connect to Server › ", h("code", {}, `smb://${host}`), "."),
-      table([["Share"], ["Folder", "hide-sm"], ["Security"], ["Access"], ["", "act"]], shareRows,
+        " in File Explorer. macOS: Finder › Go › Connect to Server › ", h("code", {}, `smb://${host}`), ". Linux and phones: open the same smb:// address in the file manager. Each share below has copy buttons for its address."),
+      table([["Share"], ["Folder", "hide-sm"], ["Security", "hide-sm"], ["Access"], ["", "act"]], shareRows,
         "No shares yet. Add one to make a folder available on your network."),
       h("p", { class: "hint" }, `${ov.users.length} share user${ov.users.length === 1 ? "" : "s"}. Add users, change passwords and see each user's access on the `,
         h("a", { href: "#/users" }, "Users"), " page."));

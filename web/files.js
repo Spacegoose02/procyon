@@ -493,6 +493,79 @@
     else return;
   });
 
+  // ---------- folder picker (shared with other pages) ----------
+  // Procyon.pickFolder(start) opens a dialog to browse disks, mounts and
+  // folders, and resolves to the chosen folder path, or null on cancel.
+  // Pages that take a folder path keep their text box and add a Browse button.
+  const pickCSS = `
+.fp-dlg{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);padding:0;width:min(560px,94vw)}
+.fp-dlg::backdrop{background:#000a}.fp-dlg form{padding:16px;display:grid;gap:10px}.fp-dlg h3{margin:0}
+.fp-places{display:flex;flex-wrap:wrap;gap:6px}
+.fp-places button{background:var(--panel2);border:1px solid var(--line);border-radius:999px;color:var(--muted);padding:4px 10px;font:inherit;font-size:12px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fp-places button.disk{color:var(--mint);border-color:var(--mint-line)}.fp-places button.on{color:var(--text);border-color:var(--indigo)}
+.fp-path{display:flex;gap:6px;align-items:center}.fp-path input{flex:1;min-width:0;font-family:ui-monospace,monospace}
+.fp-list{border:1px solid var(--line);border-radius:8px;height:min(320px,45vh);overflow:auto;display:grid;align-content:start}
+.fp-list button{background:none;border:0;border-bottom:1px solid var(--line);color:var(--text);text-align:left;padding:8px 10px;font:inherit;cursor:pointer;display:flex;gap:8px;align-items:center;min-width:0}
+.fp-list button:hover{background:var(--panel2)}.fp-list button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fp-list .hint{padding:10px}
+`;
+  async function pickFolder(start) {
+    if (!document.getElementById("fp-css")) {
+      const s = document.createElement("style"); s.id = "fp-css"; s.textContent = pickCSS; document.head.append(s);
+    }
+    let ps = [];
+    try { ps = await places(); } catch { /* the list still works without shortcuts */ }
+    return new Promise((resolve) => {
+      let result = null;
+      const pathIn = h("input", { spellcheck: "false", autocapitalize: "off", "aria-label": "Folder path",
+        onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); load(pathIn.value.trim() || "/"); } } });
+      const list = h("div", { class: "fp-list" });
+      const chips = h("div", { class: "fp-places" });
+      const err = h("p", { class: "err" });
+      let cur = "/";
+      const drawChips = () => chips.replaceChildren(...ps.map((p) => h("button", { type: "button", title: p.path,
+        class: (p.kind === "disk" ? "disk" : "") + (cur === p.path ? " on" : ""), onclick: () => load(p.path) },
+      p.kind === "disk" ? "💽 " + p.label : p.label)));
+      async function load(p) {
+        err.textContent = "";
+        let data;
+        try { data = await api("GET", "/files/list?path=" + enc(p)); }
+        catch (e) { err.textContent = e.message; return; }
+        cur = pathIn.value = data.path;
+        const dirs = data.entries.filter((e) => (e.type === "dir" || e.linkDir) && !e.name.startsWith("."))
+          .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+        list.replaceChildren(...[
+          cur !== "/" ? h("button", { type: "button", onclick: () => load(parent(cur)) }, "⬆️", h("span", {}, "Up to " + parent(cur))) : null,
+          ...dirs.map((e) => h("button", { type: "button", title: join(cur, e.name), onclick: () => load(join(cur, e.name)) }, "📁", h("span", {}, e.name))),
+          dirs.length ? null : h("div", { class: "hint" }, "No folders in here."),
+        ].filter(Boolean));
+        list.scrollTop = 0;
+        drawChips();
+      }
+      const d = h("dialog", { class: "fp-dlg" });
+      d.append(h("form", { method: "dialog", onsubmit: (e) => { e.preventDefault(); result = cur; d.close(); } },
+        h("h3", {}, "Choose a folder"), chips,
+        h("div", { class: "fp-path" }, pathIn, h("button", { class: "btn sm", type: "button", onclick: () => load(pathIn.value.trim() || "/") }, "Go")),
+        list, err,
+        h("div", { class: "foot" }, h("button", { class: "btn", type: "button", onclick: () => d.close() }, "Cancel"),
+          h("button", { class: "btn primary", type: "submit" }, "Use this folder"))));
+      d.addEventListener("close", () => { d.remove(); resolve(result); });
+      document.body.append(d);
+      d.showModal();
+      // Start where the text box points, or its nearest existing parent, or the first disk.
+      const first = (ps.find((p) => p.kind === "disk") || ps.find((p) => p.kind === "appdata") || { path: "/" }).path;
+      (async () => {
+        let p = (start || "").trim();
+        if (!p.startsWith("/")) p = first;
+        for (;;) {
+          try { await api("GET", "/files/list?path=" + enc(p)); break; } catch { if (p === "/") break; p = parent(p); }
+        }
+        load(p);
+      })();
+    });
+  }
+  Procyon.pickFolder = pickFolder;
+
   // ---------- registration ----------
   Procyon.pages.files = filesPage;
   Procyon.nav.push({ page: "files", label: "Files", order: 20 });
