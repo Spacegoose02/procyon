@@ -66,7 +66,7 @@
           node: h("div", { class: "multi" },
             h("div", { class: "wiz-hello" }, P.pipFor ? P.pipFor("wave", { size: 76 }) : null, h("div", {},
               h("h2", {}, "Welcome to Procyon"),
-              P.pipFor && P.pipFor("wave") ? h("p", { class: "hint", style: "margin:0" }, "I'm Pip, the raccoon who keeps an eye on this server. Let's set it up together.") : null)),
+              P.pipFor && P.pipFor("wave") ? h("p", { class: "hint", style: "margin:0" }, `I'm ${P.mascotName()}, the raccoon who keeps an eye on this server. Let's set it up together.`) : null)),
             h("p", { class: "muted" }, "A few quick choices and your server is ready. Every step is optional, and you can change all of it later in Settings."),
             row("Server name", name, "How the server shows up on your network, for example tower or nas. Letters, digits and hyphens."),
             row("Timezone", h("div", { class: "multi" }, tz, useGuess), "Used for the server's clock, schedules, and as TZ for new apps.")),
@@ -201,7 +201,7 @@
           log.append(h("div", { class: "wiz-item" }, name, pill));
           return { t, pill, name };
         });
-        const cheer = () => P.celebrate && P.celebrate("Your server is ready!", "Pip will keep an eye on it from the dashboard.");
+        const cheer = () => P.celebrate && P.celebrate("Your server is ready!", `${P.mascotName ? P.mascotName() : "Baxter"} will keep an eye on it from the dashboard.`);
         (async () => {
           if (!rows.length) { next.disabled = false; return cheer(); } // nothing to install
           next.disabled = back.disabled = true;

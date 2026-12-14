@@ -16,6 +16,12 @@
 .ai-msg{padding:10px 14px;border-radius:12px;max-width:85%;white-space:pre-wrap;line-height:1.45}
 .ai-msg.user{align-self:flex-end;background:var(--sel);border:1px solid var(--sel-line)}
 .ai-msg.assistant{align-self:flex-start;background:var(--panel2);border:1px solid var(--line)}
+.ai-row{align-self:flex-start;display:flex;gap:8px;align-items:flex-end;max-width:85%;min-width:0}
+.ai-row .ai-msg{max-width:none;min-width:0;overflow-wrap:anywhere}
+.ai-row.err-row .ai-msg{border-color:var(--red);color:var(--text)}
+.ai-av{flex:none;line-height:0;margin-bottom:2px}
+.ai-av.still .pip *{animation:none!important}
+.ai-who{display:block;font-size:11px;color:var(--muted);margin-bottom:2px;white-space:normal}
 .ai-tool{align-self:flex-start;font-size:12px;color:var(--muted)}.ai-tool summary{cursor:pointer}
 .ai-tool pre{white-space:pre-wrap;max-height:200px;overflow:auto;background:var(--bg);padding:8px;border-radius:6px}
 .ai-tool.bad summary{color:var(--red)}
@@ -26,7 +32,8 @@
 .ai-side label{font-size:12px;color:var(--muted);display:grid;gap:4px}.ai-side .radio{display:flex;gap:6px;align-items:center;color:var(--text);font-size:14px}.ai-side .radio input{width:auto}
 .ai-ask{display:flex;gap:8px;margin-bottom:24px}
 .ai-sugg{display:flex;flex-wrap:wrap;gap:6px}
-@media(max-width:900px){.ai{grid-template-columns:1fr}}`;
+@media(max-width:900px){.ai{grid-template-columns:1fr}}
+@media(max-width:600px){.ai-row{max-width:94%;gap:6px}.ai-msg{max-width:94%}.ai-log{padding:12px}}`;
   document.head.append(Object.assign(document.createElement("style"), { textContent: css }));
 
   let busy = false;
@@ -57,10 +64,37 @@
     }
   }
 
-  function bubble(m) {
+  // The mascot (Baxter by default, web/fun.js) sits beside the assistant's
+  // replies. Only the newest one moves, with a mood for the moment: thinking
+  // while waiting, happy after a reply, worried when a tool failed, curious
+  // while asking for approval, dizzy on an error. Older ones stay still.
+  // Without fun.js, or with the mascot off, replies are plain bubbles.
+  function said(text, mood, opts = {}) {
+    const { h } = P;
+    const av = P.pipFor ? P.pipFor(mood, { size: innerWidth <= 600 ? 36 : 44, label: "" }) : null;
+    const msg = h("div", { class: "ai-msg assistant" }, opts.who && av ? h("span", { class: "ai-who" }, P.mascotName()) : null, text);
+    if (!av) return opts.err ? h("div", { class: "err" }, text) : msg;
+    return h("div", { class: "ai-row" + (opts.still ? "" : " live") + (opts.err ? " err-row" : ""), title: P.mascotName() },
+      h("span", { class: "ai-av" + (opts.still ? " still" : ""), "aria-hidden": "true" }, av), msg);
+  }
+
+  // moodFor picks the newest reply's mood from the turn that produced it:
+  // worried if any tool in it failed, else happy.
+  function moodFor(msgs, i) {
+    for (let j = i - 1; j >= 0 && msgs[j].role !== "user"; j--)
+      if (msgs[j].role === "tool" && (msgs[j].results || []).some((r) => r.isError)) return "worried";
+    return "happy";
+  }
+
+  function bubble(m, i, msgs, live) {
     const { h } = P;
     if (m.role === "user") return [h("div", { class: "ai-msg user" }, m.text)];
-    if (m.role === "assistant") return [m.text ? h("div", { class: "ai-msg assistant" }, m.text) : null];
+    if (m.role === "assistant") {
+      if (!m.text) return [];
+      const newest = live && i === msgs.findLastIndex((x) => x.role === "assistant" && x.text);
+      const first = i === msgs.findIndex((x) => x.role === "assistant" && x.text);
+      return [said(m.text, newest ? moodFor(msgs, i) : "idle", { still: !newest, who: first })];
+    }
     if (m.role === "tool") return (m.results || []).map((r) =>
       h("details", { class: "ai-tool" + (r.isError ? " bad" : "") }, h("summary", {}, (r.isError ? "⚠ " : "✓ ") + "Used " + r.name), h("pre", {}, r.output)));
     return [];
@@ -84,13 +118,16 @@
   function draw(view, msgs, pending, thinking, error) {
     const { h } = P;
     const log = view.querySelector(".ai-log"); if (!log) return;
-    log.replaceChildren(...msgs.flatMap(bubble).filter(Boolean));
-    if (!msgs.length) log.append(h("div", { class: "muted" }, "Ask me to install apps, explain errors, or check on your server. I ask before changing anything."),
+    // The newest reply moves only when nothing comes after it.
+    const live = !thinking && !error && !(pending && pending.length);
+    log.replaceChildren(...msgs.flatMap((m, i) => bubble(m, i, msgs, live)).filter(Boolean));
+    const hi = P.mascotOn && P.mascotOn() ? `Hi, I'm ${P.mascotName()}! ` : "";
+    if (!msgs.length) log.append(said(hi + "Ask me to install apps, explain errors, or check on your server. I ask before changing anything.", "wave"),
       h("div", { class: "ai-sugg" }, ["What's running right now?", "Install Jellyfin with my GPU", "Set up a local AI chat with Ollama and Open WebUI", "Why is my app crashing?"].map((s) =>
         h("button", { class: "btn sm", onclick: () => ask(view, s) }, s))));
-    if (pending && pending.length) log.append(approval(view, msgs, pending));
-    if (thinking) log.append(h("div", { class: "muted" }, "Thinking…"));
-    if (error) log.append(h("div", { class: "err" }, error));
+    if (pending && pending.length) log.append(said("Can I go ahead with this?", "curious"), approval(view, msgs, pending));
+    if (thinking) log.append(said("Thinking…", "thinking"));
+    if (error) log.append(said(error, "oops", { err: true }));
     log.scrollTop = log.scrollHeight;
     const btn = view.querySelector(".ai-input button"); if (btn) btn.disabled = busy || !!(pending && pending.length);
   }

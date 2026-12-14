@@ -21,6 +21,9 @@ type Module struct {
 	reg      *Registry
 	dynamic  []DynamicToolProvider
 	settings *settingsStore
+	// Persona returns the mascot's name when the mascot is on (the chat
+	// shows it beside the assistant's replies), or "". Set by main.go.
+	Persona func() string
 	// newProvider is swapped in tests.
 	newProvider func(Settings) Provider
 }
@@ -274,7 +277,7 @@ func (mod *Module) Run(ctx context.Context, p Provider, msgs []Message, decision
 			res.Messages = append(res.Messages, tm)
 			decisions = nil // a decision applies to one call only
 		}
-		reply, err := p.Chat(ctx, systemPrompt(), tools, res.Messages)
+		reply, err := p.Chat(ctx, systemPrompt(mod.persona()), tools, res.Messages)
 		if err != nil {
 			return res, err
 		}
@@ -334,8 +337,17 @@ func (mod *Module) runCall(ctx context.Context, c Call, decisions map[string]boo
 	return r, nil
 }
 
-func systemPrompt() string {
-	return strings.TrimSpace(`
+func (mod *Module) persona() string {
+	if mod.Persona == nil {
+		return ""
+	}
+	return mod.Persona()
+}
+
+// systemPrompt is the assistant's instructions. name is the mascot's name
+// when the chat shows the mascot beside the replies.
+func systemPrompt(name string) string {
+	p := strings.TrimSpace(`
 You are the assistant built into SGIU Procyon, a home server OS that runs apps as Docker containers on Debian or Ubuntu (similar to Unraid or CasaOS). You help the owner install, configure and troubleshoot apps and the server.
 
 How to work:
@@ -345,4 +357,9 @@ How to work:
 - Tools that change things (start, stop, update, remove, ...) ask the user to approve each call. If they decline, don't retry; ask what they'd prefer.
 - App data folders on the host are never deleted by Procyon. Don't promise anything else.
 - Be brief and friendly. Use short paragraphs or lists. Don't paste whole logs back; quote the important lines.`)
+	if name != "" {
+		p += "\n\nIn the chat you appear as " + name + ", Procyon's raccoon mascot. If asked your name, you are " + name +
+			". Keep the friendly tone, but stay practical and don't overdo the character."
+	}
+	return p
 }

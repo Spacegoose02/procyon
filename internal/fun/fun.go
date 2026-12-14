@@ -1,10 +1,10 @@
-// Package fun keeps Procyon's lighter side: settings for Pip the raccoon
+// Package fun keeps Procyon's lighter side: settings for Baxter the raccoon
 // mascot, celebrations when a backup or parity check finishes, and the
 // crash-free streak and badges on the dashboard.
 //
 // It watches Monitoring's event log (Observe is chained onto Events.OnAdd in
 // main.go): an app crash resets the streak, and a finished backup or parity
-// check becomes a celebration the web UI shows once. Pip's mood comes from
+// check becomes a celebration the web UI shows once. Baxter's mood comes from
 // the latest Doctor report. Everything here can be turned off in Settings,
 // and nothing here changes the server.
 package fun
@@ -18,17 +18,42 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 // Settings are the switches in Settings → Fun touches. All on by default.
 type Settings struct {
-	Mascot       bool `json:"mascot"`       // Pip on the dashboard, sidebar, empty pages and errors
+	Mascot       bool `json:"mascot"`       // Baxter on the dashboard, sidebar, empty pages and errors
 	Celebrations bool `json:"celebrations"` // confetti when a backup or parity check finishes
 	Badges       bool `json:"badges"`       // crash-free streak and badges on the dashboard
+	// Name is what the mascot is called in the UI and by the assistant.
+	Name string `json:"name"`
 }
 
+// DefaultName is the mascot's name until the owner picks another.
+const DefaultName = "Baxter"
+
+// maxName is the longest mascot name, in characters.
+const maxName = 24
+
 // DefaultSettings has everything on.
-func DefaultSettings() Settings { return Settings{Mascot: true, Celebrations: true, Badges: true} }
+func DefaultSettings() Settings {
+	return Settings{Mascot: true, Celebrations: true, Badges: true, Name: DefaultName}
+}
+
+// CleanName trims a mascot name, drops control characters, folds runs of
+// spaces into one and cuts it to maxName characters. An empty name (or a
+// settings file from before names) gives DefaultName.
+func CleanName(s string) string {
+	s = strings.Join(strings.FieldsFunc(s, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }), " ")
+	if r := []rune(s); len(r) > maxName {
+		s = strings.TrimSpace(string(r[:maxName]))
+	}
+	if s == "" {
+		return DefaultName
+	}
+	return s
+}
 
 // Incident is the event that last reset the streak.
 type Incident struct {
@@ -76,7 +101,7 @@ type Event struct {
 type Module struct {
 	Dir string // state folder; files go in <Dir>/fun/
 	// Health returns the latest Doctor counts (ok=false before the first
-	// report). Pip's mood follows it.
+	// report). Baxter's mood follows it.
 	Health func() (fail, warn int, ok bool)
 	// UptimeFile is /proc/uptime (tests point it elsewhere).
 	UptimeFile string
@@ -94,6 +119,7 @@ func New(data string) *Module {
 	if b, err := os.ReadFile(filepath.Join(m.Dir, "settings.json")); err == nil {
 		var s Settings
 		if json.Unmarshal(b, &s) == nil {
+			s.Name = CleanName(s.Name)
 			m.settings = s
 		}
 	}
@@ -243,8 +269,10 @@ func (m *Module) Settings() Settings {
 	return m.settings
 }
 
-// SetSettings saves the switches.
+// SetSettings saves the switches and the mascot's name (cleaned with
+// CleanName).
 func (m *Module) SetSettings(s Settings) error {
+	s.Name = CleanName(s.Name)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := writeJSON(filepath.Join(m.Dir, "settings.json"), s); err != nil {
@@ -334,7 +362,7 @@ func badges(have map[string]int) []Badge {
 // Status is what GET /api/fun returns.
 type Status struct {
 	Settings Settings `json:"settings"`
-	// Mood is Pip's mood: happy (Doctor found nothing), worried (warnings),
+	// Mood is Baxter's mood: happy (Doctor found nothing), worried (warnings),
 	// alarmed (problems) or sleepy (no Doctor report yet).
 	Mood   string `json:"mood"`
 	Health struct {
@@ -354,7 +382,7 @@ type Status struct {
 	Celebrations []Celebration `json:"celebrations"` // from the last 24 hours, oldest first
 }
 
-// Mood maps Doctor counts to Pip's mood.
+// Mood maps Doctor counts to Baxter's mood.
 func Mood(fail, warn int, ok bool) string {
 	switch {
 	case !ok:

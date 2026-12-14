@@ -80,8 +80,10 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
   parity, backups, DNS, the internet, the clock, failed services, certificates and the UPS. Each problem has a
   Fix button when Procyon can fix it, and Diagnose hands it to the AI assistant. Findings you don't care about
   can be snoozed (Remind me later) or ignored, and restored later. See [docs/DOCTOR.md](docs/DOCTOR.md).
-- **Pip, the raccoon mascot.** Pip's mood follows Doctor, Pip cheers with confetti when a backup or parity check
-  finishes, and the dashboard keeps a streak of days without an app crash, with badges. All of it can be turned off.
+- **Baxter, the raccoon mascot.** Baxter's mood follows Doctor, Baxter cheers with confetti when a backup or parity check
+  finishes, and the dashboard keeps a streak of days without an app crash, with badges. In the Assistant chat, an
+  animated Baxter sits beside the replies (thinking, happy, worried, asking, dizzy). Rename him in Settings, or turn
+  any of it off.
   See [docs/FUN.md](docs/FUN.md).
 - **Notifications.** Backup failures, failing disks, power events, app crashes, alerts and updates, sent to your
   phone with ntfy, by email, to Discord or to any webhook, with per-channel filters and a test button. Scripts can
@@ -237,7 +239,7 @@ Releases: publish a release (or push a tag) such as `v0.5.1`. The Release workfl
 - **v0.3 (released):** Unraid-style storage: a mergerfs pool of mixed drives, SnapRAID parity and a cache with a mover.
 - **v0.4 (released, now v0.4.1):** VMs (KVM/libvirt with a browser console and GPU passthrough), a Proxmox helper
   script, and in v0.4.1 the Doctor, notifications, app updates with rollback, app bundles and remote access.
-- **v0.5 (released, now v0.5.1):** personality: dashboard layouts, themes with a retro pack and theme sharing, Pip the
+- **v0.5 (released, now v0.5.1):** personality: dashboard layouts, themes with a retro pack and theme sharing, Baxter the
   raccoon mascot, and more app bundles (photos, home automation, passwords, cloud, community bundles). v0.5.1 adds
   live update progress, automatic image cleanup, snoozing Doctor findings and CasaOS migration fixes.
 - **Next:** a one-time setup code for new servers, testing on real hardware, more app bundles and store templates.
@@ -261,7 +263,7 @@ the web UI links to them from the sidebar (**Help and docs**) and **Settings →
 - [Migrate from CasaOS](docs/MIGRATE.md), [Registry logins](docs/REGISTRIES.md), [AI assistant](docs/AI.md)
 - [App updates and rollback](docs/UPDATES.md)
 - [Monitoring and alerts](docs/MONITORING.md), [Notifications](docs/NOTIFICATIONS.md), [Doctor](docs/DOCTOR.md), [UPS](docs/UPS.md), [User Scripts](docs/SCRIPTS.md)
-- [Pip the mascot, celebrations and badges](docs/FUN.md)
+- [Baxter the mascot, celebrations and badges](docs/FUN.md)
 - [VMs and GPU passthrough](docs/VMS.md), [Proxmox](docs/PROXMOX.md)
 - [Phone layout and installing the app](docs/MOBILE.md)
 - [Installer ISO and configuration backup](docs/ISO.md)

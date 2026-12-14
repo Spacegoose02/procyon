@@ -76,9 +76,10 @@ Each step ships something usable on its own.
   and retro themes (Phosphor, Wasteland, Reactor, Civil Defense, 8-Bit Arcade, Atomic Age), an in-browser theme
   editor, export and import of theme files, and community themes from store sources. Next: a per-browser theme
   choice and sharing layouts as files.
-- **Pip the raccoon (done, see [FUN](FUN.md)):** a mascot whose mood follows Doctor, on the dashboard, in the menu,
+- **Baxter the raccoon (done, see [FUN](FUN.md)):** a mascot whose mood follows Doctor, on the dashboard, in the menu,
   on empty and error pages and in the welcome wizard; confetti when a backup or parity check finishes; a crash-free
-  streak and badges. All switchable in Settings, and still with reduced motion.
+  streak and badges; an animated Baxter beside the assistant's replies whose mood follows the chat; a name setting.
+  All switchable in Settings, and still with reduced motion.
 
 ## Power
 - **UPS support (done, see [UPS](UPS.md)):** USB UPS through NUT, network NUT and apcupsd, status and history,

@@ -1,14 +1,14 @@
 "use strict";
-// Fun touches: Pip, Procyon's raccoon mascot, plus celebrations and badges.
-// Pip's mood follows Doctor (happy, worried, alarmed; sleepy before the first
-// report). Pip shows on the dashboard, in the sidebar, on empty pages, on
+// Fun touches: Baxter, Procyon's raccoon mascot, plus celebrations and badges.
+// Baxter's mood follows Doctor (happy, worried, alarmed; sleepy before the first
+// report). Baxter shows on the dashboard, in the sidebar, on empty pages, on
 // error pages and in the welcome wizard. Confetti marks a finished backup or
 // parity check, and the dashboard shows the crash-free streak and badges.
 // Backend: internal/fun. Every part can be turned off in Settings → Fun
 // touches, and nothing moves when the device asks for reduced motion.
 //
-// Pip is drawn from the shapes below with createElementNS (no innerHTML) and
-// colored with CSS variables, so a theme can recolor Pip:
+// Baxter is drawn from the shapes below with createElementNS (no innerHTML) and
+// colored with CSS variables, so a theme can recolor Baxter:
 //   --pip-a (fur undertone, collar, irises), --pip-b (collar tag, sweat drop,
 //   sleepy Z, muzzle tint), --pip-light (brows, muzzle, eyes), --pip-dark
 //   (mask, nose, pupils), --pip-accent (party hat), --pip-alarm (alarm marks).
@@ -39,7 +39,7 @@
 .pip .lnd{fill:none;stroke:#241914;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
 .pip .lna{fill:none;stroke:var(--pip-alarm);stroke-width:3.2;stroke-linecap:round}
 .pip .lnb{fill:none;stroke:var(--pip-b);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.pip .head,.pip .drop,.pip .zz,.pip .blink,.pip .bang{transform-box:fill-box;transform-origin:center}
+.pip .head,.pip .drop,.pip .zz,.pip .blink,.pip .bang,.pip .think circle{transform-box:fill-box;transform-origin:center}
 body.pip-off .pip-deco{display:none!important}
 @media (prefers-reduced-motion:no-preference){
   .pip.m-happy .head,.pip.m-wave .head{animation:pip-bob 3.2s ease-in-out infinite}
@@ -50,6 +50,8 @@ body.pip-off .pip-deco{display:none!important}
   .pip .blink{animation:pip-blink 5s infinite}
   .pip.m-wave .paw{transform-box:fill-box;transform-origin:15% 100%;animation:pip-wave 1.4s ease-in-out infinite}
   .pip.m-alarmed .bang{animation:pip-flash 1s steps(2,end) infinite}
+  .pip.m-thinking .head{animation:pip-bob 2.4s ease-in-out infinite}
+  .pip .think circle{animation:pip-dot 1.2s ease-in-out infinite}.pip .think circle:nth-child(2){animation-delay:.2s}.pip .think circle:nth-child(3){animation-delay:.4s}
 }
 @keyframes pip-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}
 @keyframes pip-hop{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-6px) rotate(2deg)}}
@@ -59,6 +61,7 @@ body.pip-off .pip-deco{display:none!important}
 @keyframes pip-blink{0%,94%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
 @keyframes pip-wave{0%,100%{transform:rotate(0)}50%{transform:rotate(-16deg)}}
 @keyframes pip-flash{50%{opacity:.25}}
+@keyframes pip-dot{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
 
 .pip-card{display:flex;gap:16px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:16px;min-width:0}
 .pip-card .pip-btn{background:none;border:0;padding:0;cursor:pointer;line-height:0;border-radius:50%}
@@ -87,13 +90,14 @@ body.pip-off .pip-deco{display:none!important}
 .wiz-hello{display:flex;gap:14px;align-items:center}.wiz-hello h2{margin:0 0 4px}
 .fun-switches{display:grid;gap:10px}.fun-switches label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
 .fun-switches input{width:auto;margin-top:3px}.fun-switches b{display:block;font-weight:600}
+.fun-switches>.fun-rename{padding-left:23px}.fun-name{display:flex;margin:4px 0 2px;gap:8px;align-items:center;flex-wrap:wrap}.fun-name input{max-width:220px}
 .fun-preview{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:12px}
 @media(max-width:600px){.pip-card{flex-direction:column;align-items:flex-start;padding:12px 14px}.pip-card .pip-btn{align-self:center}.pip-bubble::before{display:none}.pip-cheer{bottom:12px}}`;
   document.head.append(Object.assign(document.createElement("style"), { textContent: css }));
 
-  // ---------- Pip ----------
+  // ---------- Baxter ----------
   // Shapes are [tag, class, attributes, children]. Each SVG gets unique gradient
-  // IDs so multiple Pips on a page (with different themes) never collide.
+  // IDs so multiple Baxters on a page (with different themes) never collide.
   let seq = 0;
   function build(node) {
     const [tag, cls, attrs, kids] = node;
@@ -205,6 +209,7 @@ body.pip-off .pip-deco{display:none!important}
       ["path", "b", { d: "M108 38 Q102 47 104.8 51 Q108 54.5 111.2 51 Q114 47 108 38 Z" }],
       ["circle", "l", { cx: 106.8, cy: 48.5, r: 1.2 }],
     ]],
+    think: () => ["g", "think", {}, [["circle", "b", { cx: 98, cy: 22, r: 3.6 }], ["circle", "b", { cx: 107, cy: 14, r: 3.6 }], ["circle", "b", { cx: 116, cy: 6, r: 3.6 }]]],
     zz: () => ["g", "zz", {}, [["path", "lnb", { d: "M93 22 H101 L93 30 H101" }], ["path", "lnb", { d: "M105 10 H111 L105 16 H111" }]]],
     bang: () => ["g", "bang", {}, [
       ["path", "lna", { d: "M7 27 L10 40" }], ["circle", "alarm", { cx: 10.6, cy: 46, r: 2.1 }],
@@ -248,12 +253,18 @@ body.pip-off .pip-deco{display:none!important}
     wave: { eyes: "happy", mouth: "open", extras: ["paw"] },
     curious: { eyes: "look", mouth: "flat", tilt: -7 },
     oops: { eyes: "dizzy", mouth: "wavy", extras: ["bandage"], tilt: 6 },
+    thinking: { eyes: "look", mouth: "flat", extras: ["think"], tilt: 4 },
   };
-  const LABELS = { idle: "Pip the raccoon", happy: "Pip is happy", worried: "Pip is worried", alarmed: "Pip is alarmed",
-    sleepy: "Pip is sleepy", party: "Pip is celebrating", wave: "Pip waves hello", curious: "Pip looks around", oops: "Pip is dizzy" };
+  // The mascot's name is a setting (Settings → Fun touches); Baxter until it
+  // loads. P.mascotName() gives it to other modules.
+  const DEFAULT_NAME = "Baxter";
+  const name = () => (fun && fun.settings && fun.settings.name) || DEFAULT_NAME;
+  P.mascotName = name;
+  const LABELS = { idle: " the raccoon", happy: " is happy", worried: " is worried", alarmed: " is alarmed", sleepy: " is sleepy",
+    party: " is celebrating", wave: " waves hello", curious: " looks around", oops: " is dizzy", thinking: " is thinking" };
 
   // pip(mood, {size, label}) returns an <svg>. Pass label "" for a purely
-  // decorative Pip next to text that says the same thing.
+  // decorative Baxter next to text that says the same thing.
   function pip(mood = "idle", opts = {}) {
     const m = MOODS[mood] ? mood : "idle";
     const d = MOODS[m];
@@ -267,7 +278,7 @@ body.pip-off .pip-deco{display:none!important}
       ["g", "head", d.tilt ? { transform: `rotate(${d.tilt} 60 64)` } : {}, head.concat(ex.filter((x) => x[1] !== "paw" && x[1] !== "bits"))],
       ...ex.filter((x) => x[1] === "paw" || x[1] === "bits"),
     ]]);
-    const label = opts.label ?? LABELS[m];
+    const label = opts.label ?? name() + LABELS[m];
     if (label) { svg.setAttribute("role", "img"); svg.setAttribute("aria-label", label); svg.append(build(["title", "", {}, []])); svg.lastChild.textContent = label; }
     else svg.setAttribute("aria-hidden", "true");
     return svg;
@@ -282,6 +293,7 @@ body.pip-off .pip-deco{display:none!important}
   const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   // P.pipFor(mood, opts) is pip() when the mascot is on, else null. Other
   // modules (the welcome wizard) use it so the setting applies to them too.
+  P.mascotOn = () => on("mascot");
   P.pipFor = (mood, opts = {}) => (on("mascot") ? pip(mood, { ...opts, class: "pip-deco " + (opts.class || "") }) : null);
 
   const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -334,15 +346,15 @@ body.pip-off .pip-deco{display:none!important}
     let el = document.getElementById("pip-side");
     if (!fun || !fun.settings.mascot) { if (el) el.remove(); return; }
     const words = { happy: "All good", worried: "A few warnings", alarmed: "Needs attention", sleepy: "Not checked yet" };
-    const node = P.h("a", { id: "pip-side", class: "pip-side", href: "#/doctor", title: "Pip: " + words[fun.mood] + ". Open Doctor." },
+    const node = P.h("a", { id: "pip-side", class: "pip-side", href: "#/doctor", title: name() + ": " + words[fun.mood] + ". Open Doctor." },
       pip(fun.mood, { size: 30, label: "" }), words[fun.mood] || "");
     if (el) el.replaceWith(node); else foot.prepend(node);
   }
 
   // ---------- empty pages and errors ----------
-  // Any .empty block on a page gets Pip looking around (or happy, for "no
+  // Any .empty block on a page gets Baxter looking around (or happy, for "no
   // problems" style messages). App.js marks a page that failed to load with
-  // .page-error, which gets a dizzy Pip.
+  // .page-error, which gets a dizzy Baxter.
   function decorate(root) {
     if (!on("mascot")) return;
     for (const el of root.querySelectorAll ? root.querySelectorAll(".empty:not([data-pip]), .page-error:not([data-pip])") : []) {
@@ -370,7 +382,7 @@ body.pip-off .pip-deco{display:none!important}
     document.body.append(box);
     setTimeout(() => box.remove(), 5000);
   }
-  // celebrate shows confetti and a note from Pip. P.celebrate(title, text) is
+  // celebrate shows confetti and a note from Baxter. P.celebrate(title, text) is
   // public so other modules can cheer too; it respects the setting.
   function celebrate(title, text) {
     if (!on("celebrations")) return;
@@ -414,7 +426,7 @@ body.pip-off .pip-deco{display:none!important}
   }
   P.onLogin.push(async () => {
     await load().catch(() => {});
-    // Check again every minute while the page is open, for Pip's mood and
+    // Check again every minute while the page is open, for Baxter's mood and
     // finished backups.
     setInterval(() => { if (!document.hidden && !document.getElementById("shell").classList.contains("hidden")) load().catch(() => {}); }, 60000);
   });
@@ -425,15 +437,24 @@ body.pip-off .pip-deco{display:none!important}
     const box = h("div", { class: "fun-switches" }, h("p", { class: "muted" }, "Loading…"));
     const preview = h("div", { class: "fun-preview" });
     const draw = (s) => {
+      const saveSettings = async (next) => { s = await api("PUT", "/fun/settings", next); fun = { ...(fun || {}), settings: s }; await load(); draw(s); toast("Saved"); };
       const sw = (key, label, hint) => h("label", {},
         h("input", { type: "checkbox", checked: s[key], onchange: async (e) => {
-          const next = { ...s, [key]: e.target.checked };
-          try { s = await api("PUT", "/fun/settings", next); fun = { ...(fun || {}), settings: s }; await load(); draw(s); toast("Saved"); }
+          try { await saveSettings({ ...s, [key]: e.target.checked }); }
           catch (ex) { e.target.checked = !e.target.checked; toast(ex.message, true); }
         } }),
         h("div", {}, h("b", {}, label), h("div", { class: "hint" }, hint)));
+      const nm = s.name || DEFAULT_NAME;
+      const input = h("input", { value: nm, maxlength: 24, "aria-label": "Mascot's name", placeholder: DEFAULT_NAME });
+      const rename = async () => { if (input.value.trim() !== nm) try { await saveSettings({ ...s, name: input.value }); } catch (ex) { toast(ex.message, true); } };
+      input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); rename(); } });
+      const naming = h("div", { class: "fun-rename" }, h("b", {}, "Name"),
+        h("div", { class: "fun-name" }, input, h("button", { class: "btn sm", type: "button", onclick: rename }, "Rename"),
+          nm !== DEFAULT_NAME ? h("button", { class: "btn sm", type: "button", onclick: () => saveSettings({ ...s, name: "" }).catch((ex) => toast(ex.message, true)) }, "Back to " + DEFAULT_NAME) : null),
+        h("div", { class: "hint" }, "What the raccoon is called everywhere, including in the assistant's chat."));
       box.replaceChildren(
-        sw("mascot", "Pip the raccoon", "Pip shows on the dashboard, in the menu, on empty pages and errors, and in the welcome wizard. Pip's mood follows Doctor."),
+        sw("mascot", nm + " the raccoon", nm + " shows on the dashboard, in the menu, beside the assistant's replies, on empty pages and errors, and in the welcome wizard. " + nm + "'s mood follows Doctor."),
+        s.mascot ? naming : null,
         sw("celebrations", "Celebrations", "Confetti and a note when a backup or parity check finishes."),
         sw("badges", "Streak and badges", "Days without an app crash, uptime and backup milestones on the dashboard."));
       preview.replaceChildren(

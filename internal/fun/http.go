@@ -11,7 +11,7 @@ import (
 // Routes implements server.Module.
 //
 //	GET /api/fun           mood, streak, badges, recent celebrations and settings
-//	PUT /api/fun/settings  {mascot, celebrations, badges}
+//	PUT /api/fun/settings  {mascot, celebrations, badges, name}
 func (m *Module) Routes(mux *http.ServeMux, authed func(http.HandlerFunc) http.Handler) {
 	mux.Handle("GET /api/fun", authed(func(w http.ResponseWriter, r *http.Request) {
 		writeResp(w, 200, m.Status())
@@ -26,7 +26,7 @@ func (m *Module) Routes(mux *http.ServeMux, authed func(http.HandlerFunc) http.H
 			writeResp(w, 500, map[string]string{"error": err.Error()})
 			return
 		}
-		writeResp(w, 200, s)
+		writeResp(w, 200, m.Settings())
 	}))
 }
 
@@ -43,7 +43,7 @@ func (m *Module) AITools() []ai.Tool {
 	return []ai.Tool{
 		{
 			Name: "fun_status",
-			Description: "Pip the raccoon mascot's mood (from the latest Doctor report), the crash-free streak in days " +
+			Description: "The raccoon mascot's name and mood (from the latest Doctor report), the crash-free streak in days " +
 				"(an app crash resets it), host uptime, finished backup and parity counts, earned badges and the next ones, " +
 				"and which fun touches are on.",
 			Run: func(context.Context, json.RawMessage) (any, error) {
@@ -54,17 +54,22 @@ func (m *Module) AITools() []ai.Tool {
 		},
 		{
 			Name: "fun_settings",
-			Description: "Turn the fun touches on or off: mascot (Pip on the dashboard, sidebar, empty pages and errors), " +
-				"celebrations (confetti when a backup or parity check finishes) and badges (streak and badges on the dashboard). " +
-				"Omitted fields keep their current value.",
+			Description: "Turn the fun touches on or off: mascot (the raccoon on the dashboard, sidebar, empty pages, errors and " +
+				"beside the assistant's chat messages), celebrations (confetti when a backup or parity check finishes) and badges " +
+				"(streak and badges on the dashboard), or rename the mascot (name, up to 24 characters; empty resets it to " +
+				DefaultName + "). Omitted fields keep their current value.",
 			Schema: map[string]any{"type": "object", "properties": map[string]any{
 				"mascot":       map[string]any{"type": "boolean"},
 				"celebrations": map[string]any{"type": "boolean"},
 				"badges":       map[string]any{"type": "boolean"},
+				"name":         map[string]any{"type": "string"},
 			}},
 			Confirm: true,
 			Run: func(_ context.Context, input json.RawMessage) (any, error) {
-				var in struct{ Mascot, Celebrations, Badges *bool }
+				var in struct {
+					Mascot, Celebrations, Badges *bool
+					Name                         *string
+				}
 				if len(input) > 0 && json.Unmarshal(input, &in) != nil {
 					return nil, errBadInput
 				}
@@ -77,10 +82,13 @@ func (m *Module) AITools() []ai.Tool {
 						*p.dst = *p.v
 					}
 				}
+				if in.Name != nil {
+					s.Name = *in.Name
+				}
 				if err := m.SetSettings(s); err != nil {
 					return nil, err
 				}
-				return s, nil
+				return m.Settings(), nil
 			},
 		},
 	}
