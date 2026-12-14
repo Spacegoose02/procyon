@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 
 	"github.com/Spacegoose02/procyon/internal/docker"
@@ -29,35 +30,54 @@ type Manager struct {
 // Status combines an app definition with its live container state.
 type Status struct {
 	App
-	State      string   `json:"state"`  // running, exited, partial, missing, ...
+	State      string   `json:"state"`  // running, exited, partial, restarting, missing, ...
 	Status     string   `json:"status"` // human text from docker ps
 	Containers []string `json:"containers,omitempty"`
+	// Restarting names the containers Docker keeps restarting (crash looping).
+	Restarting []string `json:"restarting,omitempty"`
 }
 
-// summarize folds the containers of one app into a single state.
-func summarize(cs []docker.Container, state, status string) (string, string, []string) {
+// summarize folds the containers of one app into a single state. An app
+// with several containers is "running" only when all of them run, and
+// "partial" when some run (or crash loop) and others don't, so the UI still
+// offers Stop. When none runs but one is restarting, the app is "restarting".
+func summarize(cs []docker.Container, state, status string) (string, string, []string, []string) {
 	if len(cs) == 0 {
-		return state, status, nil
+		return state, status, nil, nil
 	}
 	sort.Slice(cs, func(i, j int) bool { return cs[i].Name < cs[j].Name })
 	names := make([]string, len(cs))
-	running := 0
+	var restarting []string
+	running, paused := 0, 0
 	for i, c := range cs {
 		names[i] = c.Name
-		if c.State == "running" {
+		switch c.State {
+		case "running":
 			running++
+		case "paused":
+			paused++
+		case "restarting":
+			restarting = append(restarting, c.Name)
 		}
 	}
 	if len(cs) == 1 {
-		return cs[0].State, cs[0].Status, names
+		return cs[0].State, cs[0].Status, names, restarting
 	}
-	switch running {
-	case len(cs):
-		return "running", fmt.Sprintf("%d containers running", running), names
-	case 0:
-		return cs[0].State, fmt.Sprintf("%d containers stopped", len(cs)), names
+	loop := ""
+	if len(restarting) > 0 {
+		loop = ", crash looping: " + strings.Join(restarting, ", ")
 	}
-	return "partial", fmt.Sprintf("%d of %d containers running", running, len(cs)), names
+	switch {
+	case running == len(cs):
+		return "running", fmt.Sprintf("%d containers running", running), names, nil
+	case paused == len(cs):
+		return "paused", fmt.Sprintf("%d containers paused", len(cs)), names, nil
+	case running == 0 && paused == 0 && len(restarting) == len(cs):
+		return "restarting", fmt.Sprintf("%d containers restarting", len(cs)), names, restarting
+	case running == 0 && paused == 0 && len(restarting) == 0:
+		return cs[0].State, fmt.Sprintf("%d containers stopped", len(cs)), names, nil
+	}
+	return "partial", fmt.Sprintf("%d of %d containers running%s", running, len(cs), loop), names, restarting
 }
 
 func (m *Manager) appDir(name string) string  { return filepath.Join(m.Dir, name) }
@@ -107,7 +127,7 @@ func (m *Manager) List(ctx context.Context) ([]Status, error) {
 			continue
 		}
 		s := Status{App: *a, State: "missing", Status: "not created"}
-		s.State, s.Status, s.Containers = summarize(live[a.Name], s.State, s.Status)
+		s.State, s.Status, s.Containers, s.Restarting = summarize(live[a.Name], s.State, s.Status)
 		res = append(res, s)
 	}
 	sort.Slice(res, func(i, j int) bool { return res[i].Name < res[j].Name })
