@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -70,12 +71,43 @@ func fakeRegistry(t *testing.T, digest *string, realmOverride string) *httptest.
 				return
 			}
 			w.Header().Set("Docker-Content-Digest", *digest)
+			if r.Method == http.MethodGet {
+				if b, ok := fakeBlobs[strings.TrimPrefix(r.URL.Path, "/v2/owner/app/manifests/")]; ok {
+					_, _ = w.Write([]byte(b))
+				}
+			}
+		case strings.HasPrefix(r.URL.Path, "/v2/owner/app/blobs/"):
+			if r.Header.Get("Authorization") != "Bearer tok" {
+				w.WriteHeader(401)
+				return
+			}
+			b, ok := fakeBlobs[strings.TrimPrefix(r.URL.Path, "/v2/owner/app/blobs/")]
+			if !ok {
+				http.NotFound(w, r)
+				return
+			}
+			_, _ = w.Write([]byte(b))
 		default:
 			http.NotFound(w, r)
 		}
 	}))
 	t.Cleanup(srv.Close)
 	return srv
+}
+
+// fakeBlobs are the manifests and blobs fakeRegistry serves by digest.
+var fakeBlobs = map[string]string{}
+
+// labelImage makes the fake registry describe digest as a multi-platform
+// image whose config carries version as its version label.
+func labelImage(t *testing.T, digest, version string) {
+	t.Helper()
+	plat := "sha256:" + strings.Repeat("c", 64)
+	cfg := "sha256:" + strings.Repeat("d", 64)
+	fakeBlobs[digest] = fmt.Sprintf(`{"manifests":[{"digest":"sha256:%s","platform":{"os":"linux","architecture":"other"}},{"digest":"%s","platform":{"os":"linux","architecture":"%s"}}]}`, strings.Repeat("e", 64), plat, runtime.GOARCH)
+	fakeBlobs[plat] = `{"config":{"digest":"` + cfg + `"}}`
+	fakeBlobs[cfg] = `{"config":{"Labels":{"org.opencontainers.image.version":"` + version + `"}}}`
+	t.Cleanup(func() { clear(fakeBlobs) })
 }
 
 func host(srv *httptest.Server) string { return strings.TrimPrefix(srv.URL, "https://") }
@@ -313,6 +345,40 @@ func TestCheckFindsUpdate(t *testing.T) {
 	}
 	if len(list) != 1 || !list[0].Available || list[0].Images[0].Status != "available" || list[0].Images[0].Remote != newDigest {
 		t.Fatalf("%+v", list)
+	}
+}
+
+func TestCheckNamesVersions(t *testing.T) {
+	m, _, d, _ := setup(t, true)
+	labelImage(t, newDigest, "1.5.0")
+	d.versions = map[string]string{oldID: "1.4.2"}
+	v, err := m.CheckApp(context.Background(), "web")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if i := v.Images[0]; i.Version != "1.4.2" || i.Latest != "1.5.0" {
+		t.Fatalf("%+v", i)
+	}
+	// The registry's label is kept for that digest, so the next check
+	// doesn't download the manifest again.
+	clear(fakeBlobs)
+	v, _ = m.CheckApp(context.Background(), "web")
+	if i := v.Images[0]; i.Latest != "1.5.0" {
+		t.Fatalf("%+v", i)
+	}
+}
+
+func TestCheckVersionFallsBackToDigests(t *testing.T) {
+	m, _, _, _ := setup(t, true)
+	v, _ := m.CheckApp(context.Background(), "web")
+	if i := v.Images[0]; i.Version != short(oldDigest) || i.Latest != short(newDigest) {
+		t.Fatalf("%+v", i)
+	}
+	if got, want := withDigest("2.0", newDigest), "2.0 ("+short(newDigest)+")"; got != want {
+		t.Fatal(got)
+	}
+	if f, to := versionChange("2.0", "2.0", oldDigest, newDigest); f == to {
+		t.Fatal("a rebuilt image with the same label must still differ")
 	}
 }
 

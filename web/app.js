@@ -10,7 +10,7 @@ const state = { status: null, system: null, templates: null };
 //   Procyon.nav.push({ page: "terminal", label: "Terminal", order: 50 })  (lower order = higher in the menu)
 //   Procyon.appActions.push((app) => h("button", ...))     // extra buttons on app cards
 //   Procyon.appsTools.push((apps) => Node or [Node])        // extra buttons in the dashboard's Apps header, before
-//                                                          // Install app (bulk.js: Start all, Stop all, Update all)
+//                                                          // Install app (bulk.js: Start all, Stop all, Check for updates, Update all)
 //   Procyon.appBadges.push((app) => Node)                  // extra pills next to an app card's state (sync; load
 //                                                          // data in a dashboardSections hook, which runs first)
 //   Procyon.dashboardSections.push(async (sys, apps) => Node) // extra dashboard blocks: a notice pinned to the top, or
@@ -271,6 +271,7 @@ function appCard(a) {
       running ? act("stop", "Stop") : act("start", "Start"), act("restart", "Restart"),
       // updates.js shows the update in a dialog with live progress.
       Procyon.updateDialog ? h("button", { class: "btn sm", onclick: () => Procyon.updateDialog(a) }, "Update") : act("update", "Update"),
+      Procyon.checkUpdates ? h("button", { class: "btn sm", title: "Ask the registry whether a newer version exists", onclick: () => Procyon.checkUpdates(a) }, "Check for updates") : null,
       h("a", { class: "btn sm", href: "#/edit/" + encodeURIComponent(a.name) }, "Edit"),
       h("button", { class: "btn sm", onclick: () => showLogs(a.name) }, "Logs"),
       ...Procyon.appActions.map((fn) => { try { return fn(a); } catch (e) { console.error(e); return null; } }),

@@ -1,6 +1,6 @@
 "use strict";
-// bulk module: Start all, Stop all and Update all in the dashboard's Apps
-// header. Start and stop run on the server (internal/bulk) one app at a time
+// bulk module: Start all, Stop all, Check for updates and Update all in the
+// dashboard's Apps header. Start and stop run on the server (internal/bulk) one app at a time
 // in dependency order; Update all reuses App Updates (POST /api/updates/update-all)
 // and each app's update dialog. A dialog follows every run live, and the run
 // keeps going if it is closed. Text goes through h()/textContent.
@@ -19,7 +19,7 @@
 .bk-list label{display:contents;cursor:pointer}.bk-list input{width:18px;height:18px;margin:0}
 .bk-ic{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:11px;font-weight:700}
 li.working .bk-ic{border-color:var(--indigo);border-right-color:transparent;animation:bk-spin .8s linear infinite}
-li.done .bk-ic{border-color:var(--green);color:var(--green)}li.warn .bk-ic{border-color:var(--amber);color:var(--amber)}li.warn .d{color:var(--amber)}li.failed .bk-ic{border-color:var(--red);color:var(--red)}li.skipped .bk-ic{border-style:dashed;color:var(--muted)}
+li.done .bk-ic{border-color:var(--green);color:var(--green)}li.pick .bk-ic{border-color:var(--mint);color:var(--mint)}li.warn .bk-ic{border-color:var(--amber);color:var(--amber)}li.warn .d{color:var(--amber)}li.failed .bk-ic{border-color:var(--red);color:var(--red)}li.skipped .bk-ic{border-style:dashed;color:var(--muted)}
 @keyframes bk-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){li.working .bk-ic{animation:none;border-right-color:var(--indigo)}}
 .bk-res{border-radius:10px;padding:10px 14px;border:1px solid var(--line);display:grid;gap:4px}.bk-res[hidden]{display:none}
@@ -59,6 +59,8 @@ li.done .bk-ic{border-color:var(--green);color:var(--green)}li.warn .bk-ic{borde
     }, running === action ? `${VERB[action][1]}…` : `${VERB[action][0]} all`);
     const avail = upd ? upd.apps.filter((a) => a.available && !a.busy).length : 0;
     return [btn("start"), btn("stop"),
+      P.pages.updates ? h("button", { class: "btn", type: "button", disabled: !!(upd && upd.checking), title: "Ask the registries whether any app has a newer version",
+        onclick: () => checkDialog() }, upd && upd.checking ? "Checking…" : "Check for updates") : null,
       P.pages.updates ? h("button", { class: "btn", type: "button", title: upd && upd.batch ? "Show the progress" : avail ? `${avail} app${avail === 1 ? " has an update" : "s have updates"}` : "Look for updates, then update",
         onclick: () => updateDialog() }, upd && upd.batch ? "Updating…" : avail ? `Update all (${avail})` : "Update all") : null];
   });
@@ -262,6 +264,50 @@ li.done .bk-ic{border-color:var(--green);color:var(--green)}li.warn .bk-ic{borde
     go.focus();
   }
 
+  // ---- Check for updates ----
+  // Runs App Updates' check for every app (POST /updates/check) and lists
+  // the apps with a newer version first, each with its version change and an
+  // Update button, then the rest. Update all hands over to updateDialog.
+  async function checkDialog() {
+    const d = shell("Check for updates");
+    let changed = false;
+    d.onclose = () => { if (changed) P.route(); };
+    d.note.textContent = "Asking each app's registry for its latest version…";
+    d.list.replaceChildren(h("li", { class: "working" }, h("span", { class: "bk-ic", "aria-hidden": "true" }), h("span"), h("div", { class: "muted" }, "Checking…"), h("span")));
+    d.btns.replaceChildren(d.closeBtn());
+    let o;
+    try { o = await P.api("POST", "/updates/check"); }
+    catch (e) { d.note.textContent = ""; d.list.remove(); result(d, "warn", "Couldn't look for updates", e.message); d.btns.replaceChildren(d.closeBtn("Close", true)); return; }
+    if (!d.dlg.open) return;
+    changed = true;
+    upd = o;
+    const sum = (a) => P.updateSummary ? P.updateSummary(a, { bare: true }) : { kind: a.available ? "avail" : "ok", title: a.available ? "Update available" : "Up to date", lines: [] };
+    const rank = { avail: 0, warn: 1, ok: 2 };
+    const apps = o.apps.map((a) => ({ a, s: sum(a) })).sort((x, y) => rank[x.s.kind] - rank[y.s.kind]);
+    const avail = apps.filter((x) => x.a.available && !x.a.busy);
+    const bad = apps.filter((x) => x.s.kind === "warn");
+    const skipped = bad.filter((x) => x.a.skipped).length;
+    const image = (a) => a.images.map((i) => i.image).join(", ");
+    d.note.textContent = "";
+    if (!apps.length) { d.list.remove(); result(d, "ok", "No apps to check", ""); d.btns.replaceChildren(d.closeBtn("Close", true)); return; }
+    d.list.replaceChildren(...apps.map(({ a, s }) => row({ ...a,
+      state: s.kind === "avail" ? "pick" : s.kind === "warn" ? "warn" : "done",
+      detail: s.kind === "avail" && !a.busy ? s.lines.join(" · ") : s.kind === "ok" || (s.lines.length === 1 && !a.skipped) ? s.lines.join(" · ") || s.title : [s.title, ...s.lines].join(" · ") }, null,
+      a.available && !a.busy ? h("button", { class: "btn sm primary", type: "button", onclick: () => { changed = false; d.dlg.close(); P.updateDialog({ ...a, image: image(a) }); } }, "Update")
+        : a.busy === "updating" ? h("button", { class: "btn sm", type: "button", onclick: () => { changed = false; d.dlg.close(); P.updateDialog({ ...a, image: image(a) }, { watch: true }); } }, "Show progress") : null)));
+    // Apps with an update show an arrow instead of a tick.
+    for (const li of d.list.querySelectorAll("li.pick .bk-ic")) li.textContent = "↑";
+    const up = apps.length - avail.length - bad.length;
+    result(d, avail.length ? "ok" : bad.length ? "warn" : "ok",
+      avail.length ? `${avail.length} app${avail.length === 1 ? " has an update" : "s have updates"}` : "Every app is up to date",
+      [`${up} up to date`, bad.length - skipped ? `${bad.length - skipped} couldn't be checked` : "", skipped ? `${skipped} skipped a version that failed before` : ""].filter(Boolean).join(", ") + ".");
+    d.hint.textContent = "Checked just now.";
+    const all = avail.length ? h("button", { class: "btn primary", type: "button", onclick: () => { changed = false; d.dlg.close(); updateDialog(); } },
+      `Update all (${avail.length})`) : null;
+    d.btns.replaceChildren(h("a", { class: "btn", href: "#/updates", onclick: () => d.dlg.close() }, "App Updates"), d.closeBtn("Close", !all), ...(all ? [all] : []));
+    (all || d.btns.lastChild).focus();
+  }
+
   // For other modules and the assistant's UI actions.
-  P.bulk = { start: () => runDialog("start"), stop: () => runDialog("stop"), update: updateDialog };
+  P.bulk = { start: () => runDialog("start"), stop: () => runDialog("stop"), update: updateDialog, check: checkDialog };
 })();

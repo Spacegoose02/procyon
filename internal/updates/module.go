@@ -111,6 +111,13 @@ type Image struct {
 	// pinned (by digest), missing (not pulled yet), error.
 	Status string `json:"status"`
 	Error  string `json:"error,omitempty"`
+	// Version is what this server runs (its version label, or a short
+	// digest); Latest is what the registry has, set when they differ.
+	Version string `json:"version,omitempty"`
+	Latest  string `json:"latest,omitempty"`
+	// RemoteLabel is the registry image's raw version label once it has
+	// been looked up for Remote ("" when it has none).
+	RemoteLabel *string `json:"remoteLabel,omitempty"`
 }
 
 // Saved is an image kept for a rollback: the tag and the image it pointed

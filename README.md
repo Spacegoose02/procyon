@@ -58,8 +58,10 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
   version. Update by hand or on a schedule, and watch it live in the update dialog (download, recreate, health
   check, old → new version); if the new version doesn't come up healthy, Procyon goes back to the previous one. Old
   images are cleaned up weekly and after each update, so they don't fill the disk. See [docs/UPDATES.md](docs/UPDATES.md).
-- **Start all, Stop all, Update all.** One click on the dashboard starts every app in dependency order (databases
-  first), stops them (keeping the ones you untick), or updates every app with an update, with live progress.
+- **Start all, Stop all, Check for updates, Update all.** One click on the dashboard starts every app in dependency
+  order (databases first), stops them (keeping the ones you untick), checks every app for a newer version (with the
+  version change, `1.4.2 → 1.5.0`), or updates every app with an update, with live progress. Each app card can
+  check just that app.
   See [docs/BULK.md](docs/BULK.md).
 - **User Scripts.** Write shell scripts in the browser and run them by hand, on a schedule, at server start or
   when the storage pool starts, with live output and the last runs' logs. See [docs/SCRIPTS.md](docs/SCRIPTS.md).
@@ -273,7 +275,7 @@ the web UI links to them from the sidebar (**Help and docs**) and **Settings →
 - [Reverse proxy and HTTPS](docs/PROXY.md), [Remote access (Tailscale, WireGuard)](docs/REMOTE.md)
 - [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Network shares (mount a NAS)](docs/NETMOUNTS.md), [Users and two-factor sign-in](docs/USERS.md), [Widgets](docs/WIDGETS.md), [Dashboard layouts](docs/LAYOUT.md)
 - [Migrate from CasaOS](docs/MIGRATE.md), [Registry logins](docs/REGISTRIES.md), [AI assistant](docs/AI.md)
-- [App updates and rollback](docs/UPDATES.md), [Start all, Stop all, Update all](docs/BULK.md)
+- [App updates and rollback](docs/UPDATES.md), [Start all, Stop all, Check for updates, Update all](docs/BULK.md)
 - [Monitoring and alerts](docs/MONITORING.md), [Notifications](docs/NOTIFICATIONS.md), [Doctor](docs/DOCTOR.md), [UPS](docs/UPS.md), [User Scripts](docs/SCRIPTS.md)
 - [Baxter the mascot, celebrations and badges](docs/FUN.md)
 - [VMs and GPU passthrough](docs/VMS.md), [Proxmox](docs/PROXMOX.md)

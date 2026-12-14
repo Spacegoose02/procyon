@@ -57,6 +57,12 @@ func toAI(v AppView) aiApp {
 	}
 	for _, i := range v.Images {
 		s := i.Image + ": " + i.Status
+		switch {
+		case i.Latest != "":
+			s += " (" + i.Version + " → " + i.Latest + ")"
+		case i.Version != "":
+			s += " (" + i.Version + ")"
+		}
 		if i.Error != "" {
 			s += " (" + i.Error + ")"
 		}

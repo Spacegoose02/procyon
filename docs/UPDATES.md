@@ -11,15 +11,36 @@ healthy, Procyon puts the previous version back on its own.
 - **Dashboard:** a banner says how many apps have updates, and each app card has an **update available** pill (or
   **update rolled back** after a failed update). The card's **Update** button opens the update dialog (below) and uses
   the same health check and rollback. While an app updates, its card shows an **updating…** pill; click it to open
-  the dialog again.
+  the dialog again. **Check for updates** on a card checks that app now (below).
+- **Dashboard → Apps → Check for updates:** checks every app now and lists the ones with a newer version, with the
+  version change and an **Update** button each (see [BULK](BULK.md#check-for-updates)).
 - **Dashboard → Apps → Update all:** updates every app with an update in one dialog, with **Show progress** for the
   app being updated (see [BULK](BULK.md)).
 - **App Updates** in the menu: every app with its status, an **Auto** switch per app, **Update**, **Roll back**,
-  **Check now**, **Update all**, the settings, the image cleanup, and a history of the last updates.
+  **Check** (one app), **Check now** (every app), **Update all**, the settings, the image cleanup, and a history of the last updates.
 - **Monitoring → Events:** every "update available", update, rollback and failure is logged with kind `updates`, so
   outside notifications built on Monitoring events pick them up too.
 
 ![Dashboard badges](screenshots/64-update-badges.png)
+
+## Check one app
+
+**Check for updates** on an app card (or **Check** on the App Updates page) asks the app's registry now and shows the
+answer in a small dialog:
+
+- **Update available** with the version change, such as `2026.11.3 → 2026.12.1`, and an **Update** button that opens
+  the update dialog below.
+- **Up to date** with the version the app runs.
+- **Couldn't check every image** with the registry's answer (a private image, a registry that can't be reached, or
+  Docker Hub's rate limit).
+- **The newer version failed its health check before**, with **Try again**, or **Pinned** for an image pinned by digest.
+
+A multi-container app gets one line per image. Closing the dialog refreshes the dashboard, so the card's badge
+follows the answer.
+
+| Update available | Up to date |
+|---|---|
+| ![Update available](screenshots/123-app-check-update.png) | ![Up to date](screenshots/124-app-check-current.png) |
 
 ## The update dialog
 
@@ -54,6 +75,15 @@ the image's registry for the digest of the tag, and compares it with the image t
 It uses the Docker Registry HTTP API directly (`HEAD /v2/<repo>/manifests/<tag>`), with an anonymous pull token when
 the registry asks for one (Docker Hub, ghcr.io, lscr.io, quay.io and most others). Nothing is downloaded during a
 check, and Docker Hub doesn't count these requests against its pull limit.
+
+**Versions.** A check also names the versions: the `org.opencontainers.image.version` label of the image the app
+runs, and, when there is a newer image, the same label of the registry's image. For the newer one Procyon reads its
+manifest (the one for this server's platform, from a multi-platform list) and its small config file, without
+downloading any layer. That happens once per new image: the answer is kept with the check results, so later checks
+don't ask again. Docker Hub counts those manifest reads as one pull. When an image has no version label, or the
+label didn't change on a rebuilt tag, the short digests are shown instead (`16.10 (3f1c9a2be004) → 16.10 (8d02e7c1a95b)`).
+The App Updates page shows the version change under **update available**, and so does the badge's tooltip on the
+dashboard.
 
 | Status | Meaning |
 |---|---|
@@ -138,7 +168,7 @@ All under the usual session and `X-Procyon: 1` header.
 |---|---|
 | `GET /api/updates` | Settings, last check, next automatic run, last and next image cleanup, and every app with its images and status |
 | `POST /api/updates/check` | Check every app now |
-| `POST /api/updates/apps/{name}/check` | Check one app |
+| `POST /api/updates/apps/{name}/check` | Check one app; returns the app with its `images`, each with `status`, `version` (what runs) and, when there is a newer one, `latest` |
 | `POST /api/updates/apps/{name}/update` | Update one app with the health check and rollback; waits for the result |
 | `POST /api/updates/apps/{name}/start` | Start an update in the background and return its progress (202). A busy app answers 409 with the running update's `progress` |
 | `GET /api/updates/apps/{name}/progress` | The app's latest update since Procyon started: `steps` (`pull`, `recreate`, `health`, `rollback`, each `pending`, `active`, `done`, `failed` or `skipped` with a `detail`), `images` (percent, bytes, layers), `versions` (`from`, `to`), the last `log` lines, `done` and `result`. 404 when none has run |
@@ -155,7 +185,7 @@ All under the usual session and `X-Procyon: 1` header.
 | Tool | Approval |
 |---|---|
 | `updates_list`: every app's update status and the settings | no |
-| `updates_check`: ask the registries, for one app or all | no |
+| `updates_check`: ask the registries, for one app or all; each image says its version change (`1.4.2 → 1.5.0`) | no |
 | `updates_update`: update one app with the health check and rollback | yes |
 | `updates_progress`: the steps, downloads, versions and result of an app's latest update | no |
 | `updates_rollback`: go back to the version before the last update | yes |

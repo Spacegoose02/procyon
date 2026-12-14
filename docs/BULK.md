@@ -1,7 +1,7 @@
-# Start all, Stop all and Update all
+# Start all, Stop all, Check for updates and Update all
 
-The **Apps** section of the dashboard has **Start all**, **Stop all** and **Update all** next to **Install app**. Each one
-opens a dialog that follows the run live. The run happens on the server, one app at a time, so you can close the dialog
+The **Apps** section of the dashboard has **Start all**, **Stop all**, **Check for updates** and **Update all** next to
+**Install app**. Each one opens a dialog. Start, stop and update follow the run live. The run happens on the server, one app at a time, so you can close the dialog
 or the page and it keeps going.
 
 ![Apps header](screenshots/107-apps-bulk.png)
@@ -37,6 +37,19 @@ them and the web UI stays up.
 Apps set to restart **unless stopped** (the default) stay stopped after a reboot until you start them again. An app set
 to restart **always** comes back when Docker restarts.
 
+## Check for updates
+
+**Check for updates** asks every app's registry whether a newer version exists, right away, instead of waiting for
+the next scheduled check. It is the same check as **Check now** on [App Updates](UPDATES.md). The dialog lists the apps
+with a newer version first, with the version change (`2026.11.3 → 2026.12.1`) and an **Update** button each, then the
+apps that couldn't be checked (with the registry's answer), then the apps that are up to date with the version they
+run. **Update all (N)** in the dialog goes straight on to Update all.
+
+![Check for updates](screenshots/122-check-for-updates.png)
+
+Each app card also has **Check for updates**, which checks only that app (see
+[App Updates](UPDATES.md#check-one-app)).
+
 ## Update all
 
 **Update all** uses [App Updates](UPDATES.md). Its button shows how many apps have an update. When none are known, it
@@ -71,9 +84,11 @@ by Docker Compose itself (`depends_on`), as before.
 
 ## On a phone
 
-The three buttons and **Install app** fill the width above the app cards, and the dialogs fit the screen.
+The four buttons and **Install app** fill the width above the app cards, and the dialogs fit the screen.
 
 ![Apps header on a phone](screenshots/112-phone-apps-bulk.png)
+
+![Check for updates on a phone](screenshots/125-phone-check-for-updates.png)
 
 ## API
 
@@ -83,14 +98,17 @@ The three buttons and **Install app** fill the width above the app cards, and th
 | `GET /api/bulk/plan/{start\|stop}` | What a run would do, in order, without doing it |
 | `POST /api/bulk/{start\|stop}` | Starts a run. Body `{"apps": [...]}` limits it to those apps; empty means every app. 202 with the job, 409 when a run is going (with that job) or there is nothing to do |
 
-Item states are `pending`, `working`, `done`, `failed` (with Docker's error in `detail`) and `skipped`. Update all uses
-`POST /api/updates/update-all` and `GET /api/updates` (see [UPDATES](UPDATES.md)).
+Item states are `pending`, `working`, `done`, `failed` (with Docker's error in `detail`) and `skipped`. Check for updates
+uses `POST /api/updates/check`, and Update all `POST /api/updates/update-all` and `GET /api/updates` (see
+[UPDATES](UPDATES.md)).
 
 ## Assistant tools
 
 - `apps_start_all` and `apps_stop_all` (you approve each call) take optional `apps` and `except` lists, so "stop
   everything except Plex" works.
 - `apps_bulk_status` shows the last run.
+- Checking for updates is `updates_check` (see [UPDATES](UPDATES.md#assistant-tools)); its answer includes the version
+  change.
 
 ## Code
 
