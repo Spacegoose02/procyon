@@ -1,6 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-14 (App data: Tidy up gathers CasaOS's /DATA/AppData and /srv/appdata into one folder with a health check and rollback, folder owners for non-root containers, and access for server users through ACLs; Network shares: mount SMB and NFS shares from a NAS or PC; folder picker and copy buttons on Shares; v0.5.2 released: Start all, Stop all and Update all on the dashboard, Baxter in the Assistant chat, and the Web UI port on the Networks page with a free-port fallback at startup)_
+_Last updated: 2026-12-14 (App data: Tidy up gathers CasaOS's /DATA/AppData and /srv/appdata into one folder with a health check and rollback, folder owners for non-root containers, and access for server users through ACLs; Stop and Restart on partly running and crash-looping apps; Network shares: mount SMB and NFS shares from a NAS or PC; folder picker and copy buttons on Shares; v0.5.2 released: Start all, Stop all and Update all on the dashboard, Baxter in the Assistant chat, and the Web UI port on the Networks page with a free-port fallback at startup)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next.
 
@@ -16,6 +16,9 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 
 **Shipped since v0.2.1** (in v0.3.0, v0.4.0, v0.4.1, v0.5.0, v0.5.1 and v0.5.2):
 - AI setup moved into Settings, with a Test connection button (PR 18).
+- App cards offer Stop for partly running and crash-looping apps, name the crash-looping container, and Doctor fails
+  a multi-container app whose container crash loops (an app with no running container but one restarting no longer
+  shows as stopped).
 - Trailmark in the store, as an NVIDIA version and a no-GPU version (PRs 15 and 16). Store templates reach servers
   without a release, because each server downloads `store/index.json` from main.
 - A stable sidebar order (modules set `order` in `Procyon.nav`), and `make run` uses absolute paths.
@@ -242,8 +245,9 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 113–114 | Baxter in the Assistant chat: thinking, asking for approval, worried after a failed tool and dizzy on an error (a 2×2 sheet cropped from four captures), and a phone chat (390×844, cropped to 780 wide). Stub `POST /api/ai/chat` in Playwright (never answer for thinking; 502 for the error) and seed `procyon.ai.chat` in sessionStorage. 12 is the approval state |
 | 115 | Networks → Web UI port with Change open (element capture of the Server network section). Write `/etc/procyon/procyon.env` with `PROCYON_LISTEN=:8080` and run the dev server on `:8080`; to show a LAN address in the hint, point Chromium at the server with `--proxy-server=http://127.0.0.1:8080` and open `http://192.168.1.10:8080`. 12 shows the port too |
 | 116–117 | Shares folder picker (Browse… in Add share) on a desktop and on a phone. `/api/shares` and `/api/files/places` stubbed in Playwright (three shares, `user`, `disk1`, `disk2` as disks), with real folders under `/mnt/disk1/media`. 11 and 20 use the same stub |
+| 121 | A partly running multi-container app on the dashboard: `trailmark` crash looping beside a running `trailmark-ollama` and an exited `trailmark-ollama-pull` beside a running Jellyfin and a crash-looping Sonarr (element capture of `.grid`). `GET /api/apps` stubbed in Playwright |
 | 118–120 | Storage → Network shares with three remotes (mounted SMB, mounted read-only NFS, an unmounted guest share), Add a network share after Find servers and List shares, and the list on a phone. `GET /api/netmounts`, `/api/netmounts/scan` and `/api/netmounts/browse` stubbed in Playwright. 11 was retaken for the Shares page's new hint |
-| 121–124 | Settings → App data (element capture of `#appdata`), the Tidy up preview, Tidy up finished with one group rolled back, and the section on a phone. `/api/appdata`, `/api/appdata/owners`, `/api/appdata/plan` and `/api/appdata/tidy` stubbed in Playwright: `/srv/appdata` with three apps, `/DATA/AppData` with four, Trailmark's data folder owned by root |
+| 122–125 | Settings → App data (element capture of `#appdata`), the Tidy up preview, Tidy up finished with one group rolled back, and the section on a phone. `/api/appdata`, `/api/appdata/owners`, `/api/appdata/plan` and `/api/appdata/tidy` stubbed in Playwright: `/srv/appdata` with three apps, `/DATA/AppData` with four, Trailmark's data folder owned by root |
 | 105–106 | Doctor: Remind me later choices (element capture of the first `.doc-list`), the Snoozed and ignored section (element capture of `.doc-hidden`) |
 | 46–47 | Settings → Notifications with channels and recent deliveries, the add-channel dialog (email). Element captures of `#notifications` and `.nt-dlg`; see [NOTIFICATIONS](NOTIFICATIONS.md) |
 | 66–71 | App Bundles list, media server setup with Review, install in progress, installed with finishing steps, phone, a community bundle (Paperwork) with Review (Docker images present locally; run `smbd` for the share step; for 71, serve `store/` with `python3 -m http.server` and add it as a Procyon source) |

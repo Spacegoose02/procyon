@@ -4,7 +4,7 @@ Every app keeps its settings and data in folders on the server, and Procyon give
 data folder** (`/srv/appdata` unless you chose another). **Settings → App data** shows where app data lives, gathers
 it into one folder, fixes folders an app can't write to, and lets your own login account open all of it.
 
-![App data in Settings](screenshots/121-app-data-settings.png)
+![App data in Settings](screenshots/122-app-data-settings.png)
 
 The section lists each app data folder with the apps that use it. **New apps** marks the one new installs use; you
 change it under **Settings → General** or by picking it in Tidy up.
@@ -21,7 +21,7 @@ Apps moved over from CasaOS keep their data in CasaOS's `/DATA/AppData`, while a
 2. Procyon shows a preview: each app, the folders that move and where they go. Nothing has changed yet.
 3. **Move** runs it on the server, one app at a time, and the dialog follows along. You can close it; it keeps going.
 
-![Tidy up preview](screenshots/122-app-data-tidy-preview.png)
+![Tidy up preview](screenshots/123-app-data-tidy-preview.png)
 
 For each app, Procyon:
 
@@ -38,7 +38,7 @@ If any of that fails, Procyon puts everything back as it was: the folders return
 settings are restored and it starts again. The dialog says what went wrong, and so does **Monitoring → Events**.
 Apps that were stopped stay stopped; their container is recreated so it doesn't point at the old folder.
 
-![Tidy up finished](screenshots/123-app-data-tidy-done.png)
+![Tidy up finished](screenshots/124-app-data-tidy-done.png)
 
 What moves is each app's folder directly inside an app data folder, such as `/DATA/AppData/jellyfin` →
 `/srv/appdata/jellyfin`, with everything in it. Folders elsewhere (`/mnt/media`, `/DATA/Media`) are left alone. Apps

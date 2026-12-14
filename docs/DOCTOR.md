@@ -28,7 +28,7 @@ On a phone the cards stack (see [MOBILE](MOBILE.md)):
 | System | Services | a systemd service has failed | Restart service (`systemctl restart -- <unit>`) |
 | System | Procyon updates | a newer release exists (a note, not a problem) | Link to Settings |
 | Docker | Docker | the daemon doesn't answer | Restart Docker (`systemctl restart docker`) |
-| Apps | each app | crash loop (restarting), exited with an error code, dead, some containers stopped, no container. A clean stop (exit 0, 137, 143) is only a note | Start the app (`compose up -d`). Not offered for a crash loop: use Diagnose |
+| Apps | each app | crash loop (restarting, also one container of a multi-container app), exited with an error code, dead, some containers stopped, no container. A clean stop (exit 0, 137, 143) is only a note | Start the app (`compose up -d`). Not offered for a crash loop: use Diagnose |
 | Apps | App data folder owner | an app's container runs as another user but root owns a folder it mounts read-write inside an app data folder ([APPDATA](APPDATA.md#folder-owners)) | Fix owner (`chown -R` to the app's user, then restart it) |
 | Network | Ports | two apps want the same host port, a stopped app's port is taken by another program (`/proc/net/tcp`), or Procyon/the proxy can't listen on its port | |
 | Network | DNS | `github.com`, `ghcr.io` or `registry-1.docker.io` don't resolve. Details list the DNS servers in `/etc/resolv.conf` | |

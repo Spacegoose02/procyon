@@ -66,7 +66,7 @@ func coreTools(m *apps.Manager, cfg *config.Store) []Tool {
 		},
 		{
 			Name:        "list_apps",
-			Description: "List installed apps with their image, state (running, exited, ...) and status text.",
+			Description: "List installed apps with their image, state (running, partial, restarting, exited, ...), status text, and any crash-looping containers.",
 			Run: func(ctx context.Context, _ json.RawMessage) (any, error) {
 				list, err := m.List(ctx)
 				if err != nil {

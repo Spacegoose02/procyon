@@ -117,7 +117,11 @@ func (m *Module) checkApps(ctx context.Context) []Result {
 		case "restarting":
 			r.Status, r.Summary = Fail, a.Name+" keeps crashing and restarting."
 		case "partial":
-			r.Status, r.Summary, r.Fix = Warn, "Some of "+a.Name+"'s containers are stopped.", start
+			if len(a.Restarting) > 0 {
+				r.Status, r.Summary = Fail, a.Name+": "+strings.Join(a.Restarting, ", ")+" keeps crashing and restarting."
+			} else {
+				r.Status, r.Summary, r.Fix = Warn, "Some of "+a.Name+"'s containers are stopped.", start
+			}
 		case "missing":
 			r.Status, r.Summary, r.Fix = Warn, a.Name+" has no container. Starting it creates one.", start
 		case "dead":
