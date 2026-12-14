@@ -127,7 +127,7 @@ download anonymously.
 - VM GPU passthrough (vfio-pci at boot, `update-grub` for the IOMMU) and `scripts/proxmox.sh` on a real Proxmox host.
 - The Racky image (`git.sgiu.net/underwood02/racky`), which the sandbox can't reach.
 - Migrating a real CasaOS box end to end. A first real run (Big Bear Immich, copied from another server) found the
-  `$AppID` bug fixed in v0.5.1; re-run it on a fresh copy to confirm.
+  `$AppID` bug, now fixed; re-run it on a fresh copy to confirm.
 
 ## Next actions
 
