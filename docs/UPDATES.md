@@ -9,13 +9,41 @@ healthy, Procyon puts the previous version back on its own.
 ## Where to find it
 
 - **Dashboard:** a banner says how many apps have updates, and each app card has an **update available** pill (or
-  **update rolled back** after a failed update). The card's **Update** button uses the same health check and rollback.
+  **update rolled back** after a failed update). The card's **Update** button opens the update dialog (below) and uses
+  the same health check and rollback. While an app updates, its card shows an **updating…** pill; click it to open
+  the dialog again.
 - **App Updates** in the menu: every app with its status, an **Auto** switch per app, **Update**, **Roll back**,
-  **Check now**, **Update all**, the settings, and a history of the last updates.
+  **Check now**, **Update all**, the settings, the image cleanup, and a history of the last updates.
 - **Monitoring → Events:** every "update available", update, rollback and failure is logged with kind `updates`, so
   outside notifications built on Monitoring events pick them up too.
 
 ![Dashboard badges](screenshots/64-update-badges.png)
+
+## The update dialog
+
+Clicking **Update** on an app card, or on the App Updates page, opens a dialog that follows the update live:
+
+1. **Download the new version:** a progress bar per image with the percent, the size downloaded and the layers done.
+2. **Recreate the containers:** which container compose is recreating or starting.
+3. **Health check:** how many containers are up, and how long Procyon keeps watching them.
+4. **Go back to the previous version:** shown only when the health check fails and Procyon rolls back.
+
+When it finishes the dialog says what happened, with the versions: **Update finished** with `old → new`, **Already on
+the latest version**, **The new version failed, so Procyon went back** (back on the old version, and which version
+failed), or **The update failed** with the reason. **Details** lists what compose did.
+
+The update runs on the server, so closing the dialog or the browser tab doesn't stop it. A version is the image's
+`org.opencontainers.image.version` label when it has one, and otherwise the image's short ID. When a tag is rebuilt
+without a new label, the short IDs are added so the two versions differ.
+
+![Update in progress](screenshots/100-update-progress.png)
+
+| Health check | Finished | Rolled back |
+|---|---|---|
+| ![Health check](screenshots/101-update-health-check.png) | ![Update finished](screenshots/102-update-done.png) | ![Rolled back](screenshots/103-update-rolled-back.png) |
+
+Download progress comes from `docker compose --progress json`, which recent Docker Compose releases support. With an older Compose
+the dialog still shows the steps and the result, without the per-image bars.
 
 ## How a check works
 
@@ -66,19 +94,56 @@ expression in the server's time zone (the same format as Backups and User Script
 app, then updates the apps with the **Auto** switch on (or every app, with **Update every app**) one at a time, with the
 health check and rollback above.
 
+## Image cleanup
+
+Every update leaves the old image on the disk, so a server that updates often fills up with images nothing uses.
+Procyon removes them on its own. The **Image cleanup** card on the App Updates page has the settings and the last run.
+
+![Image cleanup](screenshots/48-image-cleanup.png)
+
+- **After an update** (on by default): when an update puts an app on a new version and passes its health check,
+  Procyon removes unused images right after. A failed or rolled-back update leaves everything alone. **Update all** and
+  automatic updates run the cleanup once, after the last app.
+- **Scheduled cleanup** (every Sunday at 03:30 by default): **Never**, **Every day** or **Every week** at a time, or a
+  **Custom (cron)** expression in the server's time zone.
+- **Clean up now** runs it by hand.
+
+What it removes: every image that no container uses, running or stopped, like `docker image prune -a`, including
+untagged leftovers. What it keeps:
+
+- Images any container uses, including stopped apps (Procyon stops apps with `docker compose stop`, so their
+  containers stay).
+- Images kept for **Roll back** (`procyon-rollback:<app>.<n>`), until the app's next update replaces them.
+- Volumes, containers, networks, the build cache and app folders. It never touches them.
+
+If Docker can't list the containers, nothing is removed. Images are removed by name without `--force`, so Docker
+refuses one that a container started using in the meantime; those are listed as not removed. A cleanup waits for a
+running update or rollback to finish first.
+
+The card shows the last run: when, why (on schedule, after an update, by hand or by the assistant), how many images
+were removed, which ones, and how much space Docker's disk gained (measured as free space before and after, so other
+writes at the same time can change it a little). A cleanup that removed something or failed is logged in
+**Monitoring → Events** with kind `updates` and subject `images`.
+
+Doctor's **Remove unused image layers** fix is separate: it only appears when Docker's disk is 85% full and only
+removes dangling layers.
+
 ## API
 
 All under the usual session and `X-Procyon: 1` header.
 
 | Method and path | What |
 |---|---|
-| `GET /api/updates` | Settings, last check, next automatic run, and every app with its images and status |
+| `GET /api/updates` | Settings, last check, next automatic run, last and next image cleanup, and every app with its images and status |
 | `POST /api/updates/check` | Check every app now |
 | `POST /api/updates/apps/{name}/check` | Check one app |
 | `POST /api/updates/apps/{name}/update` | Update one app with the health check and rollback; waits for the result |
+| `POST /api/updates/apps/{name}/start` | Start an update in the background and return its progress (202). A busy app answers 409 with the running update's `progress` |
+| `GET /api/updates/apps/{name}/progress` | The app's latest update since Procyon started: `steps` (`pull`, `recreate`, `health`, `rollback`, each `pending`, `active`, `done`, `failed` or `skipped` with a `detail`), `images` (percent, bytes, layers), `versions` (`from`, `to`), the last `log` lines, `done` and `result`. 404 when none has run |
 | `POST /api/updates/apps/{name}/rollback` | Go back to the images from before the last update |
 | `POST /api/updates/update-all` | Update every app that has an update, one at a time, in the background (202) |
-| `PUT /api/updates/settings` | `checkHours` (0 to 168), `autoSchedule` (cron or ""), `autoAll`, `autoApps`, `healthSeconds` (10 to 900) |
+| `PUT /api/updates/settings` | `checkHours` (0 to 168), `autoSchedule` (cron or ""), `autoAll`, `autoApps`, `healthSeconds` (10 to 900), `cleanupSchedule` (cron or ""), `cleanupAfterUpdate` |
+| `POST /api/updates/cleanup` | Remove unused images now; waits and returns the result (409 while one is running) |
 | `GET /api/updates/history` | The last 100 updates and rollbacks |
 
 `POST /api/apps/{name}/update` (the card's Update button and the assistant's `app_action`) runs the same update.
@@ -90,13 +155,17 @@ All under the usual session and `X-Procyon: 1` header.
 | `updates_list`: every app's update status and the settings | no |
 | `updates_check`: ask the registries, for one app or all | no |
 | `updates_update`: update one app with the health check and rollback | yes |
+| `updates_progress`: the steps, downloads, versions and result of an app's latest update | no |
 | `updates_rollback`: go back to the version before the last update | yes |
-| `updates_settings`: check interval, automatic schedule and apps, health check time | yes |
+| `updates_cleanup`: remove unused images now (keeps rollback images) | yes |
+| `updates_settings`: check interval, automatic schedule and apps, health check time, image cleanup | yes |
 
 ## Files
 
 - `/var/lib/procyon/updates/settings.json`: the settings. Included in configuration backups.
-- `/var/lib/procyon/updates/state.json`: check results, kept rollback images, failed digests and history. Left out of
+- Update progress is kept in memory only (the latest update per app); the result also goes to the history.
+- `/var/lib/procyon/updates/state.json`: check results, kept rollback images, failed digests, history and the last
+  image cleanup. Left out of
   configuration backups, because the images it names are on this server only.
 
 ## Limits
@@ -105,5 +174,8 @@ All under the usual session and `X-Procyon: 1` header.
 - A tag that moves between major versions (`latest`) can bring breaking changes that still pass a health check (a
   database that migrated its files). The rollback puts the old image back but can't undo changes the new version made
   to the app's data. Pin a major version tag (`postgres:16`) for databases, and keep Backups on.
+- The image cleanup removes images for containers that come and go: an image only used by `docker run --rm` in a User
+  Script, or by a disabled plugin (disabling runs `compose down`), is downloaded again the next time it is needed.
+  Turn the scheduled cleanup off if that matters, or pull such images by hand.
 - An app without a Docker `HEALTHCHECK` passes when its containers stay up through the settle time; Procyon doesn't
   open the app's web page.

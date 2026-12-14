@@ -158,6 +158,9 @@ type fakeDocker struct {
 	running  string            // image ID of the container
 	restarts int
 	calls    []string
+	versions map[string]string // image ID -> version label
+	dangling map[string]bool   // untagged image IDs
+	psFails  bool
 }
 
 func (d *fakeDocker) pull() {
@@ -189,11 +192,55 @@ func (d *fakeDocker) run(_ context.Context, args ...string) (string, error) {
 		if args[3] == "{{.Id}}" {
 			return id, nil
 		}
+		if strings.Contains(args[3], "image.version") {
+			if v := d.versions[id]; v != "" {
+				return v, nil
+			}
+			return "<no value>", nil
+		}
 		b, _ := json.Marshal([]string{"repo@" + d.digests[id]})
 		return string(b), nil
 	case args[0] == "tag":
 		d.tags[args[3]] = args[2]
 		return "", nil
+	case args[0] == "image" && args[1] == "ls" && args[2] == "--no-trunc":
+		var lines []string
+		for t, id := range d.tags {
+			r, tag, _ := strings.Cut(t[strings.LastIndex(t, "/")+1:], ":")
+			lines = append(lines, id+"|"+t[:strings.LastIndex(t, "/")+1]+r+"|"+tag)
+		}
+		for id := range d.dangling {
+			lines = append(lines, id+"|<none>|<none>")
+		}
+		return strings.Join(lines, "\n"), nil
+	case args[0] == "image" && args[1] == "rm" && args[2] == "--":
+		ref := args[3]
+		if d.dangling[ref] {
+			delete(d.dangling, ref)
+			return "", nil
+		}
+		id, ok := d.tags[ref]
+		if !ok {
+			return "Error: No such image", errors.New("no such image")
+		}
+		others := 0
+		for _, v := range d.tags {
+			if v == id {
+				others++
+			}
+		}
+		if id == d.running && others == 1 {
+			return "Error: conflict: container is using its referenced image", errors.New("conflict")
+		}
+		delete(d.tags, ref)
+		return "", nil
+	case args[0] == "ps" && slices.Contains(args, "--no-trunc"):
+		if d.psFails {
+			return "Cannot connect to the Docker daemon", errors.New("no daemon")
+		}
+		return "abc123", nil
+	case args[0] == "inspect" && args[4] == "{{.Image}}":
+		return d.running, nil
 	case args[0] == "image" && args[1] == "ls":
 		var tags []string
 		for t := range d.tags {
@@ -413,5 +460,338 @@ func TestSharedImagePulledElsewhere(t *testing.T) {
 	r, err := m.Update(context.Background(), "web", "manual")
 	if err == nil || r.Outcome != "rolled-back" || d.running != oldID {
 		t.Fatalf("%+v %v running %s", r, err, d.running)
+	}
+}
+
+// fakeLiner streams compose output like `docker compose --progress json`.
+// old is true for a compose without JSON progress.
+type fakeLiner struct {
+	*fakeApps
+	m   *Module
+	old bool
+}
+
+func (f *fakeLiner) ComposeLines(ctx context.Context, name string, line func(string), args ...string) (string, error) {
+	if len(args) < 2 || args[0] != "--progress" || args[1] != "json" {
+		return "", fmt.Errorf("no progress flag: %v", args)
+	}
+	if f.old {
+		line(`unsupported --progress value "json"`)
+		return `unsupported --progress value "json"`, errors.New("exit status 1")
+	}
+	args = args[2:]
+	img := f.d.image
+	if args[0] == "pull" {
+		for _, l := range []string{
+			`{"id":"Image ` + img + `","status":"Working","text":"Pulling"}`,
+			`{"id":"aaa","parent_id":"Image ` + img + `","status":"Working","text":"Pulling fs layer"}`,
+			`{"id":"bbb","parent_id":"Image ` + img + `","status":"Done","text":"Already exists","percent":100}`,
+			`{"id":"aaa","parent_id":"Image ` + img + `","status":"Working","text":"Downloading","current":50,"total":100,"percent":50}`,
+		} {
+			line(l)
+		}
+		if p := f.m.GetProgress(name); p == nil || (len(p.Images) != 1 || p.Images[0].Percent != 70 || p.Images[0].Current != 50) {
+			return "", fmt.Errorf("mid-pull progress %+v", p.Images)
+		}
+		line(`{"id":"aaa","parent_id":"Image ` + img + `","status":"Done","text":"Pull complete","percent":100}`)
+		line(`{"id":"Image ` + img + `","status":"Done","text":"Pulled"}`)
+	}
+	if args[0] == "up" {
+		line(`{"id":"Container web","status":"Working","text":"Recreate"}`)
+		line(`{"id":"Container web","status":"Done","text":"Started"}`)
+	}
+	return f.Compose(ctx, name, args...)
+}
+
+func liner(t *testing.T, healthy bool) (*Module, *fakeLiner, *fakeDocker) {
+	m, fa, d, _ := setup(t, healthy)
+	fl := &fakeLiner{fakeApps: fa, m: m}
+	m.Apps = fl
+	d.versions = map[string]string{oldID: "1.0.0", newID: "1.1.0"}
+	return m, fl, d
+}
+
+func stepStates(p *Progress) string {
+	var s []string
+	for _, st := range p.Steps {
+		s = append(s, st.ID+"="+st.State)
+	}
+	return strings.Join(s, " ")
+}
+
+func TestProgressHealthyUpdate(t *testing.T) {
+	m, fl, _ := liner(t, true)
+	r, err := m.Update(context.Background(), "web", "manual")
+	if err != nil || r.Outcome != "updated" {
+		t.Fatalf("%+v %v", r, err)
+	}
+	p := m.GetProgress("web")
+	if !p.Done || p.Result == nil || p.Result.Outcome != "updated" || p.Result.Output != "" {
+		t.Fatalf("%+v", p)
+	}
+	if got := stepStates(p); got != "pull=done recreate=done health=done" {
+		t.Fatal(got)
+	}
+	if len(p.Versions) != 1 || p.Versions[0].From != "1.0.0" || p.Versions[0].To != "1.1.0" {
+		t.Fatalf("%+v", p.Versions)
+	}
+	if len(p.Images) != 1 || p.Images[0].Percent != 100 || p.Images[0].Layers != 2 || p.Images[0].Done != 2 {
+		t.Fatalf("%+v", p.Images)
+	}
+	if !slices.Contains(p.Log, "Image "+fl.d.image+" Pulled") || !strings.Contains(r.Output, "Container web Started") || strings.Contains(r.Output, "{") {
+		t.Fatalf("log %v output %q", p.Log, r.Output)
+	}
+	// The compose commands themselves are unchanged.
+	if !slices.Contains(fl.log, "pull") || !slices.Contains(fl.log, "up -d --remove-orphans") {
+		t.Fatal(fl.log)
+	}
+}
+
+func TestProgressRollback(t *testing.T) {
+	m, _, d := liner(t, false)
+	r, err := m.Update(context.Background(), "web", "manual")
+	if err == nil || r.Outcome != "rolled-back" || d.running != oldID {
+		t.Fatalf("%+v %v", r, err)
+	}
+	p := m.GetProgress("web")
+	if got := stepStates(p); got != "pull=done recreate=done health=failed rollback=done" {
+		t.Fatal(got)
+	}
+	if p.Result.Outcome != "rolled-back" || p.Versions[0].From != "1.0.0" {
+		t.Fatalf("%+v", p)
+	}
+
+	// A rollback by hand later doesn't touch the finished progress.
+	before := stepStates(p)
+	_, _ = m.Rollback(context.Background(), "web", "manual")
+	if stepStates(m.GetProgress("web")) != before {
+		t.Fatal("finished progress changed")
+	}
+}
+
+func TestProgressAlreadyCurrent(t *testing.T) {
+	m, _, d := liner(t, true)
+	d.next = oldID // the registry has nothing newer
+	r, err := m.Update(context.Background(), "web", "manual")
+	if err != nil || r.Outcome != "current" {
+		t.Fatalf("%+v %v", r, err)
+	}
+	p := m.GetProgress("web")
+	if got := stepStates(p); got != "pull=done recreate=done health=skipped" {
+		t.Fatal(got)
+	}
+	if p.Versions[0].From != "1.0.0" || p.Versions[0].To != "1.0.0" {
+		t.Fatalf("%+v", p.Versions)
+	}
+}
+
+func TestProgressOldCompose(t *testing.T) {
+	m, fl, _ := liner(t, true)
+	fl.old = true
+	r, err := m.Update(context.Background(), "web", "manual")
+	if err != nil || r.Outcome != "updated" {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if !slices.Contains(fl.log, "pull") {
+		t.Fatal("did not fall back to a plain pull", fl.log)
+	}
+}
+
+func TestStartRunsInBackground(t *testing.T) {
+	m, _, _ := liner(t, true)
+	if err := m.Start("nope", "manual"); !errors.Is(err, apps.ErrNotFound) {
+		t.Fatal(err)
+	}
+	m.claim("web", "updating")
+	if err := m.Start("web", "manual"); err == nil {
+		t.Fatal("started while busy")
+	}
+	m.release("web")
+	if err := m.Start("web", "manual"); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if p := m.GetProgress("web"); p != nil && p.Done {
+			if p.Result.Outcome != "updated" {
+				t.Fatalf("%+v", p.Result)
+			}
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("update did not finish")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	m.mu.Lock()
+	busy := m.busy["web"]
+	m.mu.Unlock()
+	for busy != "" && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+		m.mu.Lock()
+		busy = m.busy["web"]
+		m.mu.Unlock()
+	}
+	if busy != "" {
+		t.Fatal("app still busy")
+	}
+}
+
+func TestVersionPairsRebuiltTag(t *testing.T) {
+	a, b := "sha256:"+strings.Repeat("1", 64), "sha256:"+strings.Repeat("2", 64)
+	v := versionPairs([]Saved{{Image: "x", ID: a}}, []string{"v1"}, []Saved{{Image: "x", ID: b}}, []string{"v1"})
+	if v[0].From != "v1 (111111111111)" || v[0].To != "v1 (222222222222)" {
+		t.Fatalf("%+v", v)
+	}
+	v = versionPairs([]Saved{{Image: "x", ID: a}}, []string{"v1"}, []Saved{{Image: "x", ID: b}}, []string{"v2"})
+	if v[0].From != "v1" || v[0].To != "v2" {
+		t.Fatalf("%+v", v)
+	}
+}
+
+func TestLayerPercent(t *testing.T) {
+	var img PullImage
+	img.layer(composeEvent{ID: "a", Text: "Downloading", Current: 25, Total: 100})
+	img.layer(composeEvent{ID: "b", Text: "Pulling fs layer"})
+	if img.Percent != 10 || img.Layers != 2 || img.Total != 100 {
+		t.Fatalf("%+v", img)
+	}
+	img.layer(composeEvent{ID: "a", Text: "Pull complete"})
+	img.layer(composeEvent{ID: "b", Text: "Already exists"})
+	if img.Percent != 99 || img.Done != 2 || img.Current != 100 {
+		t.Fatalf("%+v", img) // 100 only once compose says the image is pulled
+	}
+}
+
+const (
+	danglingID = "sha256:" + "0000000000000000000000000000000000000000000000000000000000000003"
+	otherID    = "sha256:" + "0000000000000000000000000000000000000000000000000000000000000004"
+)
+
+func freeCounter() func(context.Context) (int64, error) {
+	var free int64 = 1 << 30
+	return func(context.Context) (int64, error) { free += 300 << 20; return free, nil }
+}
+
+// A successful update removes unused images afterwards, but keeps the
+// running image and the one kept for a rollback.
+func TestCleanupAfterUpdate(t *testing.T) {
+	m, _, d, _ := setup(t, true)
+	m.FreeSpace = freeCounter()
+	d.dangling = map[string]bool{danglingID: true}
+	d.tags["redis:7"] = otherID
+	d.tags["redis:latest"] = otherID
+	r, err := m.Update(context.Background(), "web", "manual")
+	if err != nil || r.Outcome != "updated" {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if d.dangling[danglingID] {
+		t.Fatal("untagged image not removed")
+	}
+	if _, ok := d.tags["redis:7"]; ok {
+		t.Fatal("unused image not removed")
+	}
+	if d.tags[d.image] != newID || d.tags[rollbackRepo+":web.0"] != oldID {
+		t.Fatalf("removed an image it had to keep: %v", d.tags)
+	}
+	o, _ := m.Overview(context.Background())
+	c := o.Cleanup
+	if c == nil || c.Count != 2 || c.Kept != 1 || c.Trigger != "update" || c.Freed != 300<<20 {
+		t.Fatalf("%+v", c)
+	}
+	if !strings.Contains(c.Text, "Removed 2 unused images and freed 300.0 MB") || !strings.Contains(c.Text, "Kept 1") {
+		t.Fatalf("%q", c.Text)
+	}
+	if !o.Apps[0].CanRollback {
+		t.Fatal("rollback lost")
+	}
+}
+
+// A failed update leaves everything alone.
+func TestNoCleanupAfterRollback(t *testing.T) {
+	m, _, d, _ := setup(t, false)
+	d.dangling = map[string]bool{danglingID: true}
+	_, _ = m.Update(context.Background(), "web", "manual")
+	if !d.dangling[danglingID] {
+		t.Fatal("cleaned up after a failed update")
+	}
+}
+
+func TestCleanupAfterUpdateOff(t *testing.T) {
+	m, _, d, _ := setup(t, true)
+	s := m.Settings()
+	s.CleanupAfterUpdate = false
+	if _, err := m.SaveSettings(s); err != nil {
+		t.Fatal(err)
+	}
+	d.dangling = map[string]bool{danglingID: true}
+	_, _ = m.Update(context.Background(), "web", "manual")
+	if !d.dangling[danglingID] {
+		t.Fatal("cleaned up with the setting off")
+	}
+}
+
+// When Docker can't say which images are in use, nothing is removed.
+func TestCleanupNeedsContainerList(t *testing.T) {
+	m, _, d, _ := setup(t, true)
+	d.psFails = true
+	d.tags["redis:7"] = otherID
+	c, err := m.Cleanup(context.Background(), "manual")
+	if err == nil || c.Error == "" {
+		t.Fatalf("%+v", c)
+	}
+	if _, ok := d.tags["redis:7"]; !ok {
+		t.Fatal("removed an image without knowing what is in use")
+	}
+	for _, call := range d.calls {
+		if strings.HasPrefix(call, "image rm") {
+			t.Fatalf("ran %s", call)
+		}
+	}
+}
+
+func TestCleanupOnSchedule(t *testing.T) {
+	m, _, d, _ := setup(t, true)
+	m.FreeSpace = freeCounter()
+	d.tags["redis:7"] = otherID
+	s := m.Settings()
+	s.CheckHours = 0
+	if s.CleanupSchedule != DefaultCleanupSchedule || !s.CleanupAfterUpdate {
+		t.Fatalf("defaults: %+v", s)
+	}
+	m.Tick(context.Background(), time.Date(2026, 12, 12, 3, 30, 0, 0, time.Local)) // a Saturday
+	if _, ok := d.tags["redis:7"]; !ok {
+		t.Fatal("cleaned up outside the schedule")
+	}
+	m.Tick(context.Background(), time.Date(2026, 12, 13, 3, 30, 0, 0, time.Local)) // Sunday
+	if _, ok := d.tags["redis:7"]; ok {
+		t.Fatal("scheduled cleanup did not run")
+	}
+	if d.tags[d.image] != oldID {
+		t.Fatal("removed the running image")
+	}
+	o, _ := m.Overview(context.Background())
+	if o.Cleanup == nil || o.Cleanup.Trigger != "schedule" || o.NextCleanup.IsZero() {
+		t.Fatalf("%+v", o)
+	}
+}
+
+func TestCleanupSettings(t *testing.T) {
+	known := func(string) bool { return true }
+	s := Settings{CheckHours: 12, HealthSeconds: 60, CleanupSchedule: "weekly"}
+	if err := s.Validate(known); err == nil {
+		t.Fatal("bad cleanup schedule accepted")
+	}
+	s.CleanupSchedule = " 0 2 * * * "
+	if err := s.Validate(known); err != nil || s.CleanupSchedule != "0 2 * * *" {
+		t.Fatalf("%+v %v", s, err)
+	}
+	// A settings file from before the cleanup existed gets the defaults.
+	m := New(t.TempDir(), &fakeApps{})
+	if err := writeFile(m.Dir+"/settings.json", []byte(`{"checkHours":6,"healthSeconds":60}`)); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.Settings(); got.CleanupSchedule != DefaultCleanupSchedule || !got.CleanupAfterUpdate || got.CheckHours != 6 {
+		t.Fatalf("%+v", got)
 	}
 }

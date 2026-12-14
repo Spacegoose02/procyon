@@ -93,6 +93,9 @@ func (m *Module) AITools() []ai.Tool {
 				if !o.LastCheck.IsZero() {
 					res["lastCheck"] = o.LastCheck.Format("2006-01-02 15:04")
 				}
+				if o.Cleanup != nil {
+					res["lastImageCleanup"] = o.Cleanup.Time.Format("2006-01-02 15:04") + ": " + o.Cleanup.Text
+				}
 				return res, nil
 			},
 		},
@@ -142,6 +145,25 @@ func (m *Module) AITools() []ai.Tool {
 			},
 		},
 		{
+			Name:        "updates_progress",
+			Description: "Show the progress of an app's latest update since Procyon started: each step (download, recreate, health check, rollback), image downloads, versions before and after, and the result once done.",
+			Schema:      obj(map[string]any{"app": app}, "app"),
+			Run: func(ctx context.Context, input json.RawMessage) (any, error) {
+				var in struct{ App string }
+				if err := decode(input, &in); err != nil {
+					return nil, err
+				}
+				p := m.GetProgress(in.App)
+				if p == nil {
+					return nil, fmt.Errorf("no update has run for %s since Procyon started", in.App)
+				}
+				if len(p.Log) > 10 {
+					p.Log = p.Log[len(p.Log)-10:]
+				}
+				return p, nil
+			},
+		},
+		{
 			Name:        "updates_rollback",
 			Description: "Go back to the version an app had before its last update (only when updates_list shows canRollback). Automatic updates then skip the version rolled back from.",
 			Schema:      obj(map[string]any{"app": app}, "app"),
@@ -159,16 +181,33 @@ func (m *Module) AITools() []ai.Tool {
 			},
 		},
 		{
+			Name: "updates_cleanup",
+			Description: "Remove every Docker image that no container uses (like docker image prune -a), except the images kept so an update can be rolled back. " +
+				"Volumes, containers and app data are never touched. Returns how many images were removed and the disk space freed.",
+			Confirm: true,
+			Run: func(ctx context.Context, _ json.RawMessage) (any, error) {
+				c, err := m.Cleanup(ctx, "assistant")
+				if err != nil && c.Text == "" {
+					return nil, err
+				}
+				return map[string]any{"text": c.Text, "removed": c.Removed, "count": c.Count, "freedBytes": c.Freed}, nil
+			},
+		},
+		{
 			Name: "updates_settings",
 			Description: "Change update settings. Pass only what changes. checkHours: how often to check (0 = by hand only). autoSchedule: cron expression in the server's time zone " +
 				"for automatic updates, e.g. \"0 4 * * *\" for 4 AM daily, or \"\" to turn them off. autoAll: update every app on the schedule. autoApps: the apps that update automatically when autoAll is false. " +
-				"healthSeconds: how long an updated app has to become healthy before it is rolled back (10 to 900).",
+				"healthSeconds: how long an updated app has to become healthy before it is rolled back (10 to 900). " +
+				"cleanupSchedule: cron expression for removing Docker images no container uses (\"\" turns it off; default weekly, \"30 3 * * 0\"). " +
+				"cleanupAfterUpdate: also remove unused images after an update succeeds.",
 			Schema: obj(map[string]any{
-				"checkHours":    map[string]any{"type": "integer"},
-				"autoSchedule":  str("Cron expression, or empty to turn automatic updates off."),
-				"autoAll":       map[string]any{"type": "boolean"},
-				"autoApps":      map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
-				"healthSeconds": map[string]any{"type": "integer"},
+				"checkHours":         map[string]any{"type": "integer"},
+				"autoSchedule":       str("Cron expression, or empty to turn automatic updates off."),
+				"autoAll":            map[string]any{"type": "boolean"},
+				"autoApps":           map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+				"healthSeconds":      map[string]any{"type": "integer"},
+				"cleanupSchedule":    str("Cron expression for the image cleanup, or empty to turn the scheduled cleanup off."),
+				"cleanupAfterUpdate": map[string]any{"type": "boolean"},
 			}),
 			Confirm: true,
 			Run: func(ctx context.Context, input json.RawMessage) (any, error) {

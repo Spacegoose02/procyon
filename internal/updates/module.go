@@ -29,6 +29,12 @@ type AppStore interface {
 	Compose(ctx context.Context, name string, args ...string) (string, error)
 }
 
+// ComposeLiner is implemented by app stores that can hand over compose's
+// output line by line (apps.Manager does); updates then show live progress.
+type ComposeLiner interface {
+	ComposeLines(ctx context.Context, name string, line func(string), args ...string) (string, error)
+}
+
 // Notifier receives events (monitor.Module implements it).
 type Notifier interface {
 	Notify(level, kind, subject, text string)
@@ -45,10 +51,20 @@ type Settings struct {
 	AutoApps []string `json:"autoApps"`
 	// HealthSeconds is how long an updated app has to come up healthy.
 	HealthSeconds int `json:"healthSeconds"`
+	// CleanupSchedule is a cron expression for removing images no container
+	// uses ("" is off).
+	CleanupSchedule string `json:"cleanupSchedule"`
+	// CleanupAfterUpdate removes unused images after an update that put an
+	// app on a new version.
+	CleanupAfterUpdate bool `json:"cleanupAfterUpdate"`
 }
 
-// DefaultSettings checks twice a day and never updates by itself.
-func DefaultSettings() Settings { return Settings{CheckHours: 12, HealthSeconds: 90} }
+// DefaultSettings checks twice a day, never updates by itself, and removes
+// unused images weekly and after updates. Older settings files lack the
+// cleanup fields, so they get these defaults too.
+func DefaultSettings() Settings {
+	return Settings{CheckHours: 12, HealthSeconds: 90, CleanupSchedule: DefaultCleanupSchedule, CleanupAfterUpdate: true}
+}
 
 // Validate checks settings from the API or the assistant.
 func (s *Settings) Validate(known func(string) bool) error {
@@ -62,6 +78,12 @@ func (s *Settings) Validate(known func(string) bool) error {
 	if s.AutoSchedule != "" {
 		if _, err := backups.ParseSchedule(s.AutoSchedule); err != nil {
 			return err
+		}
+	}
+	s.CleanupSchedule = strings.TrimSpace(s.CleanupSchedule)
+	if s.CleanupSchedule != "" {
+		if _, err := backups.ParseSchedule(s.CleanupSchedule); err != nil {
+			return fmt.Errorf("cleanup schedule: %w", err)
 		}
 	}
 	seen := map[string]bool{}
@@ -126,6 +148,7 @@ type state struct {
 	LastCheck time.Time            `json:"lastCheck,omitempty"`
 	Apps      map[string]*AppState `json:"apps"`
 	History   []Result             `json:"history"`
+	Cleanup   *Cleanup             `json:"cleanup,omitempty"` // the last image cleanup
 }
 
 const maxHistory = 100
@@ -140,6 +163,8 @@ type Module struct {
 	Docker func(ctx context.Context, args ...string) (string, error)
 	Now    func() time.Time
 	Sleep  func(ctx context.Context, d time.Duration) error
+	// FreeSpace reports the free bytes on Docker's disk (swapped in tests).
+	FreeSpace func(ctx context.Context) (int64, error)
 
 	mu       sync.Mutex // guards st and settings files
 	st       *state
@@ -147,6 +172,10 @@ type Module struct {
 	busy     map[string]string
 	checking bool
 	batch    bool // an "update all" run is going
+	cleaning bool // an image cleanup is running
+
+	pmu      sync.Mutex // guards progress
+	progress map[string]*Progress
 }
 
 // New loads the module's state from <data>/updates.
@@ -296,37 +325,52 @@ func (m *Module) Run(ctx context.Context) {
 }
 
 // Tick does what is due at t: a check when the last one is CheckHours old,
-// and automatic updates when the schedule matches.
+// automatic updates when their schedule matches, and the image cleanup when
+// its schedule matches.
 func (m *Module) Tick(ctx context.Context, t time.Time) {
 	s := m.Settings()
-	if s.AutoSchedule != "" {
-		if c, err := backups.ParseSchedule(s.AutoSchedule); err == nil && c.Match(t) {
-			m.AutoUpdate(ctx, s)
-			return
-		}
-	}
 	m.mu.Lock()
 	last := m.load().LastCheck
 	m.mu.Unlock()
-	if s.CheckHours > 0 && t.Sub(last) >= time.Duration(s.CheckHours)*time.Hour {
+	if c, err := parseSchedule(s.AutoSchedule); err == nil && c != nil && c.Match(t) {
+		m.AutoUpdate(ctx, s)
+	} else if s.CheckHours > 0 && t.Sub(last) >= time.Duration(s.CheckHours)*time.Hour {
 		_, _ = m.CheckAll(ctx)
+	}
+	if c, err := parseSchedule(s.CleanupSchedule); err == nil && c != nil && c.Match(t) {
+		_, _ = m.Cleanup(ctx, "schedule")
 	}
 }
 
 // AutoUpdate checks every app, then updates the ones chosen for automatic
-// updates that have a new version that has not failed before.
+// updates that have a new version that has not failed before. The image
+// cleanup after updates runs once, after the last one.
 func (m *Module) AutoUpdate(ctx context.Context, s Settings) []Result {
 	list, err := m.CheckAll(ctx)
 	if err != nil {
 		return nil
 	}
-	var res []Result
+	var names []string
 	for _, a := range list {
-		if !a.Available || (!s.AutoAll && !slices.Contains(s.AutoApps, a.Name)) {
-			continue
+		if a.Available && (s.AutoAll || slices.Contains(s.AutoApps, a.Name)) {
+			names = append(names, a.Name)
 		}
-		r, _ := m.Update(ctx, a.Name, "schedule")
+	}
+	return m.UpdateMany(ctx, names, "schedule")
+}
+
+// UpdateMany updates apps one at a time, then runs the image cleanup once
+// if any of them moved to a new version and the settings ask for it.
+func (m *Module) UpdateMany(ctx context.Context, names []string, trigger string) []Result {
+	var res []Result
+	updated := false
+	for _, n := range names {
+		r, _ := m.updateNamed(ctx, n, trigger)
 		res = append(res, r)
+		updated = updated || r.Outcome == "updated"
+	}
+	if updated {
+		m.cleanupAfterUpdate(ctx)
 	}
 	return res
 }
