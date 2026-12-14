@@ -1,7 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-14 (v0.5.2 released: Start all, Stop all and Update all on the dashboard, and Baxter in the Assistant chat)_
-_Last updated: 2026-12-14 (Web UI port on the Networks page, with a free-port fallback at startup; Start all, Stop all and Update all on the dashboard; v0.5.1 released: update progress dialog, automatic image cleanup, Doctor snooze and ignore, CasaOS migration fixes)_
+_Last updated: 2026-12-14 (v0.5.2 released: Start all, Stop all and Update all on the dashboard, Baxter in the Assistant chat, and the Web UI port on the Networks page with a free-port fallback at startup)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next.
 
@@ -151,8 +150,8 @@ download anonymously.
   Push a new `iso-v*` tag only when the ISO itself changes (see docs/ISO.md).
 1. Help set up the NVIDIA server: install Procyon, check that the dashboard detects the GPU, and install
    Trailmark (NVIDIA) and an app using the NVIDIA option in the GPU picker.
-2. Check that the docs site picked up v0.5.2's pages (the new Bulk page for Start, Stop and Update all, and Baxter in
-   Fun and AI) and its version badge says v0.5.2.
+2. Check that the docs site picked up v0.5.2's pages (the new Bulk page for Start, Stop and Update all, Baxter in
+   Fun and AI, and the Web UI port in Networking) and its version badge says v0.5.2.
 3. Widget endpoints inside the Spacegoose02 apps, then add `widget` blocks to their store templates.
 4. Try the reverse proxy on a real server: a public name with the HTTP challenge (port 80 forwarded), a name with
    the Cloudflare DNS challenge, and a `.lan` name with the CA trusted on a phone.
