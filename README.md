@@ -247,7 +247,8 @@ Releases: publish a release (or push a tag) such as `v0.5.2`. The Release workfl
 - **v0.5 (released, now v0.5.2):** personality: dashboard layouts, themes with a retro pack and theme sharing, Baxter the
   raccoon mascot, and more app bundles (photos, home automation, passwords, cloud, community bundles). v0.5.1 adds
   live update progress, automatic image cleanup, snoozing Doctor findings and CasaOS migration fixes;
-  v0.5.2 adds Start all, Stop all and Update all on the dashboard, and Baxter in the Assistant chat.
+  v0.5.2 adds Start all, Stop all and Update all on the dashboard, Baxter in the Assistant chat, and a Web UI
+  port setting on the Networks page.
 - **Next:** a one-time setup code for new servers, testing on real hardware, more app bundles and store templates.
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for details, and [docs/HANDOFF.md](docs/HANDOFF.md) for current status.
