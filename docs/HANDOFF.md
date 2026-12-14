@@ -1,12 +1,12 @@
 # Handoff
 
-_Last updated: 2026-12-14 (automatic Docker image cleanup on App Updates)_
+_Last updated: 2026-12-14 (v0.5.1 released: update progress dialog, automatic image cleanup, Doctor snooze and ignore, CasaOS migration fixes)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next.
 
 ## Status
 
-**Released:** v0.5.0 (2026-12-10) with `procyon-linux-amd64`, `procyon-linux-arm64`, `install.sh` and
+**Released:** v0.5.1 (2026-12-14) with `procyon-linux-amd64`, `procyon-linux-arm64`, `install.sh` and
 `checksums.txt`. Servers update from **Settings → Updates**, `sudo procyon upgrade`, or by re-running the installer.
 
 **Docs site:** [notes.sgiu.net/procyon](https://notes.sgiu.net/procyon) is built from `docs/` on GitHub (README.md
@@ -14,7 +14,7 @@ is its Overview page, and every `docs/*.md` becomes a page). The web UI links to
 docs**) and **Settings → Help**; the address is `DOCS_URL` in `web/app.js` (also `Procyon.docsURL` for modules).
 New users start at [GETTING-STARTED](GETTING-STARTED.md).
 
-**Shipped since v0.2.1** (in v0.3.0, v0.4.0, v0.4.1 and v0.5.0):
+**Shipped since v0.2.1** (in v0.3.0, v0.4.0, v0.4.1, v0.5.0 and v0.5.1):
 - AI setup moved into Settings, with a Test connection button (PR 18).
 - Trailmark in the store, as an NVIDIA version and a no-GPU version (PRs 15 and 16). Store templates reach servers
   without a release, because each server downloads `store/index.json` from main.
@@ -136,12 +136,13 @@ download anonymously.
 
 ## Next actions
 
-- **Installer ISO:** it is released separately from Procyon. Push a tag like `iso-v2026.1` to build, VM-test and publish
-  the first one (see docs/ISO.md); later ones only when the ISO itself changes.
+- **Installer ISO:** it is released separately from Procyon (tags `iso-v*`; a Procyon `v*` tag doesn't rebuild it).
+  `iso-v2026.1` is out and installs the latest Procyon release on first boot, so it picks up v0.5.1 without a rebuild.
+  Push a new `iso-v*` tag only when the ISO itself changes (see docs/ISO.md).
 1. Help set up the NVIDIA server: install Procyon, check that the dashboard detects the GPU, and install
    Trailmark (NVIDIA) and an app using the NVIDIA option in the GPU picker.
-2. Check that the docs site picked up v0.5.0's pages (Layout, Themes, Fun, and the new bundles in Bundles) and its version
-   badge says v0.5.0.
+2. Check that the docs site picked up v0.5.1's pages (the update dialog and image cleanup in Updates, snooze and ignore
+   in Doctor) and its version badge says v0.5.1.
 3. Widget endpoints inside the Spacegoose02 apps, then add `widget` blocks to their store templates.
 4. Try the reverse proxy on a real server: a public name with the HTTP challenge (port 80 forwarded), a name with
    the Cloudflare DNS challenge, and a `.lan` name with the CA trusted on a phone.
