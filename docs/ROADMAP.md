@@ -99,7 +99,8 @@ Each step ships something usable on its own.
 ## App updates (done)
 - "Update available" badges, checks every 12 hours against the image registries, update by hand or on a schedule
   (all apps or chosen ones), a health check after each update and an automatic rollback when it fails, and Roll back
-  by hand (see [UPDATES](UPDATES.md)). Next: checking private images with registry credentials, and showing release
+  by hand (see [UPDATES](UPDATES.md)). Unused images are removed weekly and after each update, keeping the rollback
+  images. Next: checking private images with registry credentials, and showing release
   notes or version numbers for the new image.
 
 ## Later

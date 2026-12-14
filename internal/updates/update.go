@@ -57,8 +57,19 @@ func (m *Module) UpdateApp(ctx context.Context, name string) (string, error) {
 // app was running, it then waits for the containers to be healthy; when they
 // aren't, it puts the previous images back and recreates the containers
 // again. The returned error is set when the app did not end up on a new
-// version (failed or rolled back).
+// version (failed or rolled back). After a successful update, and so after
+// the health check that could roll it back, it removes unused images when
+// the settings ask for it; the images kept for a rollback by hand stay.
 func (m *Module) Update(ctx context.Context, name, trigger string) (Result, error) {
+	r, err := m.update(ctx, name, trigger)
+	if r.Outcome == "updated" {
+		m.cleanupAfterUpdate(ctx)
+	}
+	return r, err
+}
+
+// update is Update without the cleanup, for runs that update several apps.
+func (m *Module) update(ctx context.Context, name, trigger string) (Result, error) {
 	a, err := m.Apps.Get(name)
 	if err != nil {
 		return Result{}, err

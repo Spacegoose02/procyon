@@ -158,6 +158,8 @@ type fakeDocker struct {
 	running  string            // image ID of the container
 	restarts int
 	calls    []string
+	dangling map[string]bool // untagged image IDs
+	psFails  bool
 }
 
 func (d *fakeDocker) pull() {
@@ -194,6 +196,44 @@ func (d *fakeDocker) run(_ context.Context, args ...string) (string, error) {
 	case args[0] == "tag":
 		d.tags[args[3]] = args[2]
 		return "", nil
+	case args[0] == "image" && args[1] == "ls" && args[2] == "--no-trunc":
+		var lines []string
+		for t, id := range d.tags {
+			r, tag, _ := strings.Cut(t[strings.LastIndex(t, "/")+1:], ":")
+			lines = append(lines, id+"|"+t[:strings.LastIndex(t, "/")+1]+r+"|"+tag)
+		}
+		for id := range d.dangling {
+			lines = append(lines, id+"|<none>|<none>")
+		}
+		return strings.Join(lines, "\n"), nil
+	case args[0] == "image" && args[1] == "rm" && args[2] == "--":
+		ref := args[3]
+		if d.dangling[ref] {
+			delete(d.dangling, ref)
+			return "", nil
+		}
+		id, ok := d.tags[ref]
+		if !ok {
+			return "Error: No such image", errors.New("no such image")
+		}
+		others := 0
+		for _, v := range d.tags {
+			if v == id {
+				others++
+			}
+		}
+		if id == d.running && others == 1 {
+			return "Error: conflict: container is using its referenced image", errors.New("conflict")
+		}
+		delete(d.tags, ref)
+		return "", nil
+	case args[0] == "ps" && slices.Contains(args, "--no-trunc"):
+		if d.psFails {
+			return "Cannot connect to the Docker daemon", errors.New("no daemon")
+		}
+		return "abc123", nil
+	case args[0] == "inspect" && args[4] == "{{.Image}}":
+		return d.running, nil
 	case args[0] == "image" && args[1] == "ls":
 		var tags []string
 		for t := range d.tags {
@@ -413,5 +453,138 @@ func TestSharedImagePulledElsewhere(t *testing.T) {
 	r, err := m.Update(context.Background(), "web", "manual")
 	if err == nil || r.Outcome != "rolled-back" || d.running != oldID {
 		t.Fatalf("%+v %v running %s", r, err, d.running)
+	}
+}
+
+const (
+	danglingID = "sha256:" + "0000000000000000000000000000000000000000000000000000000000000003"
+	otherID    = "sha256:" + "0000000000000000000000000000000000000000000000000000000000000004"
+)
+
+func freeCounter() func(context.Context) (int64, error) {
+	var free int64 = 1 << 30
+	return func(context.Context) (int64, error) { free += 300 << 20; return free, nil }
+}
+
+// A successful update removes unused images afterwards, but keeps the
+// running image and the one kept for a rollback.
+func TestCleanupAfterUpdate(t *testing.T) {
+	m, _, d, _ := setup(t, true)
+	m.FreeSpace = freeCounter()
+	d.dangling = map[string]bool{danglingID: true}
+	d.tags["redis:7"] = otherID
+	d.tags["redis:latest"] = otherID
+	r, err := m.Update(context.Background(), "web", "manual")
+	if err != nil || r.Outcome != "updated" {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if d.dangling[danglingID] {
+		t.Fatal("untagged image not removed")
+	}
+	if _, ok := d.tags["redis:7"]; ok {
+		t.Fatal("unused image not removed")
+	}
+	if d.tags[d.image] != newID || d.tags[rollbackRepo+":web.0"] != oldID {
+		t.Fatalf("removed an image it had to keep: %v", d.tags)
+	}
+	o, _ := m.Overview(context.Background())
+	c := o.Cleanup
+	if c == nil || c.Count != 2 || c.Kept != 1 || c.Trigger != "update" || c.Freed != 300<<20 {
+		t.Fatalf("%+v", c)
+	}
+	if !strings.Contains(c.Text, "Removed 2 unused images and freed 300.0 MB") || !strings.Contains(c.Text, "Kept 1") {
+		t.Fatalf("%q", c.Text)
+	}
+	if !o.Apps[0].CanRollback {
+		t.Fatal("rollback lost")
+	}
+}
+
+// A failed update leaves everything alone.
+func TestNoCleanupAfterRollback(t *testing.T) {
+	m, _, d, _ := setup(t, false)
+	d.dangling = map[string]bool{danglingID: true}
+	_, _ = m.Update(context.Background(), "web", "manual")
+	if !d.dangling[danglingID] {
+		t.Fatal("cleaned up after a failed update")
+	}
+}
+
+func TestCleanupAfterUpdateOff(t *testing.T) {
+	m, _, d, _ := setup(t, true)
+	s := m.Settings()
+	s.CleanupAfterUpdate = false
+	if _, err := m.SaveSettings(s); err != nil {
+		t.Fatal(err)
+	}
+	d.dangling = map[string]bool{danglingID: true}
+	_, _ = m.Update(context.Background(), "web", "manual")
+	if !d.dangling[danglingID] {
+		t.Fatal("cleaned up with the setting off")
+	}
+}
+
+// When Docker can't say which images are in use, nothing is removed.
+func TestCleanupNeedsContainerList(t *testing.T) {
+	m, _, d, _ := setup(t, true)
+	d.psFails = true
+	d.tags["redis:7"] = otherID
+	c, err := m.Cleanup(context.Background(), "manual")
+	if err == nil || c.Error == "" {
+		t.Fatalf("%+v", c)
+	}
+	if _, ok := d.tags["redis:7"]; !ok {
+		t.Fatal("removed an image without knowing what is in use")
+	}
+	for _, call := range d.calls {
+		if strings.HasPrefix(call, "image rm") {
+			t.Fatalf("ran %s", call)
+		}
+	}
+}
+
+func TestCleanupOnSchedule(t *testing.T) {
+	m, _, d, _ := setup(t, true)
+	m.FreeSpace = freeCounter()
+	d.tags["redis:7"] = otherID
+	s := m.Settings()
+	s.CheckHours = 0
+	if s.CleanupSchedule != DefaultCleanupSchedule || !s.CleanupAfterUpdate {
+		t.Fatalf("defaults: %+v", s)
+	}
+	m.Tick(context.Background(), time.Date(2026, 12, 12, 3, 30, 0, 0, time.Local)) // a Saturday
+	if _, ok := d.tags["redis:7"]; !ok {
+		t.Fatal("cleaned up outside the schedule")
+	}
+	m.Tick(context.Background(), time.Date(2026, 12, 13, 3, 30, 0, 0, time.Local)) // Sunday
+	if _, ok := d.tags["redis:7"]; ok {
+		t.Fatal("scheduled cleanup did not run")
+	}
+	if d.tags[d.image] != oldID {
+		t.Fatal("removed the running image")
+	}
+	o, _ := m.Overview(context.Background())
+	if o.Cleanup == nil || o.Cleanup.Trigger != "schedule" || o.NextCleanup.IsZero() {
+		t.Fatalf("%+v", o)
+	}
+}
+
+func TestCleanupSettings(t *testing.T) {
+	known := func(string) bool { return true }
+	s := Settings{CheckHours: 12, HealthSeconds: 60, CleanupSchedule: "weekly"}
+	if err := s.Validate(known); err == nil {
+		t.Fatal("bad cleanup schedule accepted")
+	}
+	s.CleanupSchedule = " 0 2 * * * "
+	if err := s.Validate(known); err != nil || s.CleanupSchedule != "0 2 * * *" {
+		t.Fatalf("%+v %v", s, err)
+	}
+	// A settings file from before the cleanup existed gets the defaults.
+	m := New(t.TempDir(), &fakeApps{})
+	if err := writeFile(m.Dir+"/settings.json", []byte(`{"checkHours":6,"healthSeconds":60}`)); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.Settings(); got.CleanupSchedule != DefaultCleanupSchedule || !got.CleanupAfterUpdate || got.CheckHours != 6 {
+		t.Fatalf("%+v", got)
 	}
 }

@@ -1,6 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-10 (dashboard layouts, themes with the retro theme pack, and Pip the raccoon mascot; v0.5.0 released; docs site linked from the README and the web UI)_
+_Last updated: 2026-12-14 (automatic Docker image cleanup on App Updates)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next.
 
@@ -71,6 +71,8 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 - App Updates: "update available" badges on app cards and a dashboard banner, an App Updates page, checks against
   the image registries every 12 hours, automatic updates on a schedule (all apps or chosen ones), and a health check
   after every update (including the card's Update button) that rolls back to the previous images when it fails.
+  An image cleanup removes unused images weekly and after each successful update (rollback images kept), with the
+  last run on the App Updates page.
 - Themes (Settings → Appearance): Procyon, Light, Modern and a retro pack (Phosphor, Wasteland, Reactor, Civil
   Defense, 8-Bit Arcade, Atomic Age). A theme is twelve hex colors, a font name and effect names (scanlines, glow,
   pixel, square, grain, caps, hazard), checked on the server and in the browser, so a shared theme can't inject CSS.
@@ -110,7 +112,7 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 | Security model and review | [SECURITY](SECURITY.md) | Every page loads under the new CSP in headless Chromium. Open items are listed there |
 | Doctor (health checks, Fix, Diagnose) | [DOCTOR](DOCTOR.md) | Checked against real Docker with a crashed, a crash-looping and a running app (Fix started the crashed one). Pool, parity, certificates, UPS and failed-service checks are tested with fakes only |
 | Notifications: ntfy, email (SMTP), Discord, webhooks; `procyon notify` | [NOTIFICATIONS](NOTIFICATIONS.md) | ntfy and webhooks tested end to end against local fake servers, SMTP against a fake server in tests. Not yet sent to real ntfy.sh, Gmail or Discord (the sandbox can't reach them) |
-| App updates, automatic updates and rollback | [UPDATES](UPDATES.md) | Checked against Docker Hub with real Docker 29 (containerd image store): update, automatic rollback of a stack whose new image crash-loops, and Roll back by hand. Not yet with the classic image store, ghcr.io or lscr.io |
+| App updates, automatic updates, rollback and image cleanup | [UPDATES](UPDATES.md) | Checked against Docker Hub with real Docker 29 (containerd image store): update, automatic rollback of a stack whose new image crash-loops, and Roll back by hand. Not yet with the classic image store, ghcr.io or lscr.io. Image cleanup checked against real Docker 29: an unused image removed, stopped, running and rollback images kept, after an update and by hand |
 | App Bundles (media server, books, photos, home automation, passwords, cloud, community) | [BUNDLES](BUNDLES.md) | Media server installed end to end against real Docker (images from Docker Hub tagged as lscr.io, which the sandbox can't reach): all five apps up on the `media` network, Sonarr reaches qBittorrent and Prowlarr by name, a hardlink from `/data/torrents` into `/data/media` works, the `media` share served by Samba 4. The books bundle is unit-tested only (ghcr.io blobs blocked in the sandbox). Against real Docker: Vaultwarden answers on 8222; Mosquitto and Node-RED installed, Node-RED runs as 1000 and reaches `mosquitto:1883` on `smarthome`; Nextcloud's setup page asked only for the admin account and installed with MariaDB and Redis, its data folder handed to `www-data`; Stirling PDF from the community Paperwork bundle (a local store source). Immich, Home Assistant, ESPHome and Paperless-ngx are on ghcr.io, so they are only validated, not run |
 | Remote access: Tailscale and a WireGuard server | [REMOTE](REMOTE.md) | Fixture-tested with stub `tailscale`, `wg` and `ip`; the firewall rules were loaded into real iptables (nf_tables) in a network namespace. Not yet with a real tailnet or a phone over WireGuard |
 | Themes, theme editor, sharing and community themes | [THEMES](THEMES.md) | Every theme checked on the dashboard in headless Chromium, Light on Logs, Storage and Doctor, 8-Bit Arcade on a phone (no sideways scroll). The Condensed font falls back to the system font where no condensed font is installed |
@@ -212,6 +214,7 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 46–47 | Settings → Notifications with channels and recent deliveries, the add-channel dialog (email). Element captures of `#notifications` and `.nt-dlg`; see [NOTIFICATIONS](NOTIFICATIONS.md) |
 | 66–71 | App Bundles list, media server setup with Review, install in progress, installed with finishing steps, phone, a community bundle (Paperwork) with Review (Docker images present locally; run `smbd` for the share step; for 71, serve `store/` with `python3 -m http.server` and add it as a Procyon source) |
 | 60 | Settings → Registry logins |
+| 48 | App Updates → Image cleanup (element capture of `#image-cleanup`, after an update so it shows a last run) |
 | 63–65 | App Updates page, update badges on the dashboard, App Updates on a phone (install an app whose tag is retagged to an older image, e.g. `docker tag nginx:1.27-alpine nginx:alpine`, then Check now) |
 | 73–78 | Dashboard layouts: custom layout, Customize mode, Compact with the top bar, TV mode at 1920×1080, Settings → Dashboard layout (element capture of `#layout`), Customize on a phone. Seed the layout with `PUT /api/layout`, two custom JSON widgets and three apps |
 | 91–99 | Pip: dashboard (worried), celebration, Settings → Fun touches (element capture of `#fun`), error page, welcome wizard first and last step, phone dashboard, alarmed after a crash, the mood sheet. Seed `.dev/data/fun/state.json` (streak, counts and a celebration from the last minutes) with the server stopped; crash an app with `docker kill -s SIGSEGV <name>` for 98. Celebration shots need `reducedMotion: 'no-preference'` and a capture about 1.5 s after load |

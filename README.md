@@ -52,7 +52,8 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
   shared for Docker apps) or a Procyon VM. See [docs/PROXMOX.md](docs/PROXMOX.md).
 - **App updates with automatic rollback.** Apps show an "update available" badge when their image has a newer
   version. Update by hand or on a schedule; if the new version doesn't come up healthy, Procyon goes back to the
-  previous one. See [docs/UPDATES.md](docs/UPDATES.md).
+  previous one. Old images are cleaned up weekly and after each update, so they don't fill the disk. See
+  [docs/UPDATES.md](docs/UPDATES.md).
 - **User Scripts.** Write shell scripts in the browser and run them by hand, on a schedule, at server start or
   when the storage pool starts, with live output and the last runs' logs. See [docs/SCRIPTS.md](docs/SCRIPTS.md).
 - **Plugins.** Add pages, dashboard sections, settings, a backend container and assistant tools from plugin

@@ -21,6 +21,7 @@ func (m *Module) Routes(mux *http.ServeMux, authed func(http.HandlerFunc) http.H
 	mux.Handle("POST /api/updates/apps/{name}/check", authed(m.checkOne))
 	mux.Handle("POST /api/updates/apps/{name}/update", authed(m.updateOne))
 	mux.Handle("POST /api/updates/apps/{name}/rollback", authed(m.rollbackOne))
+	mux.Handle("POST /api/updates/cleanup", authed(m.cleanup))
 }
 
 // opCtx detaches long operations from the browser connection.
@@ -97,6 +98,20 @@ func (m *Module) rollbackOne(w http.ResponseWriter, r *http.Request) {
 	m.result(w, res, err)
 }
 
+func (m *Module) cleanup(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := opCtx(r, 30*time.Minute)
+	defer cancel()
+	c, err := m.Cleanup(ctx, "manual")
+	switch {
+	case errors.Is(err, errCleaning):
+		writeErr(w, 409, err)
+	case err != nil:
+		writeJSON(w, 500, map[string]any{"error": err.Error(), "cleanup": c})
+	default:
+		writeJSON(w, 200, c)
+	}
+}
+
 func (m *Module) result(w http.ResponseWriter, res Result, err error) {
 	switch {
 	case errors.Is(err, apps.ErrNotFound):
@@ -136,9 +151,7 @@ func (m *Module) updateAll(w http.ResponseWriter, r *http.Request) {
 		defer func() { m.mu.Lock(); m.batch = false; m.mu.Unlock() }()
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Hour)
 		defer cancel()
-		for _, n := range names {
-			_, _ = m.Update(ctx, n, "manual")
-		}
+		m.UpdateMany(ctx, names, "manual")
 	}()
 	writeJSON(w, 202, map[string]any{"apps": names})
 }
