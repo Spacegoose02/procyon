@@ -55,7 +55,7 @@ row there says whether the finding is still a problem, a warning, or passing now
 
 A snoozed or ignored finding:
 
-- doesn't count in the Problems and Warnings totals, the dashboard banner or Pip's mood (it's counted under
+- doesn't count in the Problems and Warnings totals, the dashboard banner or Baxter's mood (it's counted under
   `dismissed` instead), and logs no events in Monitoring (so no notifications either);
 - still shows in **All checks**, marked *snoozed* or *ignored*, and its Fix still works;
 - **comes back when it gets worse:** a warning you snoozed or ignored returns, and is logged, if it turns into a

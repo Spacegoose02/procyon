@@ -225,6 +225,12 @@ func serve() {
 		log.Fatal(err)
 	}
 	assistant.Collect(toAny(srv.Modules)...)
+	assistant.Persona = func() string {
+		if s := funMod.Settings(); s.Mascot {
+			return s.Name
+		}
+		return ""
+	}
 	srv.Modules = append(srv.Modules, assistant)
 
 	log.Printf("SGIU Procyon %s listening on %s (data %s)", version, *listen, *data)
@@ -236,7 +242,7 @@ func serve() {
 	log.Fatal(hs.ListenAndServe())
 }
 
-// funModule wires Pip the mascot, celebrations and badges: Monitoring's
+// funModule wires Baxter the mascot, celebrations and badges: Monitoring's
 // events feed the streak and celebrations. Set its Health (Doctor) before
 // serving. Call it before anything logs events.
 func funModule(data string, mon *monitor.Module) *fun.Module {

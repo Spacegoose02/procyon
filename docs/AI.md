@@ -3,6 +3,16 @@
 The **Assistant** page (and the "Ask AI" button on app cards and the dashboard ask bar) lets the owner manage
 Procyon in plain English: "install Jellyfin with my NVIDIA GPU", "why is Sonarr crashing?", "what's running?".
 
+## In the chat
+
+The assistant's replies come from **Baxter**, Procyon's raccoon mascot (renameable in Settings → Fun touches). A small
+Baxter sits beside each reply and shows what is going on: thinking while the model works, happy with a reply,
+worried when a tool failed, curious when asking for approval, dizzy on an error. Only the newest one moves, and it
+stays still when the device asks for reduced motion. With the mascot turned off the chat shows plain bubbles. See
+[FUN](FUN.md#in-the-assistant-chat).
+
+![Baxter thinking, asking, worried and dizzy in the chat](screenshots/113-assistant-baxter-moods.png)
+
 ## Models
 
 Set up in **Settings → AI assistant** (provider, Ollama URL and model or Claude API key and model, and a
@@ -26,6 +36,8 @@ browser (web/ai.js)  --POST /api/ai/chat {messages, decisions}-->  internal/ai  
                                                                          +--> tool registry --> apps, store, modules...
 ```
 
+- The system prompt gets one extra paragraph with the mascot's name when the mascot is on (`Module.Persona`, set in
+  `main.go` from the fun module's settings), so the assistant answers to that name.
 - The browser keeps the conversation (sessionStorage) and sends it each time, so the server holds no chat state.
 - **Read-only tools** (list apps, read logs, search the store, system info) run straight away.
 - **Tools with `Confirm: true`** (start/stop/restart/update/remove) stop the loop and come back as `pending`.

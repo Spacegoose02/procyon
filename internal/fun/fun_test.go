@@ -173,8 +173,12 @@ func TestSettingsAPIAndTools(t *testing.T) {
 		t.Fatalf("tools: %+v", tools)
 	}
 	out, err := tools[1].Run(context.Background(), json.RawMessage(`{"badges":false}`))
-	if err != nil || out.(Settings) != (Settings{Mascot: true, Celebrations: false, Badges: false}) {
+	if err != nil || out.(Settings) != (Settings{Mascot: true, Celebrations: false, Badges: false, Name: DefaultName}) {
 		t.Fatalf("fun_settings: %v %v", out, err)
+	}
+	out, err = tools[1].Run(context.Background(), json.RawMessage(`{"name":"  Rocket\n  Raccoon  "}`))
+	if err != nil || out.(Settings).Name != "Rocket Raccoon" || New(filepath.Dir(m.Dir)).Settings().Name != "Rocket Raccoon" {
+		t.Fatalf("rename: %v %v", out, err)
 	}
 	if _, err := tools[1].Run(context.Background(), json.RawMessage(`[`)); err == nil {
 		t.Fatal("bad input accepted")
@@ -188,4 +192,31 @@ func hasBadge(s Status, id string, earned bool) bool {
 		}
 	}
 	return false
+}
+
+func TestCleanName(t *testing.T) {
+	for in, want := range map[string]string{
+		"":                               DefaultName,
+		"   ":                            DefaultName,
+		"Pip":                            "Pip",
+		" Sir \t Baxter\x00 ":            "Sir Baxter",
+		"ÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆ": "ÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆÆ",
+	} {
+		if got := CleanName(in); got != want {
+			t.Errorf("CleanName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestOldSettingsGetDefaultName(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "fun"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "fun", "settings.json"), []byte(`{"mascot":true,"celebrations":false,"badges":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if s := New(dir).Settings(); s.Name != DefaultName || s.Celebrations {
+		t.Fatalf("settings: %+v", s)
+	}
 }

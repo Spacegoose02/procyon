@@ -1,14 +1,14 @@
-# Pip and fun touches
+# Baxter and fun touches
 
-Procyon has a mascot: **Pip**, a friendly raccoon drawn in Procyon's indigo and mint palette
-(Procyon is the raccoon genus). Pip keeps an eye on the server, cheers when a backup or parity check finishes, and
+Procyon has a mascot: **Baxter**, a friendly raccoon (you can rename him in Settings, see [below](#settings)) drawn in Procyon's indigo and mint palette
+(Procyon is the raccoon genus). Baxter keeps an eye on the server, cheers when a backup or parity check finishes, and
 keeps a streak of days without an app crash. Every part can be turned off in **Settings → Fun touches**.
 
-![Pip on the dashboard](screenshots/91-pip-dashboard.png)
+![Baxter on the dashboard](screenshots/91-pip-dashboard.png)
 
-## Pip's moods
+## Baxter's moods
 
-Pip's mood follows the latest [Doctor](DOCTOR.md) report, which Doctor refreshes every 6 hours (or when you press
+Baxter's mood follows the latest [Doctor](DOCTOR.md) report, which Doctor refreshes every 6 hours (or when you press
 **Run checks**). Findings you snoozed or ignored on the Doctor page don't count:
 
 | Mood | When |
@@ -18,28 +18,51 @@ Pip's mood follows the latest [Doctor](DOCTOR.md) report, which Doctor refreshes
 | Alarmed | Doctor found problems |
 | Sleepy | Doctor hasn't checked the server yet (just after a start) |
 
-Pip also has moods for other places: waving in the welcome wizard, a party hat when something finishes, looking
+Baxter also has moods for other places: waving in the welcome wizard, a party hat when something finishes, looking
 around on empty pages, and dizzy on error pages.
 
-![Pip's moods](screenshots/99-pip-moods.png)
+![Baxter's moods](screenshots/99-pip-moods.png)
 
-Where Pip shows up:
+Where Baxter shows up:
 
-- **Dashboard:** a card with Pip, a speech bubble that says what Doctor found (with a link to Doctor), the streak
-  and badges. Click Pip to open Doctor.
-- **Menu:** a small Pip above the server name, with a word on the mood ("All good", "A few warnings", "Needs
+- **Dashboard:** a card with Baxter, a speech bubble that says what Doctor found (with a link to Doctor), the streak
+  and badges. Click Baxter to open Doctor.
+- **Menu:** a small Baxter above the server name, with a word on the mood ("All good", "A few warnings", "Needs
   attention"). It links to Doctor.
-- **Empty pages:** any "nothing here yet" block (no apps, no widgets, no backups...) gets Pip looking around, or a
-  happy Pip when the message is good news, like "No problems found".
-- **Error pages:** a page that fails to load, or an address that doesn't exist, gets a dizzy Pip.
-- **Welcome wizard:** Pip waves on the first step and celebrates on the last one.
+- **Empty pages:** any "nothing here yet" block (no apps, no widgets, no backups...) gets Baxter looking around, or a
+  happy Baxter when the message is good news, like "No problems found".
+- **Error pages:** a page that fails to load, or an address that doesn't exist, gets a dizzy Baxter.
+- **Welcome wizard:** Baxter waves on the first step and celebrates on the last one.
+- **Assistant chat:** Baxter sits beside the assistant's replies (see [below](#in-the-assistant-chat)).
 
-![Pip alarmed when an app crashed](screenshots/98-pip-alarmed.png)
+![Baxter alarmed when an app crashed](screenshots/98-pip-alarmed.png)
+
+## In the assistant chat
+
+On the [Assistant](AI.md) page, Baxter is the face of the assistant: a small Baxter sits beside each reply, and the
+first reply carries his name. Only the newest Baxter moves, and his mood follows the chat:
+
+| Mood | When |
+|---|---|
+| Wave | An empty chat ("Hi, I'm Baxter!") |
+| Thinking | Waiting for the model (eyes up, thought dots) |
+| Happy | A reply came back |
+| Worried | A tool used for that reply failed |
+| Curious | Asking you to approve a change ("Can I go ahead with this?") |
+| Dizzy | The request failed (the error shows in a red bubble) |
+
+Older replies keep a still Baxter so a long chat doesn't fill up with moving raccoons. When the mascot is turned
+off, replies are plain bubbles as before. The assistant also knows the name: when the mascot is on, its instructions
+say it appears as Baxter (or whatever you named him).
+
+![Baxter thinking, asking, worried and dizzy in the chat](screenshots/113-assistant-baxter-moods.png)
+
+![The assistant chat on a phone](screenshots/114-phone-assistant.png)
 
 ## Celebrations
 
 When a backup or a parity check (or sync) finishes, the next time a browser has Procyon open it gets a burst of
-confetti and a note from Pip, once. Celebrations stay new for 24 hours, so a backup that finished at night is still
+confetti and a note from Baxter, once. Celebrations stay new for 24 hours, so a backup that finished at night is still
 celebrated the next morning. A browser opening Procyon for the first time doesn't replay old ones.
 
 Only clean runs count: a backup with warnings, a failed or canceled one, a restore and the mover are not celebrated.
@@ -71,21 +94,25 @@ counts start when this feature arrives on a server.
 
 ## Settings
 
-**Settings → Fun touches** has three switches, all on by default. They are saved on the server, so they apply to
-every browser.
+**Settings → Fun touches** has three switches, all on by default, and the mascot's name. They are saved on the
+server, so they apply to every browser.
 
-- **Pip the raccoon:** Pip on the dashboard, in the menu, on empty and error pages, and in the welcome wizard.
+- **Baxter the raccoon:** Baxter on the dashboard, in the menu, beside the assistant's replies, on empty and error
+  pages, and in the welcome wizard.
+- **Name:** what the raccoon is called everywhere: the switch above, labels and tooltips, the welcome wizard, the
+  chat and the assistant's own instructions. Up to 24 characters; spaces are tidied up, and an empty name goes back
+  to Baxter (so does **Back to Baxter**). The assistant can rename him too, with your approval (`fun_settings`).
 - **Celebrations:** confetti and a note when a backup or parity check finishes.
 - **Streak and badges:** the streak and badges on the dashboard.
 
 ![Settings, Fun touches](screenshots/93-fun-settings.png)
 
-**Reduced motion:** when the device asks for reduced motion (an operating system setting), Pip stays still and there
+**Reduced motion:** when the device asks for reduced motion (an operating system setting), Baxter stays still and there
 is no confetti; the note still shows.
 
 ## Themes
 
-Pip is an SVG drawn by `web/fun.js` and colored with CSS variables, so a theme can recolor Pip:
+Baxter is an SVG drawn by `web/fun.js` and colored with CSS variables, so a theme can recolor Baxter:
 
 | Variable | Default | Used for |
 |---|---|---|
@@ -100,18 +127,20 @@ Confetti uses the same variables.
 
 ## For modules and plugins
 
-- `Procyon.pip(mood, {size, label})` returns Pip as an `<svg>`. Moods: `idle`, `happy`, `worried`, `alarmed`,
-  `sleepy`, `party`, `wave`, `curious`, `oops`. Pass `label: ""` when text next to Pip says the same thing.
+- `Procyon.pip(mood, {size, label})` returns Baxter as an `<svg>`. Moods: `idle`, `happy`, `worried`, `alarmed`,
+  `sleepy`, `party`, `wave`, `curious`, `oops`, `thinking`. Pass `label: ""` when text next to Baxter says the same thing.
 - `Procyon.pipFor(mood, opts)` is the same but returns `null` when the mascot is turned off. Use this one in pages.
+- `Procyon.mascotName()` is the mascot's name (Baxter until settings load), and `Procyon.mascotOn()` says whether
+  the mascot is turned on. Use the name instead of writing "Baxter" in UI text.
 - `Procyon.celebrate(title, text)` shows confetti and a note, if celebrations are on.
-- An element with the class `empty` gets Pip automatically; so does one with `page-error`.
+- An element with the class `empty` gets Baxter automatically; so does one with `page-error`.
 
 ## API
 
 | Method | Path | |
 |---|---|---|
 | GET | `/api/fun` | settings, mood, Doctor counts, streak, uptime, counts, badges, celebrations from the last 24 hours |
-| PUT | `/api/fun/settings` | `{mascot, celebrations, badges}` |
+| PUT | `/api/fun/settings` | `{mascot, celebrations, badges, name}`; returns the saved settings with the cleaned name |
 
 State lives in `<state folder>/fun/` (`settings.json` and `state.json`) and is part of configuration backups.
 

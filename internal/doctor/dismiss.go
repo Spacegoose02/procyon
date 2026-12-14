@@ -12,7 +12,7 @@ import (
 // A finding the user doesn't want to hear about can be snoozed ("Remind me
 // later") or ignored. Either way it moves out of the problem list into the
 // page's "Snoozed and ignored" section, stops counting in the dashboard banner
-// and Pip's mood, and logs no events. It comes back when:
+// and Baxter's mood, and logs no events. It comes back when:
 //
 //   - the snooze ends;
 //   - it gets worse (a warning that becomes a problem);
