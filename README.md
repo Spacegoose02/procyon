@@ -25,7 +25,8 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
   Btrfs). Join mixed-size disks into one pool at `/mnt/user` (mergerfs), including spare room on the system disk, protected by one or two parity disks (SnapRAID)
   with a scheduled sync and scrub, and an SSD (or the system disk) as a cache with a nightly mover. The system disk is never formatted. See [docs/STORAGE.md](docs/STORAGE.md).
 - **SMB shares with per-user access.** Share folders on your network, add users and set
-  no access, read-only or read/write per share, with Unraid's private, secure and public modes.
+  no access, read-only or read/write per share, with Unraid's private, secure and public modes. Pick the folder
+  by browsing your disks and mounts, and copy each share's address for Windows, macOS, Linux or a phone.
   See [docs/SHARES.md](docs/SHARES.md).
 - **Users like Unraid.** root is the admin and the only account that signs in to Procyon, with optional two-factor
   sign-in (authenticator app codes and recovery codes). Every other user is for file sharing, with a password and

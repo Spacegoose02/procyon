@@ -32,7 +32,7 @@ Each step ships something usable on its own.
   Next: rebuilding a failed disk from the UI (`snapraid fix`).
 - **Cache:** an SSD or the system disk in front of the array, with a scheduled mover (cache → array) and folders that stay
   on the cache. **Done** (Pool tab). Still to do: multiple named cache pools, btrfs mirrored cache, and a cache choice per share.
-- **Shares:** folders across the pool, with optional SMB/NFS export.
+- **Shares:** folders across the pool, with optional SMB/NFS export. SMB is done ([SHARES](SHARES.md)), with a folder picker for disks and mounts. Next: mount other machines' SMB and NFS shares on the server.
 
 ## v0.4: VMs and Proxmox (released as v0.4.0 and v0.4.1)
 - KVM/libvirt VM create, start and stop, a noVNC console in the browser, ISO library, and VFIO GPU passthrough helper.

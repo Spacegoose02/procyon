@@ -5,6 +5,35 @@ Windows, macOS, Linux, phones and TVs can all open them.
 
 ![Shares](screenshots/11-shares.png)
 
+## Adding a share
+
+**Add share** asks for a name, a folder, security and who can use it. Type the folder's path, or press **Browse…** to
+pick it: the picker lists your disks and pool (`/mnt/user`, `/mnt/disk1`, any mounted NFS or SMB share), the app data
+folder and the usual places (`/mnt`, `/srv`, `/home`), and you click through folders until you reach the one you want.
+You can also type a path in the picker and press **Go**. Hidden folders (starting with `.`) aren't listed. A folder
+that doesn't exist yet is created when you save, so type the new name after picking its parent.
+
+![Choosing a share's folder](screenshots/115-share-folder-picker.png)
+
+The picker on a phone:
+
+<img src="screenshots/116-phone-share-folder-picker.png" alt="Folder picker on a phone" width="300">
+
+The picker is `Procyon.pickFolder(start)` in `web/files.js`, built on the Files API (`/api/files/places` and
+`/api/files/list`), so other pages that take a folder can use it too.
+
+## Connecting to a share
+
+Each share shows its Windows address (`\\server\Media`) with copy buttons for that address and the
+`smb://server/Media` link:
+
+- **Windows:** paste the `\\server\Media` address into File Explorer's address bar, or right-click **This PC** →
+  **Map network drive** to keep it as a drive letter.
+- **macOS:** Finder → **Go** → **Connect to Server**, then paste the `smb://` link.
+- **Linux, Android and iOS:** paste the `smb://` link into the file manager (Files on iOS: **Connect to Server**).
+
+Sign in with a share user's name and password, or as a guest for secure and public shares.
+
 ## Concepts
 
 - **Share**: a folder (for example `/srv/media`) published under a name (`\\server\Media`).

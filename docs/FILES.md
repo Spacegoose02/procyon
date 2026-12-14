@@ -11,6 +11,8 @@ The **Files** page is a web file manager for the server. It uses the same login 
 - **Browse** any folder. The sidebar has shortcuts for Root, the app data folder, `/mnt`, `/media`, `/srv`, `/home` and
   `/etc`, plus any mounted disks (ext4, xfs, btrfs, zfs, NTFS, exFAT, mergerfs, NFS, SMB). Click the ✎ next to the
   breadcrumbs to type a path. Sort by any column, filter by name, and show or hide dotfiles.
+- **Folder picker:** other pages use the same browsing to choose a folder (for example a share's folder,
+  see [SHARES](SHARES.md#adding-a-share)), through `Procyon.pickFolder(start)`.
 - **Upload** files or whole folders with the buttons or by dragging them onto the list. If items already exist,
   you choose to skip or replace them. Each file streams straight to disk, so there's no size limit.
 - **Download** a file, or a folder as a zip. Downloads support resume.
