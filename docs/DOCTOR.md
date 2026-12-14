@@ -8,6 +8,9 @@ problem says what is wrong in plain words, links to the page that deals with it,
   read logs, monitoring, storage and so on with its tools, and run Doctor itself (see [AI tools](#ai-tools)).
 - **Open …** goes to the page for it (Apps, Storage, Backups, Proxy, ...).
 
+On the right, **Remind me later** and **Ignore** hide a problem or warning you don't want to see (see
+[Snoozing and ignoring](#snoozing-and-ignoring)).
+
 Backend: `internal/doctor`. UI: `web/doctor.js`. Wiring to the other modules: `cmd/procyon/doctor.go`.
 
 ![Doctor](screenshots/61-doctor.png)
@@ -39,6 +42,30 @@ On a phone the cards stack (see [MOBILE](MOBILE.md)):
 Checks for features that aren't set up (no pool, no HTTPS, no UPS, no systemd) are left out rather than shown as
 problems. Every check has 20 seconds; one that takes longer shows as *Skipped*.
 
+## Snoozing and ignoring
+
+**Remind me later** opens a row of choices: 1 hour, 1 day, 1 week or 1 month. **Ignore** hides the finding until you
+restore it. Either way it moves into **Snoozed and ignored (N)**, a collapsed section under the problem list. Each
+row there says whether the finding is still a problem, a warning, or passing now, when a snooze ends, and has a
+**Restore** button.
+
+![Remind me later](screenshots/100-doctor-snooze.png)
+
+![Snoozed and ignored](screenshots/101-doctor-snoozed-ignored.png)
+
+A snoozed or ignored finding:
+
+- doesn't count in the Problems and Warnings totals, the dashboard banner or Pip's mood (it's counted under
+  `dismissed` instead), and logs no events in Monitoring (so no notifications either);
+- still shows in **All checks**, marked *snoozed* or *ignored*, and its Fix still works;
+- **comes back when it gets worse:** a warning you snoozed or ignored returns, and is logged, if it turns into a
+  problem. Smaller changes, such as a disk going from 86% to 89% full, stay hidden.
+
+A snooze also ends early when the check passes, so the next time it fails you hear about it. An ignore stays until
+you restore it, even while the check passes. Snoozes and ignores are per finding (the result ID, such as `app:plex`
+or `disk-space:/`), so ignoring one app's crash doesn't hide another's. They are kept in `doctor-dismissed.json` in
+the state folder, which configuration backups include.
+
 ## When checks run
 
 - Opening the page shows the last report if it is under 10 minutes old, and runs the checks otherwise.
@@ -62,10 +89,14 @@ fix the checks run again so the page shows the new state. Fixes and their failur
 | GET | `/api/doctor` | `{report}`: the latest report, running the checks if it is older than 10 minutes. `?cached=1` never runs them (`report` is `null` before the first run) |
 | POST | `/api/doctor/run` | run every check now, `{report}` |
 | POST | `/api/doctor/fix` | `{id, action, target}` → `{output, report}`. 409 if the latest report doesn't offer that fix, 502 with `output` if it failed |
+| POST | `/api/doctor/dismiss` | `{id, hours}`: snooze a current warning or problem for `hours` (1 to 2160), or ignore it with `hours` 0 → `{report}`. 409 if the latest report has no such warning or problem |
+| POST | `/api/doctor/restore` | `{id}` → `{report}`. 404 if it isn't snoozed or ignored |
 
-A report is `{time, duration, counts: {ok, info, skip, warn, fail}, results: [...]}`. Each result has `id` (stable,
+A report is `{time, duration, counts: {ok, info, skip, warn, fail, dismissed}, results: [...], dismissals: [...]}`. Each result has `id` (stable,
 like `app:plex` or `disk-space:/`), `group`, `title`, `status` (`ok`, `info`, `skip`, `warn`, `fail`), `summary`,
-optional `details`, `link` (a page hash) and `fix` (`{action, target, label, confirm}`).
+optional `details`, `link` (a page hash), `fix` (`{action, target, label, confirm}`) and `dismissed` when it is snoozed or
+ignored. `dismissals` lists every snoozed and ignored finding as `{id, title, status, at, until}` (`status` is what it
+was when dismissed; no `until` means ignored), including ones whose check passes now.
 
 ## AI tools
 
@@ -73,6 +104,7 @@ optional `details`, `link` (a page hash) and `fix` (`{action, target, label, con
 |---|---|---|
 | `doctor_check` | no | runs the checks (or uses a report under 10 minutes old) and returns the problems and notes with their fixes. `all: true` includes passing checks, `refresh: true` forces a run |
 | `doctor_fix` | yes | applies the fix a check offers, with the same rule as the API, and returns the new problems |
+| `doctor_dismiss` | yes | `{id, mode: snooze\|ignore\|restore, hours}` snoozes (default 24 hours), ignores or restores a finding. `doctor_check` marks hidden findings with `dismissed` |
 
 ## Adding a check
 

@@ -28,11 +28,13 @@ type doctorDeps struct {
 	logs    *logs.Module
 	ups     *ups.Module
 	version string
+	dir     string // state folder
 }
 
 // doctorModule wires Procyon Doctor's checks to the other modules.
 func doctorModule(d doctorDeps) *doctor.Module {
 	m := &doctor.Module{
+		Dir:         d.dir,
 		Docker:      docker.Available,
 		Apps:        d.apps.List,
 		AppAction:   d.apps.Action,

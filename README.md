@@ -77,7 +77,8 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
   See [docs/MONITORING.md](docs/MONITORING.md).
 - **Doctor.** One page of health checks: Docker, apps, port conflicts, disk space and S.M.A.R.T., the pool and
   parity, backups, DNS, the internet, the clock, failed services, certificates and the UPS. Each problem has a
-  Fix button when Procyon can fix it, and Diagnose hands it to the AI assistant. See [docs/DOCTOR.md](docs/DOCTOR.md).
+  Fix button when Procyon can fix it, and Diagnose hands it to the AI assistant. Findings you don't care about
+  can be snoozed (Remind me later) or ignored, and restored later. See [docs/DOCTOR.md](docs/DOCTOR.md).
 - **Pip, the raccoon mascot.** Pip's mood follows Doctor, Pip cheers with confetti when a backup or parity check
   finishes, and the dashboard keeps a streak of days without an app crash, with badges. All of it can be turned off.
   See [docs/FUN.md](docs/FUN.md).
