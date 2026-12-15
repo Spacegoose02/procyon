@@ -18,6 +18,9 @@ healthy, Procyon puts the previous version back on its own.
   app being updated (see [BULK](BULK.md)).
 - **App Updates** in the menu: every app with its status, an **Auto** switch per app, **Update**, **Roll back**,
   **Check** (one app), **Check now** (every app), **Update all**, the settings, the image cleanup, and a history of the last updates.
+  The **Status** column shows one badge per app: **up to date** (green), **update available** (with the version
+  change under it), **updating…** or **rolling back…**, **skipped** (the new version failed its health check before),
+  **can't check** or **not pulled**, **pinned**, or **not checked** yet. On a phone the badge moves under the app's name.
 - **Monitoring → Events:** every "update available", update, rollback and failure is logged with kind `updates`, so
   outside notifications built on Monitoring events pick them up too.
 

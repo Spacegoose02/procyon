@@ -1,6 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-14 (v0.5.3 released: App data (Tidy up into one folder, folder owners, access for server users), Network shares for SMB and NFS, a folder picker and copy buttons on Shares, Stop and Restart on partly running and crash-looping apps, and Check for updates on the dashboard and app cards with the version change)_
+_Last updated: 2026-12-15 (App Updates status badges stay on one line; before that, v0.5.3 released: App data (Tidy up into one folder, folder owners, access for server users), Network shares for SMB and NFS, a folder picker and copy buttons on Shares, Stop and Restart on partly running and crash-looping apps, and Check for updates on the dashboard and app cards with the version change)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next.
 
@@ -13,6 +13,9 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 is its Overview page, and every `docs/*.md` becomes a page). The web UI links to it from the sidebar (**Help and
 docs**) and **Settings → Help**; the address is `DOCS_URL` in `web/app.js` (also `Procyon.docsURL` for modules).
 New users start at [GETTING-STARTED](GETTING-STARTED.md).
+
+**On main, not yet released:** the App Updates page's Status badges (up to date, update available, updating…,
+skipped, can't check, not checked, pinned) stay on one line in a fixed-width column, and pills everywhere no longer wrap.
 
 **Shipped since v0.2.1** (in v0.3.0, v0.4.0, v0.4.1, v0.5.0, v0.5.1, v0.5.2 and v0.5.3):
 - AI setup moved into Settings, with a Test connection button (PR 18).
