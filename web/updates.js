@@ -22,6 +22,9 @@
 .up-hist b.updated,.up-hist b.current,.up-hist b.rollback{color:var(--green)}.up-hist b.rolled-back{color:var(--amber)}.up-hist b.failed{color:var(--red)}
 .up-card label.up-switch,.up-table label.up-switch{display:flex;align-items:center;gap:8px}.up-switch input{width:auto;margin:0}
 .up-table .show-sm{display:none}
+.up-table th.st,.up-table td.st{width:150px;min-width:130px}
+.up-table .pill{display:inline-block;white-space:nowrap;line-height:16px;padding:2px 10px;vertical-align:middle}
+.up-table .sub .pill{margin-right:6px}
 .up-dlg{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);padding:0;width:min(620px,95vw);max-height:90vh}
 .up-dlg::backdrop{background:#000a}.up-dlg .in{padding:18px;display:grid;gap:14px}
 .up-dlg .top{display:flex;gap:12px;align-items:center}.up-dlg .top .icon{width:40px;height:40px;flex:none}.up-dlg h3{margin:0;font-size:17px}
@@ -299,7 +302,7 @@
         h("div", {}, a.title || a.name),
         h("div", { class: "sub" }, a.images.map((i) => i.image).join(", ") || "—"),
         h("div", { class: "sub show-sm" }, status(a), " ", lastText(a))))),
-      h("td", { class: "hide-sm" }, status(a), a.available ? h("div", { class: "sub" }, a.images.filter((i) => i.latest).map((i) => `${i.version} → ${i.latest}`).join(", ")) : null,
+      h("td", { class: "hide-sm st" }, status(a), a.available ? h("div", { class: "sub" }, a.images.filter((i) => i.latest).map((i) => `${i.version} → ${i.latest}`).join(", ")) : null,
         a.last && a.last.outcome !== "current" ? h("div", { class: "sub", title: a.last.text }, lastText(a)) : null),
       h("td", { class: "hide-sm" }, h("label", { class: "up-switch", title: o.settings.autoAll ? "Every app updates automatically (see settings below)" : "" },
         h("input", { type: "checkbox", checked: a.auto, disabled: o.settings.autoAll, onchange: (e) => toggleAuto(a.name, e.target.checked) }), "Auto")),
@@ -313,7 +316,7 @@
           run(e.target, "Going back…", async () => { const r = await P.api("POST", `/updates/apps/${enc(a.name)}/rollback`); P.toast(r.result.text); });
         } }, "Roll back") : null)));
     const table = o.apps.length
-      ? h("table", { class: "up-table" }, h("thead", {}, h("tr", {}, h("th", {}, "App"), h("th", { class: "hide-sm" }, "Status"), h("th", { class: "hide-sm" }, "Automatic"), h("th", {}))), h("tbody", {}, rows))
+      ? h("table", { class: "up-table" }, h("thead", {}, h("tr", {}, h("th", {}, "App"), h("th", { class: "hide-sm st" }, "Status"), h("th", { class: "hide-sm" }, "Automatic"), h("th", {}))), h("tbody", {}, rows))
       : h("div", { class: "empty" }, "No apps yet.");
 
     view.replaceChildren(head, info, table, h("div", { class: "up-cards" }, settingsCard(o.settings, saveSettings), cleanupCard(o, saveSettings, run), await historyCard()));

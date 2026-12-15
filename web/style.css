@@ -45,7 +45,7 @@ main{padding:28px 32px;max-width:1200px;width:100%}
 .icon{width:44px;height:44px;border-radius:10px;background:var(--panel2);object-fit:contain;padding:4px;flex:none}
 .card h3{font-size:15px;margin:0}.card .sub{color:var(--muted);font-size:12px;word-break:break-all}
 .card p{margin:0;color:var(--muted);font-size:13px;line-height:1.4}.actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
-.pill{font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+.pill{font-size:11px;padding:2px 8px;white-space:nowrap;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
 .pill.running{color:var(--green);border-color:var(--ok-line)}.pill.exited,.pill.dead,.pill.restarting{color:var(--red);border-color:var(--bad-line)}.pill.missing,.pill.created{color:var(--amber);border-color:var(--warn-line)}
 .empty{border:1px dashed var(--line);border-radius:12px;padding:40px;text-align:center;color:var(--muted)}
 /* form */
