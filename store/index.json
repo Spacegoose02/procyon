@@ -744,6 +744,17 @@
    "project": "https://github.com/Spacegoose02/dendrop"
   },
   {
+   "name": "game-panel",
+   "title": "Game Panel",
+   "image": "",
+   "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiMwYjBmMGQiLz4KICA8cmVjdCB4PSIxMCIgeT0iMTYiIHdpZHRoPSI0NCIgaGVpZ2h0PSIxMiIgcng9IjMiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzliZTU2NCIgc3Ryb2tlLXdpZHRoPSIzIi8+CiAgPHJlY3QgeD0iMTAiIHk9IjM2IiB3aWR0aD0iNDQiIGhlaWdodD0iMTIiIHJ4PSIzIiBmaWxsPSJub25lIiBzdHJva2U9IiM5YmU1NjQiIHN0cm9rZS13aWR0aD0iMyIvPgogIDxjaXJjbGUgY3g9IjE4IiBjeT0iMjIiIHI9IjIuNSIgZmlsbD0iIzliZTU2NCIvPgogIDxjaXJjbGUgY3g9IjE4IiBjeT0iNDIiIHI9IjIuNSIgZmlsbD0iIzliZTU2NCIvPgogIDxwYXRoIGQ9Ik0zMCAyMmgxNk0zMCA0MmgxNiIgc3Ryb2tlPSIjOWJlNTY0IiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8L3N2Zz4K",
+   "description": "Run and manage game servers (Minecraft, Palworld, Stardew Valley and more) from one web panel, with user accounts, a live console and per-server access. Uses host networking so game ports work without mapping, and the Docker socket for games that run in their own containers. The data folder is mounted at the same path inside and out on purpose: keep both sides identical. First start: open the Web UI and create the admin account.",
+   "webuiPort": 8420,
+   "compose": "services:\n  game-panel:\n    image: ghcr.io/spacegoose02/game-panel:latest\n    network_mode: host\n    stop_grace_period: 150s\n    environment:\n      TZ: \"{{TZ}}\"\n      PANEL_DATA: \"{{APPDATA}}/game-panel\"\n      PANEL_BIND: \"0.0.0.0:8420\"\n    volumes:\n      - \"{{APPDATA}}/game-panel:{{APPDATA}}/game-panel\"\n      - \"/var/run/docker.sock:/var/run/docker.sock\"\n",
+   "category": "Games",
+   "project": "https://github.com/Spacegoose02/game-server"
+  },
+  {
    "name": "lootden",
    "title": "LootDen",
    "image": "ghcr.io/spacegoose02/lootden:latest",
