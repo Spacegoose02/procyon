@@ -51,7 +51,7 @@ At the end of the install, `iso/late.sh` copies `/procyon` to `/opt/procyon-setu
    what to do instead (the DKMS module would need a MOK key enrolled at the console). To skip the driver, create
    `/etc/default/procyon-firstboot` with `PROCYON_NVIDIA=0` before first boot finishes. Intel and AMD GPUs need nothing extra.
 4. Writes the web address into `/etc/issue.d/procyon.issue` (the login banner), prints the address and the setup code, and disables
-   itself. Procyon itself keeps the code above the login prompt (`/run/issue.d/procyon-setup.issue`) until the password is
+   itself. Procyon itself keeps the code above the login prompt (`/etc/issue.d/procyon_setup.issue`) until the password is
    set, so ISOs made before setup codes show it too.
 
 Log: `sudo less /var/log/procyon-firstboot.log`, or `journalctl -u procyon-firstboot`. If it failed, it retries; to re-run it

@@ -40,7 +40,7 @@ done
 
 if [ "$UNINSTALL" -eq 1 ]; then
   systemctl disable --now procyon 2>/dev/null || true
-  rm -f "$UNIT" "$BIN" "$BIN.old" /run/issue.d/procyon-setup.issue
+  rm -f "$UNIT" "$BIN" "$BIN.old" /etc/issue.d/procyon_setup.issue
   systemctl daemon-reload
   say "Procyon removed. Your apps keep running; data is still in $DATA and /etc/procyon."
   exit 0

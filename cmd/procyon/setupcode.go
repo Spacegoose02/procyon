@@ -29,9 +29,10 @@ func setupCodeCmd() int {
 }
 
 // issueFile is shown above the login prompt on the server's own screen
-// (agetty reads /run/issue.d). PROCYON_ISSUE_FILE overrides it (for
-// development).
-func issueFile() string { return env("PROCYON_ISSUE_FILE", "/run/issue.d/procyon-setup.issue") }
+// (agetty reads /etc/issue.d; it skips /run/issue.d when /etc/issue exists).
+// The underscore sorts it after the ISO's procyon.issue, which has the web
+// address. PROCYON_ISSUE_FILE overrides it (for development).
+func issueFile() string { return env("PROCYON_ISSUE_FILE", "/etc/issue.d/procyon_setup.issue") }
 
 // showCodeOnConsole puts the setup code on the console login screen, or
 // takes it away when code is empty. Best effort: the code can always be read

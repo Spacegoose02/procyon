@@ -84,6 +84,8 @@ if echo "$st" | grep -q '"setupCode":true'; then
     sleep 5
   done
   [ -n "$code" ] || { say "the console never showed the setup code"; tail -c 6000 boot.log; exit 1; }
+  for i in $(seq 1 24); do grep -aq "Procyon setup code: $code" boot.log && break; sleep 5; done
+  grep -aq "Procyon setup code: $code" boot.log || { say "the login prompt doesn't show the setup code"; exit 1; }
   refused=$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Procyon: 1' -d '{"password":"procyon-test-pw"}' "$URL/api/setup")
   [ "$refused" = 403 ] || { say "setup without the code answered $refused, expected 403"; exit 1; }
 fi
