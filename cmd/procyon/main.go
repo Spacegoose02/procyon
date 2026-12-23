@@ -3,6 +3,7 @@
 //	procyon serve      run the web UI and API (default)
 //	procyon upgrade    update to the latest release and exit
 //	procyon version    print the version
+//	procyon setup-code print the one-time code for the first-run screen
 //	procyon reset-2fa  turn off two-factor sign-in for root (lost phone)
 //	procyon notify     send a notification (for scripts): procyon notify [-level warn] [-title T] message
 package main
@@ -94,6 +95,8 @@ func main() {
 		serve()
 	case "notify":
 		os.Exit(notifyCmd())
+	case "setup-code":
+		os.Exit(setupCodeCmd())
 	case "reset-2fa":
 		data := flag.String("data", env("PROCYON_DATA", "/var/lib/procyon"), "Procyon state folder")
 		flag.Parse()
@@ -102,7 +105,7 @@ func main() {
 		}
 		fmt.Println("Two-factor sign-in is off for root. Restart with: systemctl restart procyon")
 	default:
-		fmt.Fprintf(os.Stderr, "unknown command %q (try serve, upgrade, version, notify, reset-2fa)\n", cmd)
+		fmt.Fprintf(os.Stderr, "unknown command %q (try serve, upgrade, version, notify, setup-code, reset-2fa)\n", cmd)
 		os.Exit(2)
 	}
 }
@@ -116,6 +119,10 @@ func serve() {
 	cfg, err := config.Load(*data, *appdata)
 	if err != nil {
 		log.Fatalf("loading config: %v", err)
+	}
+	showCodeOnConsole(issueFile(), cfg.SetupCode())
+	if cfg.NeedsSetup() {
+		log.Print("no admin password yet; the first-run screen asks for the setup code (sudo procyon setup-code)")
 	}
 	mgr := &apps.Manager{Dir: filepath.Join(*data, "apps")}
 	mgr.TightenPermissions()
@@ -132,12 +139,14 @@ func serve() {
 	srv := &server.Server{
 		Modules: []server.Module{&widgets.Module{Dir: *data, Apps: mgr}, terminal.New(*data), netMod, logsMod, sharesMod,
 			&users.Module{Config: cfg, Shares: sharesMod}, backup},
-		Version: version,
-		Apps:    mgr,
-		Config:  cfg,
-		Catalog: &store.Catalog{CacheDir: filepath.Join(*data, "store-cache")},
-		Web:     web.Files,
+		Version:   version,
+		Apps:      mgr,
+		Config:    cfg,
+		Catalog:   &store.Catalog{CacheDir: filepath.Join(*data, "store-cache")},
+		Web:       web.Files,
+		SetupDone: func() { showCodeOnConsole(issueFile(), "") },
 	}
+	backup.SetupAllowed = srv.SetupAllowed
 	srv.Modules = append(srv.Modules, &migrate.Module{Apps: srv.Apps, StateDir: filepath.Join(*data, "migrate")})
 	srv.Modules = append(srv.Modules, registries.New(), layout.New(*data))
 	// Monitoring's event log is the event bus: modules log events there, and

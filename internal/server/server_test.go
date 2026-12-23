@@ -41,11 +41,53 @@ func TestSetupNeedsHeader(t *testing.T) {
 	if !s.Config.NeedsSetup() {
 		t.Fatal("password was set by a request without the header")
 	}
-	if w := post(h, "/api/setup", `{"password":"owner-password"}`, true); w.Code != 200 {
+	if w := post(h, "/api/setup", `{"password":"owner-password","setupCode":"`+s.Config.SetupCode()+`"}`, true); w.Code != 200 {
 		t.Fatalf("setup with header: got %d %s", w.Code, w.Body)
 	}
 	if w := post(h, "/api/login", `{"username":"root","password":"owner-password"}`, false); w.Code != http.StatusForbidden {
 		t.Fatalf("login without header: got %d", w.Code)
+	}
+}
+
+// Someone on the network who doesn't know the setup code can't claim the
+// server, can't learn the code, and is slowed down when guessing.
+func TestSetupNeedsCode(t *testing.T) {
+	setupFailDelay = 0
+	s := newTestServer(t)
+	done := 0
+	s.SetupDone = func() { done++ }
+	h := s.Handler()
+	code := s.Config.SetupCode()
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/api/status", nil))
+	if b := w.Body.String(); strings.Contains(b, code) || !strings.Contains(b, `"setupCode":true`) {
+		t.Fatalf("status: %s", b)
+	}
+	if w := post(h, "/api/setup", `{"password":"attacker-pw"}`, true); w.Code != http.StatusForbidden {
+		t.Fatalf("no code: got %d", w.Code)
+	}
+	for i := 0; i < loginFreeTries; i++ {
+		w := post(h, "/api/setup", `{"password":"attacker-pw","setupCode":"AAAA-AAAA"}`, true)
+		if w.Code != http.StatusForbidden || strings.Contains(w.Body.String(), code) {
+			t.Fatalf("wrong code %d: got %d %s", i, w.Code, w.Body)
+		}
+	}
+	right := `{"password":"owner-password","setupCode":"` + strings.ToLower(code) + `"}`
+	if w := post(h, "/api/setup", right, true); w.Code != http.StatusTooManyRequests {
+		t.Fatalf("after %d wrong codes: got %d", loginFreeTries, w.Code)
+	}
+	if !s.Config.NeedsSetup() || done != 0 {
+		t.Fatal("password was set without the code")
+	}
+	s.limiter().reset("192.0.2.7")
+	if w := post(h, "/api/setup", strings.Replace(right, "owner-password", "short", 1), true); w.Code != 400 || s.Config.SetupCode() != code {
+		t.Fatalf("short password: got %d, code %q", w.Code, s.Config.SetupCode())
+	}
+	if w := post(h, "/api/setup", right, true); w.Code != 200 || done != 1 {
+		t.Fatalf("right code: got %d %s, done %d", w.Code, w.Body, done)
+	}
+	if w := post(h, "/api/setup", right, true); w.Code != http.StatusConflict {
+		t.Fatalf("second setup: got %d", w.Code)
 	}
 }
 

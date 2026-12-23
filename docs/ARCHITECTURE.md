@@ -36,8 +36,8 @@ cookie. Every non-GET request, including those four public ones, requires the `X
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | /api/status | version, hostname, needsSetup, loggedIn, docker health |
-| POST | /api/setup | `{password}`. Only works before a password exists |
+| GET | /api/status | version, hostname, needsSetup, setupCode (true when setup needs the code; never the code itself), loggedIn, docker health |
+| POST | /api/setup | `{password, setupCode}`. Only works before a password exists. 403 for a missing or wrong setup code, 429 after repeated wrong ones |
 | POST | /api/login, /api/logout | Login: 429 after repeated wrong passwords from one address (see [SECURITY](SECURITY.md)) |
 | GET | /api/apps | apps plus live state |
 | POST | /api/apps | create, then pull and start. Rolled back on failure |

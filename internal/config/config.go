@@ -50,6 +50,8 @@ type Store struct {
 	codeFails     int
 	codeLockUntil time.Time
 	clock         func() time.Time
+	// setupCode is needed to set the first password (see setupcode.go).
+	setupCode string
 }
 
 // SessionTTL is how long a login lasts.
@@ -68,7 +70,10 @@ func Load(dataDir, defaultAppData string) (*Store, error) {
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 		st.s = Settings{AppDataRoot: defaultAppData, Timezone: hostTZ()}
-		return st, st.saveLocked()
+		if err := st.saveLocked(); err != nil {
+			return nil, err
+		}
+		return st, st.initSetupCode()
 	case err != nil:
 		return nil, err
 	}
@@ -78,7 +83,7 @@ func Load(dataDir, defaultAppData string) (*Store, error) {
 	if st.s.AppDataRoot == "" {
 		st.s.AppDataRoot = defaultAppData
 	}
-	return st, nil
+	return st, st.initSetupCode()
 }
 
 func hostTZ() string {
@@ -178,7 +183,10 @@ func (st *Store) SetPassword(current, next string) error {
 	if err := st.saveSessionsLocked(); err != nil {
 		return err
 	}
-	return st.saveLocked()
+	if err := st.saveLocked(); err != nil {
+		return err
+	}
+	return st.initSetupCode() // a password is set now: the code is spent
 }
 
 // Login checks the admin name, password and, when two-factor is on, the

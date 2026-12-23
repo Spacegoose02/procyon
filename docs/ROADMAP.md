@@ -121,6 +121,8 @@ Each step ships something usable on its own.
   in front of apps (forward auth).
 
 ## Done
+- One-time setup code: a new server can only be claimed by someone who can read its installer output or console
+  (see [SECURITY](SECURITY.md#the-setup-code)).
 - Doctor: one health page with checks across the server, Fix buttons and Diagnose with the assistant
   (see [DOCTOR](DOCTOR.md)). Findings can be snoozed or ignored (done). Next: more fixes (mount the pool, free a port) and notifications outside Procyon.
 - Reverse proxy with automatic HTTPS: per-app hostnames, Let's Encrypt (HTTP, TLS-ALPN and Cloudflare DNS

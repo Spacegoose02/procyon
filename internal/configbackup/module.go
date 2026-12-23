@@ -53,8 +53,12 @@ type Module struct {
 	Shares   ShareStore   // optional
 	// NeedsSetup reports whether no admin password is set yet. While it
 	// is true, restore is allowed without a login, so a fresh install can
-	// be restored from the first screen (the same exposure as setup itself).
+	// be restored from the first screen, but only with the setup code.
 	NeedsSetup func() bool
+	// SetupAllowed checks the one-time setup code sent with such a restore,
+	// and answers the request itself when it is wrong. Without it, restore
+	// always needs a login.
+	SetupAllowed func(w http.ResponseWriter, r *http.Request, code string) bool
 	// Restart is called after a restore so every module reloads the
 	// restored state. Defaults to exiting; systemd starts Procyon again.
 	Restart func()
@@ -75,15 +79,22 @@ type Result struct {
 	Pending  bool      `json:"pending,omitempty"` // waiting for the restart
 }
 
+// SetupCodeHeader carries the setup code of a restore before the first
+// password is set (the body is the backup file).
+const SetupCodeHeader = "X-Procyon-Setup-Code"
+
 // Routes implements server.Module.
 func (m *Module) Routes(mux *http.ServeMux, authed func(http.HandlerFunc) http.Handler) {
 	mux.Handle("GET /api/configbackup/info", authed(m.info))
 	mux.Handle("GET /api/configbackup/download", authed(m.download))
 	restore := authed(m.restore)
 	mux.HandleFunc("POST /api/configbackup/restore", func(w http.ResponseWriter, r *http.Request) {
-		if m.NeedsSetup != nil && m.NeedsSetup() {
+		if m.NeedsSetup != nil && m.SetupAllowed != nil && m.NeedsSetup() {
 			if r.Header.Get("X-Procyon") != "1" {
 				writeErr(w, http.StatusForbidden, errors.New("missing X-Procyon header"))
+				return
+			}
+			if !m.SetupAllowed(w, r, r.Header.Get(SetupCodeHeader)) {
 				return
 			}
 			m.restore(w, r)

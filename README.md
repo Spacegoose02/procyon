@@ -136,7 +136,8 @@ Two ways, same result:
 curl -fsSL https://raw.githubusercontent.com/Spacegoose02/procyon/main/scripts/install.sh | sudo bash
 ```
 
-Then open the URL the installer prints, choose a password for `root`, the admin account, and follow the welcome wizard (or skip it).
+Then open the URL the installer prints, enter the setup code it shows (`sudo procyon setup-code` prints it again), choose a password
+for `root`, the admin account, and follow the welcome wizard (or skip it). The code keeps anyone else on your network from claiming the server first.
 
 The installer:
 1. Installs Docker Engine and the compose plugin from docker.com, if they're missing.

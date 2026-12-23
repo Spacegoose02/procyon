@@ -28,16 +28,30 @@ Choose one:
   [Migrate from CasaOS](MIGRATE.md). Procyon picks a free port (8080 and up) if CasaOS still holds port 80. Once
   CasaOS is off, move Procyon to port 80 from **Networks → Web UI port** ([after the last app](MIGRATE.md#after-the-last-app)).
 
-At the end, the installer prints the address to open, such as `http://192.168.1.20`.
+At the end, the installer prints the address to open, such as `http://192.168.1.20`, and a one-time **setup code**, such
+as `ABCD-2345`.
 
 ## 3. Sign in and run the welcome wizard
 
-Open that address in a browser. The first screen asks you to choose a password for `root`, the admin account. Then a
-short [welcome wizard](WELCOME.md) names the server, sets the timezone, checks the network, picks where app data
+Open that address in a browser. The first screen asks for the setup code, which proves the server is yours, and for a
+new password for `root`, the admin account.
+
+![First-run setup](screenshots/01-first-run-setup.png)
+
+Can't find the code? It is also above the login prompt on the server's own screen, or run this on the server:
+
+```bash
+sudo procyon setup-code
+```
+
+On a Proxmox LXC, run `pct exec <id> -- /usr/local/bin/procyon setup-code` on the Proxmox host. The code stops working once the password
+is set. (Procyon v0.5.3 and older don't ask for one.)
+
+Then a short [welcome wizard](WELCOME.md) names the server, sets the timezone, checks the network, picks where app data
 lives, can turn on the [AI assistant](AI.md), and installs a few starter apps. Every step can be skipped and run
 again later from **Settings**.
 
-Moving to new hardware instead? Click **Restore a configuration backup** on the first screen. See
+Moving to new hardware instead? Enter the setup code and click **Restore a configuration backup** on the first screen. See
 [configuration backup and restore](ISO.md#configuration-backup-and-restore).
 
 Tip: reserve the server's address in your router so it doesn't change.

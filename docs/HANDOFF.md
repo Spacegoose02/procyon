@@ -1,6 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-15 (App Updates status badges stay on one line; before that, v0.5.3 released: App data (Tidy up into one folder, folder owners, access for server users), Network shares for SMB and NFS, a folder picker and copy buttons on Shares, Stop and Restart on partly running and crash-looping apps, and Check for updates on the dashboard and app cards with the version change)_
+_Last updated: 2026-12-23 (a one-time setup code protects new servers; before that, App Updates status badges stay on one line; before that, v0.5.3 released: App data (Tidy up into one folder, folder owners, access for server users), Network shares for SMB and NFS, a folder picker and copy buttons on Shares, Stop and Restart on partly running and crash-looping apps, and Check for updates on the dashboard and app cards with the version change)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next.
 
@@ -16,6 +16,8 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 
 **On main, not yet released:** the App Updates page's Status badges (up to date, update available, updating…,
 skipped, can't check, not checked, pinned) stay on one line in a fixed-width column, and pills everywhere no longer wrap.
+A new server asks for a one-time setup code (printed by the installer, the ISO, `proxmox.sh`, the console and
+`procyon setup-code`) before the first password or a restore (see [SECURITY](SECURITY.md#the-setup-code)).
 
 **Shipped since v0.2.1** (in v0.3.0, v0.4.0, v0.4.1, v0.5.0, v0.5.1, v0.5.2 and v0.5.3):
 - AI setup moved into Settings, with a Test connection button (PR 18).
@@ -136,7 +138,7 @@ skipped, can't check, not checked, pinned) stay on one line in a fixed-width col
 | VMs, GPU passthrough, System Devices | [VMS](VMS.md) | VMs boot and the console works against real libvirt 10 (software emulation). Passthrough and vfio-at-boot are fixture-tested only |
 | Proxmox LXC or VM | [PROXMOX](PROXMOX.md) | Dry-run against stub `pct`/`qm`; not yet run on a real Proxmox host |
 | UPS (NUT, apcupsd) and safe shutdown | [UPS](UPS.md) | Tested against fake NUT and apcupsd servers only. Not yet with a real USB UPS |
-| Security model and review | [SECURITY](SECURITY.md) | Every page loads under the new CSP in headless Chromium. Open items are listed there |
+| Security model and review | [SECURITY](SECURITY.md) | Every page loads under the new CSP in headless Chromium. The setup code was clicked through in headless Chromium on desktop and at 390 × 844 (wrong code, right code, restore onto a second server); the ISO install test reads it off the console. Not yet seen on a real screen or a Proxmox host. Open items are listed there |
 | Doctor (health checks, Fix, Diagnose, snooze and ignore) | [DOCTOR](DOCTOR.md) | Checked against real Docker with a crashed, a crash-looping and a running app (Fix started the crashed one). Snooze, Ignore and Restore clicked through in headless Chromium against real Docker (the banner and counts follow; no sideways scroll at 390 px). Pool, parity, certificates, UPS and failed-service checks are tested with fakes only |
 | Notifications: ntfy, email (SMTP), Discord, webhooks; `procyon notify` | [NOTIFICATIONS](NOTIFICATIONS.md) | ntfy and webhooks tested end to end against local fake servers, SMTP against a fake server in tests. Not yet sent to real ntfy.sh, Gmail or Discord (the sandbox can't reach them) |
 | App updates, automatic updates, rollback and image cleanup | [UPDATES](UPDATES.md) | Checked against Docker Hub with real Docker 29 (containerd image store): update, automatic rollback of a stack whose new image crash-loops, and Roll back by hand. The update dialog was checked with Docker 29.9 and Compose 5.7 against a local registry (1.4.2 → 1.5.0, then a crash-looping 1.6.0 rolled back); the Compose fallback without JSON progress is unit-tested only. Not yet with the classic image store, ghcr.io or lscr.io. Image cleanup checked against real Docker 29: an unused image removed, stopped, running and rollback images kept, after an update and by hand |
@@ -178,7 +180,7 @@ download anonymously.
 6. Try the UPS page with a real USB UPS (check the driver starts and `upsc ups@localhost` reads it) and a Synology
    NUT server. Pull the plug once with a short "time on battery" rule to watch the whole shutdown.
 7. v0.3 storage: try the Storage page on real disks (format, pool, a parity sync, a cache with Move now), then per-share cache settings (see [ROADMAP](ROADMAP.md)).
-8. Security open items in [SECURITY](SECURITY.md), first the one-time setup code for the first-run window.
+8. Security open items in [SECURITY](SECURITY.md), first sign-out everywhere when two-factor is turned on, and refusing root as a share's write-as user.
 9. Set up a real ntfy topic, a Gmail app password and a Discord webhook on a server, and press Test on each
    (see [NOTIFICATIONS](NOTIFICATIONS.md)). Unplug the UPS once to check the "on battery" message arrives.
 10. Publish a first plugin with a service (a small image on ghcr.io) to try the plugin service path on a real server.
@@ -228,7 +230,7 @@ Servers see the app within 6 hours of the merge, or right away with **Refresh** 
 Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a change affects.
 
 1. Start Docker, then `rm -rf .dev && make run VERSION=vX.Y.Z` (the version shows in the sidebar).
-2. Set a password with `POST /api/setup`. Then, through the API, install a single-container app, a multi-container
+2. Set a password with `POST /api/setup` (`setupCode` comes from `./bin/procyon setup-code -data .dev/data`). Then, through the API, install a single-container app, a multi-container
    app and an app with a data folder, and create one custom network, so the pages have content.
 3. To show every store source offline, copy the source zips into `.dev/data/store-cache/` under their cache names.
 4. Capture with Playwright and headless Chromium at a 1360×860 viewport. Use full-page captures for the install form,
@@ -236,7 +238,8 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 
 | File | Page |
 |---|---|
-| 01–06 | first-run setup, dashboard, App Store, install form, multi-container form, import |
+| 01, 130 | first-run setup with the setup code, on a desktop and on a phone (a fresh `.dev`, before step 2) |
+| 02–06 | dashboard, App Store, install form, multi-container form, import |
 | 07–14 | terminal, files, logs, networks, shares, assistant, migrate, settings |
 | 15–20 | widgets, add widget, app network section, file editor, logs Problems, share access |
 | 21–22 | reverse proxy, add a hostname |

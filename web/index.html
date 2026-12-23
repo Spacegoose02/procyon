@@ -20,6 +20,8 @@
     <img src="logo.png" alt="" class="auth-logo">
     <h1>SGIU <span>Procyon</span></h1>
     <p id="auth-msg" class="muted"></p>
+    <input id="auth-setup-code" type="text" placeholder="Setup code, like ABCD-2345" aria-label="Setup code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" class="hidden">
+    <p id="auth-setup-hint" class="hint hidden">The installer printed it. It is also on the server's own screen, or run <code>sudo procyon setup-code</code> there.</p>
     <input id="auth-user" type="text" placeholder="User name" value="root" autocomplete="username" autocapitalize="off" spellcheck="false" required>
     <input id="auth-pass" type="password" placeholder="Password" autocomplete="current-password" required>
     <input id="auth-pass2" type="password" placeholder="Confirm password" autocomplete="new-password" class="hidden">

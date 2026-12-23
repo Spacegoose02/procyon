@@ -74,8 +74,21 @@ echo "$st" | grep -q '"needsSetup":true' || { say "expected a fresh server"; exi
 for i in $(seq 1 30); do echo "$st" | grep -q '"docker":true' && break; sleep 5; st=$(curl -fsS "$URL/api/status"); done
 echo "$st" | grep -q '"docker":true' || { say "Docker isn't available"; exit 1; }
 
+# Setup needs the one-time code, which first boot prints on the console (the
+# latest release may be older than setup codes).
+code=""
+if echo "$st" | grep -q '"setupCode":true'; then
+  for i in $(seq 1 60); do
+    code=$(tr -d '\r' < boot.log | grep -aoE 'Setup code: [A-Z2-9]{4}-[A-Z2-9]{4}' | tail -1 | cut -d' ' -f3) || true
+    [ -n "$code" ] && break
+    sleep 5
+  done
+  [ -n "$code" ] || { say "the console never showed the setup code"; tail -c 6000 boot.log; exit 1; }
+  refused=$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Procyon: 1' -d '{"password":"procyon-test-pw"}' "$URL/api/setup")
+  [ "$refused" = 403 ] || { say "setup without the code answered $refused, expected 403"; exit 1; }
+fi
 jar="$OUT/cookies"
-curl -fsS -c "$jar" -H 'X-Procyon: 1' -H 'Content-Type: application/json' -d '{"password":"procyon-test-pw"}' "$URL/api/setup" >/dev/null
+curl -fsS -c "$jar" -H 'X-Procyon: 1' -H 'Content-Type: application/json' -d '{"password":"procyon-test-pw","setupCode":"'"$code"'"}' "$URL/api/setup" >/dev/null
 curl -fsS -b "$jar" "$URL/api/apps" >/dev/null
 if echo "$st" | grep -q configbackup.js; then
   curl -fsS -b "$jar" -o backup.tar.gz "$URL/api/configbackup/download"

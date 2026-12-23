@@ -6,6 +6,8 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -206,4 +208,52 @@ func TestSaveCopyKeepsNewest(t *testing.T) {
 	if in := m.Info(context.Background()); len(in.Saved) != 1 || in.Networks != 1 || !in.ShareUsers {
 		t.Fatalf("info: %+v", in)
 	}
+}
+
+// Before the first password, a restore needs the setup code: it brings its
+// own admin password, so it claims the server just like setup does.
+func TestFirstRunRestoreNeedsSetupCode(t *testing.T) {
+	var buf bytes.Buffer
+	if err := sourceServer(t).Build(context.Background(), &buf); err != nil {
+		t.Fatal(err)
+	}
+	login := func(http.HandlerFunc) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusUnauthorized) })
+	}
+	restarted := make(chan bool, 1)
+	m := &Module{Dir: t.TempDir(), Apps: &fakeApps{}, Restart: func() { restarted <- true },
+		NeedsSetup: func() bool { return true }}
+	do := func(code string) int {
+		mux := http.NewServeMux()
+		m.Routes(mux, login)
+		r := httptest.NewRequest("POST", "/api/configbackup/restore", bytes.NewReader(buf.Bytes()))
+		r.Header.Set("X-Procyon", "1")
+		if code != "" {
+			r.Header.Set(SetupCodeHeader, code)
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w.Code
+	}
+	if c := do("GOOD"); c != http.StatusUnauthorized {
+		t.Fatalf("without a code check: got %d, want a login", c)
+	}
+	m.SetupAllowed = func(w http.ResponseWriter, _ *http.Request, code string) bool {
+		if code != "GOOD" {
+			w.WriteHeader(http.StatusForbidden)
+		}
+		return code == "GOOD"
+	}
+	for _, code := range []string{"", "BAD"} {
+		if c := do(code); c != http.StatusForbidden {
+			t.Fatalf("code %q: got %d", code, c)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(m.Dir, "config.json")); err == nil {
+		t.Fatal("restored without the code")
+	}
+	if c := do("GOOD"); c != 200 {
+		t.Fatalf("right code: got %d", c)
+	}
+	<-restarted
 }
