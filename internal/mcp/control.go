@@ -19,23 +19,31 @@ var controlTools = map[string][]string{
 	"vms_action": {"start", "shutdown", "reboot"},
 }
 
+// updateTool is the one more tool an update token may use. It moves an app to
+// the newest images its own settings name, and goes back if that fails.
+const updateTool = "updates_update"
+
+// limited reports whether an access level may change something, but only with
+// the tools and actions listed here.
+func limited(access string) bool { return access == AccessControl || access == AccessUpdate }
+
 // allows reports whether a token with this access may use a tool.
 func allows(access string, t ai.Tool) bool {
 	switch {
 	case !t.Confirm || access == AccessFull:
 		return true
-	case access == AccessControl:
+	case limited(access):
 		_, ok := controlTools[t.Name]
-		return ok
+		return ok || access == AccessUpdate && t.Name == updateTool
 	}
 	return false
 }
 
-// narrow returns the tool as a token sees it: for a control token, the schema
+// narrow returns the tool as a token sees it: for a limited token, the schema
 // lists only the actions it may ask for.
 func narrow(access string, t ai.Tool) ai.Tool {
 	acts, ok := controlTools[t.Name]
-	if access != AccessControl || !ok {
+	if !limited(access) || !ok {
 		return t
 	}
 	t.Description = "Run one of these actions: " + strings.Join(acts, ", ") + ". This token can't use any other."
@@ -46,10 +54,17 @@ func narrow(access string, t ai.Tool) ai.Tool {
 	return t
 }
 
-// controlInput checks a control token's call and returns the input to run.
+// controlInput checks a limited token's call and returns the input to run.
 // It is written anew from what was checked, so the tool can't read it
 // differently.
 func controlInput(tool string, input json.RawMessage) (json.RawMessage, error) {
+	if tool == updateTool {
+		var in struct{ App string }
+		if err := json.Unmarshal(input, &in); err != nil {
+			return nil, fmt.Errorf("app must be text")
+		}
+		return json.Marshal(map[string]string{"app": in.App})
+	}
 	var in struct{ Name, Action string }
 	if err := json.Unmarshal(input, &in); err != nil {
 		return nil, fmt.Errorf("name and action must be text")
@@ -60,4 +75,21 @@ func controlInput(tool string, input json.RawMessage) (json.RawMessage, error) {
 	return json.Marshal(map[string]string{"name": in.Name, "action": in.Action})
 }
 
-func controlNames() string { return strings.Join(slices.Sorted(maps.Keys(controlTools)), " and ") }
+// limits says in a few words what a token that isn't full access can do.
+func limits(access string) string {
+	switch access {
+	case AccessControl:
+		return "can only start, stop and restart apps and VMs"
+	case AccessUpdate:
+		return "can only start, stop and restart apps and VMs, and update apps"
+	}
+	return "is read-only"
+}
+
+func controlNames(access string) string {
+	n := slices.Sorted(maps.Keys(controlTools))
+	if access == AccessUpdate {
+		n = append(n, updateTool)
+	}
+	return strings.Join(n[:len(n)-1], ", ") + " and " + n[len(n)-1]
+}
