@@ -17,13 +17,20 @@
   const saveAsk = (v) => v ? sessionStorage.setItem(ASK, JSON.stringify(v)) : sessionStorage.removeItem(ASK);
   const loadAsk = () => { try { return JSON.parse(sessionStorage.getItem(ASK)); } catch { return null; } };
   function openCalls(msgs) {
-    const last = msgs[msgs.length - 1];
-    if (!last || last.role !== "assistant" || !(last.calls || []).length) return null;
+    // With several calls, the results so far follow in a tool message while
+    // the rest still wait.
+    let last = msgs[msgs.length - 1], done = [];
+    if (last && last.role === "tool") { done = last.results || []; last = msgs[msgs.length - 2]; }
+    if (!last || last.role !== "assistant") return null;
+    const open = (last.calls || []).filter((c) => !done.some((r) => r.id === c.id));
+    if (!open.length) return null;
     const saved = loadAsk();
-    const same = saved && saved.calls.every((c) => last.calls.some((x) => x.id === c.id));
-    return same ? saved : { calls: last.calls.map((c) => ({ ...c, description: "" })) };
+    const same = saved && saved.calls.every((c) => open.some((x) => x.id === c.id));
+    return same ? saved : { calls: open.map((c) => ({ ...c, description: "" })) };
   }
   const UNKNOWN = "The connection closed before the result came back, so I can't tell whether that finished. Ask me to check.";
+
+  const DECLINED = "The user declined this action."; // internal/ai/module.go
 
   const css = `
 .ai{display:grid;grid-template-columns:1fr 300px;gap:16px;align-items:start}
@@ -42,7 +49,13 @@
 .ai-tool pre{white-space:pre-wrap;max-height:200px;overflow:auto;background:var(--bg);padding:8px;border-radius:6px}
 .ai-tool.bad summary{color:var(--red)}
 .ai-approve{align-self:stretch;border:1px solid var(--amber);border-radius:12px;padding:12px;display:grid;gap:8px;background:var(--warn-bg)}
-.ai-approve pre{margin:0;font-size:12px;white-space:pre-wrap}
+.ai-approve pre{margin:0;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
+.ai-call{display:grid;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
+.ai-call .add{color:var(--green)}.ai-call .del{color:var(--red)}
+.ai-call summary,.ai-entry summary{cursor:pointer}.ai-call details{font-size:12px;color:var(--muted)}
+.ai-entries{display:grid;gap:8px}.ai-entry{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.ai-entry summary{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.ai-entry b,.ai-entry .brief{overflow-wrap:anywhere}
+.ai-entry pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;background:var(--bg);padding:8px;border-radius:6px;font-size:12px;margin:8px 0 0}
 .ai-input{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}.ai-input textarea{resize:none;height:44px}
 .ai-side{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px}
 .ai-side label{font-size:12px;color:var(--muted);display:grid;gap:4px}.ai-side .radio{display:flex;gap:6px;align-items:center;color:var(--text);font-size:14px}.ai-side .radio input{width:auto}
@@ -60,7 +73,7 @@
     const mine = chat;
     const asked = decisions && openCalls(msgs);
     if (asked) saveAsk({ ...asked, answered: true });
-    busy = true; draw(msgs, null, true);
+    busy = true; draw(msgs, null, decisions ? "Working on it…" : true);
     try {
       const r = await P.api("POST", "/ai/chat", { messages: msgs, decisions });
       if (mine !== chat) return;
@@ -123,23 +136,44 @@
       const first = i === msgs.findIndex((x) => x.role === "assistant" && x.text);
       return [said(m.text, newest ? moodFor(msgs, i) : "idle", { still: !newest, who: first })];
     }
-    if (m.role === "tool") return (m.results || []).map((r) =>
+    if (m.role === "tool") return (m.results || []).map((r) => r.output === DECLINED ? h("div", { class: "ai-tool" }, "✕ Declined " + r.name) :
       h("details", { class: "ai-tool" + (r.isError ? " bad" : "") }, h("summary", {}, (r.isError ? "⚠ " : "✓ ") + "Used " + r.name), h("pre", {}, r.output)));
     return [];
   }
 
+  // inputText shows a tool's input as "name: value" lines.
+  function inputText(input) {
+    if (!input || typeof input !== "object") return "";
+    return Object.entries(input).map(([k, v]) => k + ": " + (typeof v === "string" ? v : JSON.stringify(v, null, 1))).join("\n");
+  }
+
+  // Tools whose preview is a list of removed and added lines.
+  const DIFFS = ["edit_app", "files_edit"];
+  function previewBox(p) {
+    const { h } = P;
+    const text = p.preview || inputText(p.input);
+    if (!text) return null;
+    if (!DIFFS.includes(p.name) || !p.preview) return h("pre", {}, text);
+    return h("pre", {}, text.split("\n").map((l, i) =>
+      h("span", { class: i && l.startsWith("+ ") ? "add" : i && l.startsWith("- ") ? "del" : "" }, (i ? "\n" : "") + l)));
+  }
+
+  // Each action has its own buttons. Answering one runs (or skips) just that
+  // one; the server then sends back the ones still waiting.
   function approval(msgs, pending) {
     const { h } = P;
-    const decisions = {};
-    const box = h("div", { class: "ai-approve" }, h("b", {}, "The assistant wants to:"));
-    for (const p of pending) {
-      let input = ""; try { input = JSON.stringify(p.input, null, 1); } catch {}
-      box.append(h("div", {}, h("div", {}, p.name + " · ", h("span", { class: "muted" }, p.description)), h("pre", {}, input)));
-    }
-    const decide = (ok) => { for (const p of pending) decisions[p.id] = ok; send(msgs, decisions); };
+    const many = pending.length > 1;
+    const decide = (calls, ok) => { if (!busy) send(msgs, Object.fromEntries(calls.map((p) => [p.id, ok]))); };
+    const box = h("div", { class: "ai-approve" }, h("b", {}, many ? `The assistant wants to do ${pending.length} things:` : "The assistant wants to:"));
+    for (const p of pending) box.append(h("div", { class: "ai-call" },
+      h("b", {}, p.name), previewBox(p),
+      h("details", {}, h("summary", {}, "Details"), p.description ? h("p", {}, p.description) : null, h("pre", {}, JSON.stringify(p.input || {}, null, 1))),
+      h("div", { class: "actions" },
+        h("button", { class: "btn sm primary", onclick: () => decide([p], true) }, "Approve"),
+        h("button", { class: "btn sm", onclick: () => decide([p], false) }, "Decline"))));
     box.append(h("div", { class: "actions" },
-      h("button", { class: "btn sm primary", onclick: () => decide(true) }, pending.length > 1 ? "Approve all" : "Approve"),
-      h("button", { class: "btn sm", onclick: () => decide(false) }, "Decline"),
+      many ? h("button", { class: "btn sm", onclick: () => decide(pending, true) }, `Approve all ${pending.length}`) : null,
+      many ? h("button", { class: "btn sm", onclick: () => decide(pending, false) }, "Decline all") : null,
       h("span", { class: "hint" }, "Or type a message to do something else instead.")));
     return box;
   }
@@ -155,7 +189,7 @@
       h("div", { class: "ai-sugg" }, ["What's running right now?", "Install Jellyfin with my GPU", "Set up a local AI chat with Ollama and Open WebUI", "Why is my app crashing?"].map((s) =>
         h("button", { class: "btn sm", onclick: () => ask(s) }, s))));
     if (pending && pending.length) log.append(said("Can I go ahead with this?", "curious"), approval(msgs, pending));
-    if (thinking) log.append(said("Thinking…", "thinking"));
+    if (thinking) log.append(said(thinking === true ? "Thinking…" : thinking, "thinking"));
     if (error) log.append(said(error, "oops", { err: true }));
     log.scrollTop = log.scrollHeight;
     const btn = view.querySelector(".ai-input button"); if (btn) btn.disabled = busy;
@@ -178,6 +212,10 @@
     const row = (l, el, hint) => h("div", { class: "row" }, h("label", {}, l), h("div", {}, el, hint ? h("div", { class: "hint" }, hint) : null));
     const models = h("select", {}, s.ollamaModel ? h("option", { value: s.ollamaModel }, s.ollamaModel) : h("option", { value: "" }, "(load models first)"));
     const url = h("input", { value: s.ollamaUrl || "", placeholder: "http://127.0.0.1:11434" });
+    const ctx = h("select", {}, [[0, "Automatic (16K tokens)"], [8192, "8K, for little memory"], [32768, "32K"], [65536, "64K"], [131072, "128K"]].map(([v, l]) =>
+      h("option", { value: v, selected: (s.ollamaContext || 0) === v }, l)));
+    // Keep a size set through the API.
+    if (s.ollamaContext && ![...ctx.options].some((o) => +o.value === s.ollamaContext)) ctx.append(h("option", { value: s.ollamaContext, selected: true }, s.ollamaContext + " tokens"));
     const cModel = h("input", { value: s.anthropicModel || "", placeholder: "claude-opus-5-5" });
     const key = h("input", { type: "password", autocomplete: "off", placeholder: s.hasKey ? "Saved. Leave blank to keep it." : "sk-ant-…" });
     const result = h("div", { class: "hint" });
@@ -193,7 +231,8 @@
     const ollamaBox = h("div", { class: "multi" },
       row("Ollama URL", url, "Install Ollama from the App Store. It runs privately on this server."),
       row("Model", h("div", { style: "display:flex;gap:8px" }, models, h("button", { class: "btn sm", type: "button", style: "white-space:nowrap", onclick: loadModels }, "Load models")),
-        "Pick a model that supports tool calling."));
+        "Pick a model that supports tool calling."),
+      row("Context size", ctx, "How much of a chat the model can read at once. Bigger remembers more, but needs more GPU memory and can be slower."));
     const claudeBox = h("div", { class: "multi" },
       row("API key", h("div", { style: "display:flex;gap:8px" }, key,
         s.hasKey ? h("button", { class: "btn sm danger", type: "button", onclick: async () => {
@@ -201,7 +240,7 @@
         h("span", {}, "Create one at ", h("a", { href: "https://console.anthropic.com/settings/keys", target: "_blank", rel: "noopener" }, "console.anthropic.com"), ". Chats are sent to Anthropic.")),
       row("Model", cModel, "Leave blank for claude-opus-5-5."));
     const show = () => { ollamaBox.classList.toggle("hidden", s.provider !== "ollama"); claudeBox.classList.toggle("hidden", s.provider !== "anthropic"); testBtn.disabled = !s.provider; };
-    const current = () => ({ provider: s.provider || "", ollamaUrl: url.value.trim(), ollamaModel: models.value, anthropicModel: cModel.value.trim(), anthropicKey: key.value.trim() });
+    const current = () => ({ provider: s.provider || "", ollamaUrl: url.value.trim(), ollamaModel: models.value, ollamaContext: +ctx.value, anthropicModel: cModel.value.trim(), anthropicKey: key.value.trim() });
     const testBtn = h("button", { class: "btn", type: "button", onclick: async () => {
       testBtn.disabled = true; result.className = "hint"; result.textContent = "Testing…";
       try { const r = await api("POST", "/ai/test", current()); result.textContent = `Connected in ${r.seconds}s: “${r.reply}”`; }
@@ -236,13 +275,53 @@
       h("div", { class: "ai" },
         h("div", { class: "ai-chat" }, h("div", { class: "ai-log" }),
           h("div", { class: "ai-input" }, input, h("button", { class: "btn primary", onclick: () => { if (ask(input.value)) input.value = ""; } }, "Send"))),
-        h("div", { class: "ai-side" }, h("h3", {}, "Setup"), setup)));
+        h("div", { class: "ai-side" }, h("h3", {}, "Setup"), setup,
+          h("h3", {}, "Action log"), h("div", { class: "hint" }, "Everything AI has done on this server. ", h("a", { href: "#/ai-log" }, "Open the log")))));
     const msgs = load(), open = busy ? null : openCalls(msgs);
     draw(msgs, open && !open.answered ? open.calls : null, busy, open && open.answered ? UNKNOWN : undefined);
     if (arg) {
       history.replaceState(null, "", "#/assistant");
       if (!ask(arg)) { input.value = arg; P.toast("The assistant is still working on your last message. Send this one when it's done."); }
     }
+  };
+  // The action log: every tool call by the assistant and other AI clients.
+  const STATUS = { ok: ["Done", "running"], error: ["Failed", "exited"], declined: ["Declined", "missing"], running: ["Running", "created"], interrupted: ["Interrupted", "exited"] };
+  P.pages["ai-log"] = async (view) => {
+    const { h, api } = P;
+    const PAGE = 50;
+    let last = 0;
+    const list = h("div", { class: "ai-entries" });
+    const more = h("button", { class: "btn", onclick: () => load(false) }, "Show older");
+    const all = h("input", { type: "checkbox", style: "width:auto", onchange: () => load(true) });
+    async function load(reset) {
+      try {
+        const rows = await api("GET", `/ai/log?limit=${PAGE}&before=${reset ? 0 : last}${all.checked ? "" : "&changes=1"}`);
+        if (reset) list.replaceChildren();
+        list.append(...rows.map(entry));
+        if (rows.length) last = rows[rows.length - 1].id;
+        else if (reset) list.append(h("p", { class: "muted" }, all.checked ? "Nothing yet." : "AI hasn't changed anything yet."));
+        more.classList.toggle("hidden", rows.length < PAGE);
+      } catch (e) { P.toast(e.message, true); }
+    }
+    // The one value that says most about a call, for the closed row.
+    const brief = (input) => {
+      const v = input && (["command", "path", "name", "from", "template", "query", "bundle"].map((k) => input[k]).find((x) => typeof x === "string") || (input.app || {}).name || (input.paths || []).join(", "));
+      return v ? (v.length > 60 ? v.slice(0, 60) + "…" : v) : "";
+    };
+    function entry(e) {
+      const [label, cls] = STATUS[e.status] || [e.status, ""];
+      return h("details", { class: "ai-entry" }, h("summary", {},
+        h("span", { class: "muted" }, new Date(e.time).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })),
+        h("b", {}, e.tool), h("span", { class: "brief" }, brief(e.input)), h("span", { class: "pill " + cls }, label),
+        h("span", { class: "muted" }, (e.source === "assistant" ? "Assistant" : e.source) + (e.ms >= 1000 ? `, took ${Math.round(e.ms / 1000)}s` : ""))),
+      h("pre", {}, inputText(e.input) || "(no input)"), e.output ? h("pre", {}, e.output) : null);
+    }
+    view.replaceChildren(
+      h("div", { class: "head" }, h("h2", {}, "Action log"), h("a", { class: "btn", href: "#/assistant" }, "Back to the assistant")),
+      h("p", { class: "muted" }, "What the assistant and other AI clients did on this server, newest first. Passwords are hidden. The newest 1,000 changes and 1,000 lookups are kept."),
+      h("label", { style: "display:flex;gap:8px;align-items:center;margin-bottom:12px" }, all, "Show lookups too"),
+      list, h("div", { style: "margin-top:12px" }, more));
+    await load(true);
   };
   P.nav.push({ page: "assistant", label: "Assistant", order: 10 });
 

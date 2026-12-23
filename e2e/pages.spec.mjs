@@ -8,7 +8,7 @@ for (const [name, viewport] of [["desktop", { width: 1360, height: 860 }], ["pho
       const menu = await page.locator("[data-nav]").evaluateAll((l) => l.map((a) => a.getAttribute("href")));
       expect(menu.length).toBeGreaterThan(15);
       // All modules loaded: each page the server knows is in the menu.
-      for (const hash of new Set([...menu, "#/new", "#/edit/demo"])) {
+      for (const hash of new Set([...menu, "#/new", "#/edit/demo", "#/ai-log"])) {
         await test.step(hash, async () => {
           await go(page, hash);
           await expect(page.locator("#view")).not.toHaveText("Loading…");

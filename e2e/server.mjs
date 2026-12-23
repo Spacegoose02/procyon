@@ -16,16 +16,18 @@ const tmp = mkdtempSync(join(tmpdir(), "procyon-e2e-"));
 const at = (...p) => join(tmp, ...p);
 for (const d of ["data", "appdata", "docker", "home", "etc", "mnt"]) mkdirSync(at(d));
 
-// The fake model asks to stop an app when told to ("stop demo"), and
-// otherwise just answers.
+// The fake model asks to stop an app when told to ("stop demo"), to run a
+// command as well with "stop demo twice", and otherwise just answers.
 const ollama = createServer((req, res) => {
   let body = "";
   req.on("data", (d) => (body += d));
   req.on("end", () => {
     const last = (JSON.parse(body || "{}").messages || []).at(-1) || {};
     const stop = last.role === "user" && /^stop (\S+)/.exec(last.content);
+    const calls = stop && [{ function: { name: "app_action", arguments: { name: stop[1], action: "stop" } } }];
+    if (stop && /twice$/.test(last.content)) calls.unshift({ function: { name: "terminal_run", arguments: { command: "echo hello" } } });
     const message = stop
-      ? { role: "assistant", content: "", tool_calls: [{ function: { name: "app_action", arguments: { name: stop[1], action: "stop" } } }] }
+      ? { role: "assistant", content: "", tool_calls: calls }
       : { role: "assistant", content: last.role === "tool" ? "Done." : "Fake reply." };
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify({ message, models: [] }));

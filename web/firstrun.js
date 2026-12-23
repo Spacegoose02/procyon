@@ -146,7 +146,7 @@
           h("span", {}, "Create one at ", h("a", { href: "https://console.anthropic.com/settings/keys", target: "_blank", rel: "noopener" }, "console.anthropic.com"), ". Chats are sent to Anthropic.")));
         const show = () => { ollamaBox.classList.toggle("hidden", s.provider !== "ollama"); claudeBox.classList.toggle("hidden", s.provider !== "anthropic"); result.textContent = ""; };
         api("GET", "/ai/settings").then((cur) => {
-          s.provider = cur.provider || ""; s.ollamaUrl = cur.ollamaUrl || ""; s.ollamaModel = cur.ollamaModel || ""; s.anthropicModel = cur.anthropicModel || "";
+          s.provider = cur.provider || ""; s.ollamaUrl = cur.ollamaUrl || ""; s.ollamaModel = cur.ollamaModel || ""; s.anthropicModel = cur.anthropicModel || ""; s.ollamaContext = cur.ollamaContext || 0;
           url.value = s.ollamaUrl; if (cur.hasKey) key.placeholder = "Saved. Leave blank to keep it.";
           body.querySelectorAll('input[name="wiz-ai"]').forEach((r) => (r.checked = r.value === s.provider));
           show();

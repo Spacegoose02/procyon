@@ -51,6 +51,14 @@ Procyon runs as root, so the module guards what it touches (`internal/files/guar
 - Downloads are always sent as attachments with `Content-Security-Policy: sandbox`. An uploaded HTML file can't run
   scripts as the admin. Image previews are served inline only for raster image types.
 
+## Assistant tools
+
+The assistant can list folders (`files_list`), and after you approve each call read (`files_read`), edit (`files_edit`,
+replaces one exact piece of text), write, move, copy and delete files, create folders and set permissions. The rules
+above apply, and on top of them it can't read or copy Procyon's data folder, `/etc/procyon` or the password files
+`/etc/shadow` and `/etc/gshadow`. Reading asks first because files can hold passwords, and with Claude as the model
+their contents leave the server.
+
 ## API
 
 All endpoints require the session cookie. Write requests also need the `X-Procyon: 1` header.
