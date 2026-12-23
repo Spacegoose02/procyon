@@ -1,6 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-23 (Assistant: relevant tools only, installs and edits apps, Files and Terminal tools, one approval per action, action log; before that, backups survive a restart, one slow install no longer blocks others, the mover waits for a long parity sync; before that, Assistant fixes: whole store, hidden passwords, no stuck chats; before that, CPU and memory limits per app; before that, App Updates status badges stay on one line; before that, v0.5.3 released: App data (Tidy up into one folder, folder owners, access for server users), Network shares for SMB and NFS, a folder picker and copy buttons on Shares, Stop and Restart on partly running and crash-looping apps, and Check for updates on the dashboard and app cards with the version change)_
+_Last updated: 2026-12-23 (Assistant: relevant tools only, installs and edits apps, Files and Terminal tools, one approval per action, action log; before that, browser tests in CI; before that, backups survive a restart, one slow install no longer blocks others, the mover waits for a long parity sync; before that, Assistant fixes: whole store, hidden passwords, no stuck chats; before that, CPU and memory limits per app; before that, App Updates status badges stay on one line; before that, v0.5.3 released: App data (Tidy up into one folder, folder owners, access for server users), Network shares for SMB and NFS, a folder picker and copy buttons on Shares, Stop and Restart on partly running and crash-looping apps, and Check for updates on the dashboard and app cards with the version change)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next.
 
@@ -32,6 +32,9 @@ started again and the run is logged as failed), a slow install no longer holds u
 draws over the page you moved on to, and a parity sync that takes days no longer blocks the mover's turn or disk health
 checks. Checked with a kill in the middle of a backup and with slow installs against a fake docker; the storage part is
 unit-tested only.
+
+CI now also opens the web UI in Chromium: every page on a desktop and a phone, installing an app, and the Assistant's
+approvals (see [TESTING](TESTING.md)).
 
 **Shipped since v0.2.1** (in v0.3.0, v0.4.0, v0.4.1, v0.5.0, v0.5.1, v0.5.2 and v0.5.3):
 - AI setup moved into Settings, with a Test connection button (PR 18).
