@@ -202,6 +202,7 @@ func serve() {
 	appData.Busy = bulkMod.Busy
 	appData.Notify = mon
 	mgr.NewFolders = appData.NewFolders
+	appData.Recover(context.Background()) // finish what a restart interrupted
 	go appData.Run(context.Background())
 	srv.Modules = append(srv.Modules, appData)
 	// Open Procyon's port before anything else uses it. If it's taken (CasaOS
@@ -232,6 +233,7 @@ func serve() {
 	srv.Modules = append(srv.Modules, vmMod)
 	upsMod := upsModule(*data, stor.PoolPath, mon)
 	upsMod.Flush = func() { mon.Flush(); notifier.Drain(10 * time.Second) } // "shutting down" goes out first
+	go upsMod.Resume(context.Background()) // apps a UPS shutdown stopped
 	go upsMod.RunLoop(context.Background())
 	srv.Modules = append(srv.Modules, upsMod, notifier)
 	plug := plugins.New(*data, func() string { return cfg.Get().AppDataRoot })

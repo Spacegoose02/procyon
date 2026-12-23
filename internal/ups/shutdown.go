@@ -70,16 +70,7 @@ func (m *Module) shutdownServer(reason string, r Rules) {
 	}
 
 	m.setStep("Stopping containers")
-	if out, err := m.Run(ctx, "docker", "ps", "-q"); err == nil {
-		if ids := strings.Fields(string(out)); len(ids) > 0 {
-			args := append([]string{"stop", "-t", fmt.Sprint(r.ContainerTimeout)}, ids...)
-			sctx, cancel := context.WithTimeout(ctx, time.Duration(r.ContainerTimeout+60)*time.Second)
-			if _, err := m.Run(sctx, "docker", args...); err != nil {
-				m.notify("warn", "Power: some containers didn't stop cleanly: "+err.Error())
-			}
-			cancel()
-		}
-	}
+	m.stopContainers(ctx, r.ContainerTimeout)
 
 	m.setStep("Stopping file sharing and the storage pool")
 	for _, svc := range []string{"smbd.service", "nmbd.service"} {

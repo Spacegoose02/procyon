@@ -66,6 +66,7 @@ type Module struct {
 
 	hist *History
 
+	stopMu      sync.Mutex // held while containers are stopped or started and stopped.json changes
 	mu          sync.Mutex
 	settings    Settings
 	status      *Status
