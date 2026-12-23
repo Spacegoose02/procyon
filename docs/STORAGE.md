@@ -131,7 +131,7 @@ with their output. Restoring a failed disk is not in the UI yet: replace the dis
 **Files Procyon writes:**
 
 - `/etc/fstab`: one `# procyon` line per member (`nofail`) and one for the mergerfs pool, like
-  `/mnt/disk1:/mnt/disk2 /mnt/user fuse.mergerfs defaults,allow_other,cache.files=off,dropcacheonclose=true,moveonenospc=true,category.create=pfrd,minfreespace=20G,fsname=procyon-pool,nofail 0 0 # procyon`
+  `/mnt/disk1:/mnt/disk2 /mnt/user fuse.mergerfs defaults,allow_other,cache.files=off,dropcacheonclose=true,moveonenospc=true,category.create=pfrd,minfreespace=20G,fsname=procyon-pool,x-systemd.wanted-by=local-fs.target 0 0 # procyon`
 - `/etc/snapraid.conf`: written from the pool. A config Procyon didn't write is kept once as `snapraid.conf.pre-procyon`.
   Content files go on the system disk (`/var/lib/procyon/snapraid/`) and the first three data disks.
 - `/etc/fstab` with a cache: the cache partition's line (`/mnt/cache`), `/mnt/user` with the cache first and `category.create=ff`,

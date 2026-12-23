@@ -359,6 +359,95 @@
     }, "Add to pool");
   }
 
+  // ---------- rebuild a failed disk ----------
+  const when = (t) => new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+
+  // needsRebuild: the disk is gone, or it's about to be.
+  const needsRebuild = (pool, ms) => pool.parity.length && !(pool.rebuild && pool.rebuild.disk !== ms.name)
+    && (ms.missing || !ms.mounted || (ms.health && ms.health.status === "failing"));
+
+  // misfit says why a partition can't replace the disk (the server checks too).
+  function misfit(pool, ms, c) {
+    if (ms.role === "parity") return pool.data.some((d) => d.size > c.size) ? "too small" : "";
+    if (c.size < ms.size * 0.99) return "too small";
+    return pool.parity.some((p) => c.size > p.size) ? "bigger than the parity disk" : "";
+  }
+
+  function rebuildDialog(pool, ms, reload) {
+    const h = P.h;
+    const parity = ms.role === "parity";
+    const fits = pool.candidates.filter((c) => !misfit(pool, ms, c));
+    if (!fits.length) {
+      const want = parity ? "at least as big as the biggest data disk" : `at least ${size(ms.size)}, and no bigger than the parity disk`;
+      dialog(`Rebuild ${ms.name}`, () => [
+        h("p", { style: "margin:0" }, `Connect a replacement disk (${want}), format it on the `, h("a", { href: "#/storage/disks" }, "Disks tab"), ", then come back here."),
+        pool.unformatted.length ? h("div", { class: "hint" }, `Not formatted yet: ${pool.unformatted.join(", ")}.`) : null,
+        pool.candidates.length ? h("div", { class: "hint" }, "Can't be used: " + pool.candidates.map((c) => `${c.name} (${size(c.size)}, ${misfit(pool, ms, c)})`).join(", ") + ".") : null,
+      ].filter(Boolean), null);
+      return;
+    }
+    const req = { disk: ms.name, partition: fits[0].name, readOnly: !parity };
+    const synced = pool.syncedAt ? when(pool.syncedAt) : "";
+    const hoursLeft = Math.max(1, Math.round(ms.size / 150e6 / 3600));
+    dialog(`Rebuild ${ms.name}`, () => [
+      h("p", { style: "margin:0" }, parity
+        ? "Computes parity again from every data disk onto a new disk. Your files aren't touched, but they aren't protected until it finishes."
+        : `Computes the files of ${ms.name} again from parity and the other disks, and writes them to a new disk that takes its place.`),
+      parity ? null : h("div", { class: "st-banner", style: "margin:0" }, synced
+        ? `${ms.name} comes back as it was at the last parity sync, ${synced}. Files added or changed on it since then are not in parity.`
+        : "Parity has no finished sync on record, so there may be nothing to rebuild from."),
+      !ms.missing && !ms.mounted ? h("div", { class: "hint" }, `${ms.name} is connected but not mounted. Try restarting the server first: if it comes back, you don't need this.`) : null,
+      ms.missing ? h("div", { class: "hint" }, "If the disk might only be unplugged, check its cables first. Reconnecting it is quicker and loses nothing.") : null,
+      !ms.missing ? h("div", { class: "hint" }, `The current ${ms.name} (${ms.device}) is taken out of the pool and not erased.`) : null,
+      !parity && pool.forceEmpty ? h("div", { class: "st-danger" }, "Another disk was removed and parity hasn't been synced since. Files that shared parity with it may not be recoverable.") : null,
+      field("Replacement disk", h("select", { onchange: (e) => (req.partition = e.target.value) }, pool.candidates.map((c) => {
+        const why = misfit(pool, ms, c);
+        return h("option", { value: c.name, disabled: !!why, selected: c.name === req.partition }, `${c.name} · ${c.label || "no label"} · ${c.fstype} · ${size(c.size)}${why ? " · " + why : ""}`);
+      })), "It must be empty. Format it on the Disks tab first if it isn't."),
+      parity ? null : h("label", { class: "st-chk hint", style: "align-items:flex-start" }, h("input", { type: "checkbox", checked: true, onchange: (e) => (req.readOnly = e.target.checked) }),
+        h("span", {}, "Protect the other data disks while it runs (recommended). ",
+          pool.cache ? "New files go to the cache only, and files on the data disks can't be deleted or renamed." : `Apps can read ${pool.path} but can't add, delete or rename files in it.`,
+          " Files deleted during a rebuild can make others unrecoverable.")),
+      h("div", { class: "hint" }, `Takes roughly ${hoursLeft} hour${hoursLeft > 1 ? "s" : ""} for a full disk of this size, in the background. If the server restarts, you can resume it here.`),
+    ].filter(Boolean), async () => {
+      await P.api("POST", "/storage/rebuild", req);
+      P.toast(`Rebuilding ${ms.name} onto ${req.partition}`); reload();
+    }, "Start rebuild", { busy: "Preparing…" });
+  }
+
+  // rebuildBox shows a rebuild that runs, stopped or needs a decision.
+  function rebuildBox(pool, reload) {
+    const h = P.h;
+    const r = pool.rebuild;
+    const post = (path, msg, ask) => async (e) => {
+      if (ask && !confirm(ask)) return;
+      e.target.disabled = true;
+      try { await P.api("POST", "/storage/rebuild/" + path); P.toast(msg); } catch (ex) { P.toast(ex.message, true); }
+      reload();
+    };
+    const job = pool.job && pool.job.kind === "rebuild" ? pool.job : null;
+    if (job) {
+      const pct = job.percent || 0;
+      return h("div", { class: "stat", style: "margin-bottom:16px" },
+        h("div", { class: "k" }, `Rebuilding ${r.disk}`),
+        h("div", { class: "v" }, `${pct}%`),
+        h("div", { class: "bar" }, h("i", { style: `width:${pct}%` })),
+        h("div", { class: "hint", style: "margin-top:8px" }, [`Started ${ago(job.started)}`, job.eta ? `about ${job.eta} (hours:minutes) left` : "", r.role === "parity" ? "" : `${r.disk} joins the pool when it's done`].filter(Boolean).join(" · ")),
+        r.readOnly ? h("div", { class: "hint" }, "Files on the other data disks can't be deleted or renamed until then.") : null);
+    }
+    const last = r.last;
+    const lost = last && last.lost;
+    return h("div", { class: "st-danger", style: "margin-bottom:16px;gap:8px" },
+      h("b", {}, lost ? `${r.disk} is only partly rebuilt` : last ? `The rebuild of ${r.disk} failed` : `The rebuild of ${r.disk} was interrupted`),
+      h("div", {}, last ? last.summary : "The server or Procyon restarted before it finished. What was already rebuilt is kept."),
+      h("div", {}, `Until this is settled, ${r.disk} is not in the pool and parity syncs wait, so nothing more is lost.`),
+      last && last.output ? h("details", {}, h("summary", { style: "cursor:pointer" }, "Details"), h("pre", { class: "mono", style: "white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;margin:8px 0 0" }, last.output)) : null,
+      h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
+        h("button", { class: "btn sm primary", disabled: !!pool.job, onclick: post("resume", "The rebuild continues") }, lost || last ? "Try again" : "Resume"),
+        lost && r.role !== "parity" ? h("button", { class: "btn sm danger", disabled: !!pool.job, onclick: post("accept", `${r.disk} is in the pool`,
+          `Put ${r.disk} in the pool without the ${last.lost} file${last.lost > 1 ? "s" : ""} that couldn't be recovered? After the next parity sync they can't be recovered any more.`) }, "Keep what was recovered") : null));
+  }
+
   function settingsBox(pool, reload) {
     const h = P.h;
     const s = { ...pool.settings };
@@ -467,19 +556,30 @@
     const prot = pool.parity.length ? `${pool.parity.length} parity disk${pool.parity.length > 1 ? "s" : ""}` : "None";
     const stat = (k, v, sub, cls) => h("div", { class: "stat" }, h("div", { class: "k" }, k), h("div", { class: "v " + (cls || "") }, v), sub ? h("div", { class: "hint" }, sub) : null);
     const ls = pool.lastSync;
+    const syncing = pool.job && (pool.job.kind === "sync" || pool.job.kind === "scrub");
     parts.push(h("div", { class: "stats" },
       h("div", { class: "stat" }, h("div", { class: "k" }, "Pool"),
         h("div", { class: "v" }, u ? `${size(u.avail)} free` : pool.data.length || (pool.system && pool.system.inPool) ? "Not mounted" : "Empty"),
         h("div", { class: "hint" }, u ? `${size(u.used)} used of ${size(u.size)} · ` : "", h("code", {}, pool.path)),
         u ? h("div", { class: "bar" }, h("i", { style: `width:${(u.used / u.size * 100).toFixed(1)}%` })) : null),
       stat("Protection", prot, pool.parity.length ? "SnapRAID: one disk per parity can fail and be rebuilt" : "Add a parity disk to survive a disk failure"),
-      stat("Last parity sync", pool.job && pool.job.kind !== "move" ? `${pool.job.kind === "sync" ? "Syncing" : "Scrubbing"}…` : ls ? runText(ls) : "Never",
-        pool.job && pool.job.kind !== "move" ? "started " + ago(pool.job.started) : ls ? `${ago(ls.started)}${ls.summary ? " · " + ls.summary : ""}` : (pool.parity.length ? "Runs on the schedule below" : ""))));
+      stat("Last parity sync", syncing ? `${pool.job.kind === "sync" ? "Syncing" : "Scrubbing"}…` : ls ? runText(ls) : "Never",
+        syncing ? "started " + ago(pool.job.started) : ls ? `${ago(ls.started)}${ls.summary ? " · " + ls.summary : ""}` : (pool.parity.length ? "Runs on the schedule below" : ""))));
+    if (pool.rebuild) parts.push(rebuildBox(pool, reload));
+    else {
+      const gone = [...pool.data, ...pool.parity].filter((ms) => ms.missing || !ms.mounted);
+      if (gone.length) parts.push(h("div", { class: "st-danger", style: "margin-bottom:16px" },
+        h("b", {}, `${gone.map((ms) => ms.name).join(" and ")} ${gone.length > 1 ? "are" : "is"} ${gone.every((ms) => ms.missing) ? "missing" : "not mounted"}`),
+        h("div", {}, pool.parity.length
+          ? "Check the cables and restart the server first. If the disk is dead, connect a new one and press Rebuild next to it. Parity syncs wait until then, so the way back stays open."
+          : "Check the cables and restart the server first. The pool has no parity disk, so if the disk is dead its files can only come from a backup.")));
+    }
     if (pool.forceEmpty) parts.push(h("div", { class: "st-banner" }, "A data disk was removed, so the next sync rebuilds parity for it. Run Sync now to get protected again sooner."));
 
     const memberRow = (ms) => {
       const health = ms.health;
-      const chips = [ms.missing ? h("span", { class: "st-chip bad" }, "Missing") : !ms.mounted ? h("span", { class: "st-chip warn" }, "Not mounted") : null,
+      const rebuilding = pool.rebuild && pool.rebuild.disk === ms.name;
+      const chips = [rebuilding ? h("span", { class: "st-chip warn" }, "Rebuilding") : null, ms.missing ? h("span", { class: "st-chip bad" }, "Missing") : !ms.mounted ? h("span", { class: "st-chip warn" }, "Not mounted") : null,
         health && health.temp ? h("span", { class: "st-chip " + tempClass(health.temp, "hdd") }, `${health.temp} °C`) : null,
         health ? h("span", { class: "st-chip " + (HEALTH[health.status] || HEALTH.unknown)[1] }, (HEALTH[health.status] || HEALTH.unknown)[0]) : null].filter(Boolean);
       const us = ms.usage;
@@ -489,8 +589,11 @@
         h("td", { style: "min-width:170px" }, us ? h("div", {}, h("div", { class: "hint" }, `${size(us.used)} of ${size(us.size)}`),
           h("div", { class: "bar" }, h("i", { style: `width:${(us.used / us.size * 100).toFixed(1)}%` }))) : h("span", { class: "hint" }, size(ms.size))),
         h("td", {}, h("div", { class: "st-chips", style: "margin:0" }, chips)),
-        h("td", { class: "act" }, h("button", { class: "btn sm danger", onclick: async (e) => {
-          const msg = ms.role === "parity"
+        h("td", { class: "act" }, needsRebuild(pool, ms) && !(rebuilding && !ms.missing) ? [h("button", { class: "btn sm primary", disabled: !!pool.job || !pool.snapraid, onclick: () => rebuildDialog(pool, ms, reload) }, "Rebuild"), " "] : null,
+          h("button", { class: "btn sm danger", disabled: rebuilding && !!pool.job, onclick: async (e) => {
+          const msg = rebuilding && ms.role === "data"
+            ? `Give up on rebuilding ${ms.name}? What was recovered stays on the new disk, but the rest can't be recovered after the next parity sync.`
+            : ms.role === "parity"
             ? `Remove ${ms.name}? The pool loses ${pool.parity.length > 1 ? "one level of" : "its"} parity protection.`
             : `Remove ${ms.name} from the pool? Its files stay on the disk but disappear from ${pool.path}.${pool.parity.length ? " Parity is rebuilt at the next sync." : ""}`;
           if (!confirm(msg)) return;
@@ -538,7 +641,7 @@
 
     cacheSection(pool, reload, parts);
 
-    const job = (kind, label) => h("button", { class: "btn sm", disabled: !!pool.job || !pool.snapraid || !pool.parity.length || !(pool.data.length || (pool.system && pool.system.inPool)), onclick: async (e) => {
+    const job = (kind, label) => h("button", { class: "btn sm", disabled: !!pool.job || !!pool.rebuild || !pool.snapraid || !pool.parity.length || !(pool.data.length || (pool.system && pool.system.inPool)), onclick: async (e) => {
       e.target.disabled = true;
       try { await P.api("POST", "/storage/parity/" + kind); P.toast(`Parity ${kind} started`); } catch (ex) { P.toast(ex.message, true); }
       reload();
@@ -552,14 +655,14 @@
         } }, "Status report"))));
     parts.push(table(pool.parity.map(memberRow), "No parity disk. Without one, a failed disk loses the files on it (the other disks are fine)."));
 
-    const runs = [["Last sync", pool.lastSync], ["Last scrub", pool.lastScrub], ["Last move", pool.lastMove]].filter(([, r]) => r);
+    const runs = [["Last sync", pool.lastSync], ["Last scrub", pool.lastScrub], ["Last move", pool.lastMove], ["Last rebuild", pool.rebuild ? null : pool.lastRebuild]].filter(([, r]) => r);
     if (runs.length) parts.push(h("div", { style: "display:grid;gap:8px;margin-bottom:20px" }, runs.map(([k, r]) => h("details", { class: "stat" },
       h("summary", { style: "cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, h("b", {}, k), h("span", { class: "st-chip " + runClass(r) }, runText(r)),
         h("span", { class: "hint" }, `${new Date(r.started).toLocaleString()}${r.auto ? " · scheduled" : ""}${r.summary ? " · " + r.summary : ""}`)),
       r.output ? h("pre", { class: "mono", style: "white-space:pre-wrap;max-height:300px;overflow:auto;margin:10px 0 0" }, r.output) : null))));
     parts.push(settingsBox(pool, reload));
     body.replaceChildren(...parts);
-    if (pool.job) setTimeout(() => { if (body.isConnected && location.hash.startsWith("#/storage/pool")) reload(); }, 10000);
+    if (pool.job) setTimeout(() => { if (body.isConnected && location.hash.startsWith("#/storage/pool")) reload(); }, pool.job.kind === "rebuild" ? 5000 : 10000);
   }
 
   // Other modules add tabs with P.storageTabs.push([id, label, fn(body, reload)]) (netmounts.js).

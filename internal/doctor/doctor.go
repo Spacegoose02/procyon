@@ -121,7 +121,13 @@ type PoolHealth struct {
 	Parity     bool // has parity disks
 	// LastSync is the last parity sync, nil if there never was one.
 	LastSync *Run
-	Running  bool // a sync, scrub or move is running now
+	Running  bool // a sync, scrub, move or rebuild is running now
+	// Missing are pool disks that aren't connected or mounted (disk2).
+	Missing []string
+	// Rebuild is the disk whose rebuild hasn't finished, if any, and
+	// RebuildNote why the last attempt stopped.
+	Rebuild     string
+	RebuildNote string
 }
 
 // Run is one finished job (parity sync, backup).
