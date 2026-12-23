@@ -43,7 +43,9 @@
 .st-kv div{background:var(--panel2);border-radius:10px;padding:10px 12px}.st-kv .k{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}.st-kv .v{font-size:17px;margin-top:2px}
 .st-kv .bad .v{color:var(--red)}
 .st-scroll{max-height:42vh;overflow:auto;border-radius:12px}
-@media(max-width:760px){.st-disk{grid-template-columns:1fr}.st-parts{grid-column:1}.st-acts{grid-auto-flow:column}.st-table .hide-sm{display:none}}
+@media(max-width:760px){.st-disk{grid-template-columns:1fr}.st-parts{grid-column:1}.st-acts{grid-auto-flow:column}.st-table .hide-sm{display:none}
+.st-pool,.st-pool tbody{display:block}.st-pool thead{display:none}.st-pool tr{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:12px;border-bottom:1px solid var(--line)}.st-pool tr:last-child{border-bottom:0}
+.st-pool td{border:0;padding:0}.st-pool td:nth-child(3){flex:1}.st-pool td:nth-child(4){flex-basis:100%}.st-pool td.act{flex-basis:100%;text-align:left}}
 `;
   document.head.append(Object.assign(document.createElement("style"), { textContent: css }));
 
@@ -520,7 +522,7 @@
     }
     const cu = c.usage, hl = c.health;
     const lm = pool.lastMove;
-    parts.push(h("table", { class: "st-table", style: "margin-bottom:20px" }, h("tbody", {}, h("tr", {},
+    parts.push(h("table", { class: "st-table st-pool", style: "margin-bottom:20px" }, h("tbody", {}, h("tr", {},
       h("td", {}, h("b", {}, "cache"), h("div", { class: "sub" }, c.path)),
       h("td", { class: "hide-sm" }, c.system ? h("div", {}, `Folder on ${pool.system ? pool.system.name : "the system disk"}`) : c.missing ? h("span", { class: "muted" }, "UUID " + c.uuid) : h("div", {}, `${c.device || ""} · ${c.model || c.label || ""}`),
         h("div", { class: "hint" }, moving ? "Mover running…" : lm ? `Mover ${lm.ok ? "ran" : lm.skipped ? "skipped" : "failed"} ${ago(lm.started)}${lm.summary ? " · " + lm.summary : ""}` : "Mover hasn't run yet")),
@@ -579,7 +581,7 @@
     const memberRow = (ms) => {
       const health = ms.health;
       const rebuilding = pool.rebuild && pool.rebuild.disk === ms.name;
-      const chips = [rebuilding ? h("span", { class: "st-chip warn" }, "Rebuilding") : null, ms.missing ? h("span", { class: "st-chip bad" }, "Missing") : !ms.mounted ? h("span", { class: "st-chip warn" }, "Not mounted") : null,
+      const chips = [rebuilding ? h("span", { class: "st-chip warn" }, pool.job ? "Rebuilding" : "Not rebuilt yet") : null, ms.missing ? h("span", { class: "st-chip bad" }, "Missing") : !ms.mounted ? h("span", { class: "st-chip warn" }, "Not mounted") : null,
         health && health.temp ? h("span", { class: "st-chip " + tempClass(health.temp, "hdd") }, `${health.temp} °C`) : null,
         health ? h("span", { class: "st-chip " + (HEALTH[health.status] || HEALTH.unknown)[1] }, (HEALTH[health.status] || HEALTH.unknown)[0]) : null].filter(Boolean);
       const us = ms.usage;
@@ -602,14 +604,14 @@
           reload();
         } }, "Remove")));
     };
-    const table = (rows, empty) => rows.length ? h("table", { class: "st-table", style: "margin-bottom:20px" },
+    const table = (rows, empty) => rows.length ? h("table", { class: "st-table st-pool", style: "margin-bottom:20px" },
       h("thead", {}, h("tr", {}, [["Disk"], ["Device", "hide-sm"], ["Space"], [""], ["", "act"]].map(([c, cls]) => h("th", { class: cls || "" }, c)))), h("tbody", {}, rows))
       : h("div", { class: "empty", style: "padding:20px;margin-bottom:20px" }, empty);
 
     if (pool.system) {
       const sd = pool.system, su = sd.usage, hl = sd.health;
       parts.push(h("div", { class: "head" }, h("h3", { style: "margin:0" }, "System disk")));
-      parts.push(h("table", { class: "st-table", style: "margin-bottom:20px" }, h("tbody", {}, h("tr", {},
+      parts.push(h("table", { class: "st-table st-pool", style: "margin-bottom:20px" }, h("tbody", {}, h("tr", {},
         h("td", {}, h("b", {}, sd.name), h("div", { class: "sub" }, "/")),
         h("td", { class: "hide-sm" }, h("div", {}, sd.model || size(sd.size)),
           h("div", { class: "hint" }, [["Docker", sd.docker], ["App data", sd.appBytes], sd.inPool ? ["Pool files", sd.poolBytes] : null].filter((x) => x && x[1] >= 0)
@@ -632,7 +634,7 @@
           : h("button", { class: "btn sm", disabled: !pool.mergerfs, onclick: () => systemDialog(pool, reload) }, "Use in pool"))))));
     }
     parts.push(h("div", { class: "head" }, h("h3", { style: "margin:0" }, "Data disks"),
-      h("button", { class: "btn primary", disabled: !pool.mergerfs, onclick: () => addDiskDialog(pool, reload) }, "Add disk")));
+      h("button", { class: "btn primary", disabled: !pool.mergerfs || !!pool.rebuild, onclick: () => addDiskDialog(pool, reload) }, "Add disk")));
     parts.push(pool.data.length || (pool.system && pool.system.inPool) ? (pool.data.length ? table(pool.data.map(memberRow), "") : h("div", { class: "empty", style: "padding:16px;margin-bottom:20px;text-align:left" },
         `The pool is the system disk's free space for now. Add more disks any time; they join ${pool.path} and their files show up there.`))
       : h("div", { class: "empty", style: "padding:20px;margin-bottom:20px;text-align:left;display:grid;gap:10px" },
