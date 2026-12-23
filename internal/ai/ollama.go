@@ -14,9 +14,11 @@ import (
 
 // Ollama talks to a local Ollama server's /api/chat endpoint.
 type Ollama struct {
-	URL    string // default http://127.0.0.1:11434
-	Model  string
-	Client *http.Client
+	URL   string // default http://127.0.0.1:11434
+	Model string
+	// Context is the context size in tokens to ask for; 0 means the default.
+	Context int
+	Client  *http.Client
 }
 
 // DefaultOllamaURL is where the Ollama store app listens on the host.
@@ -50,8 +52,13 @@ func (o *Ollama) Chat(ctx context.Context, system string, tools []Tool, msgs []M
 	if o.Model == "" {
 		return Message{}, errors.New("no Ollama model chosen; pick one in the assistant settings")
 	}
+	var defs []map[string]any
+	for _, t := range tools {
+		defs = append(defs, map[string]any{"type": "function", "function": map[string]any{
+			"name": t.Name, "description": t.Description, "parameters": schemaOf(t)}})
+	}
 	om := []ollamaMsg{{Role: "system", Content: system}}
-	for _, m := range msgs {
+	for _, m := range fit(msgs, o.promptBytes()-len(system)-defsSize(defs)) {
 		switch m.Role {
 		case "user":
 			om = append(om, ollamaMsg{Role: "user", Content: m.Text})
@@ -69,12 +76,8 @@ func (o *Ollama) Chat(ctx context.Context, system string, tools []Tool, msgs []M
 			}
 		}
 	}
-	var defs []map[string]any
-	for _, t := range tools {
-		defs = append(defs, map[string]any{"type": "function", "function": map[string]any{
-			"name": t.Name, "description": t.Description, "parameters": schemaOf(t)}})
-	}
-	body := map[string]any{"model": o.Model, "messages": om, "stream": false}
+	body := map[string]any{"model": o.Model, "messages": om, "stream": false,
+		"options": map[string]any{"num_ctx": o.context()}}
 	if len(defs) > 0 {
 		body["tools"] = defs
 	}

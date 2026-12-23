@@ -23,6 +23,8 @@ docs**) and **Settings → Help**; the address is `DOCS_URL` in `web/app.js` (al
 New users start at [GETTING-STARTED](GETTING-STARTED.md).
 
 **On main, not yet released** (one line each, newest first):
+- The Assistant sends only the relevant tools with each question, installs and edits apps on the server, has Files and
+  Terminal tools, asks approval per action with a preview, and keeps an action log at `#/ai-log` (see [AI](AI.md)).
 - Disk rebuilds: **Rebuild** on the Pool tab recomputes a dead data or parity disk onto a new one, and syncs wait while a
   pool disk is missing. The pool's fstab lines no longer use `nofail`, which mergerfs 2.33 refused (see [STORAGE](STORAGE.md)).
 - Browser tests in CI (see [TESTING](TESTING.md)).
@@ -83,6 +85,9 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 17. Network shares on a real server: mount a share from a Synology or TrueNAS over SMB (with a login) and NFS, reboot
    with the NAS off and check Monitoring logs the failure and the share mounts within 5 minutes of the NAS coming back.
    Check Find servers lists the NAS (see [NETMOUNTS](NETMOUNTS.md)).
+18. Try the assistant on a real server with a real local model (`qwen3` 8B or larger): ask it to install an app, change a
+   port and find a crash, watch `ollama ps` for the 16K context and whether it stays on the GPU, and see if it calls
+   `find_tools` when it should. Questions it lacks a tool for belong in `internal/ai/select_test.go`.
 
 ## Known limitations and decisions
 

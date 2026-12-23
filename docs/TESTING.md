@@ -71,7 +71,7 @@ checked. Update the row when you test something on real hardware.
 | Dashboard layouts: move, resize, hide widgets; Compact, Comfy, TV mode; sidebar or top bar | [LAYOUT](LAYOUT.md) | Drag, resize, hide, reload and the phone layout checked in headless Chromium (mouse and touch emulation); not yet on a real phone or TV |
 | Migrate from CasaOS | [MIGRATE](MIGRATE.md) | Pull failures and retry tested with a fake docker CLI; `$AppID`/`$PUID`/`$PGID`/`$TZ` filled in and apps named by title, after a real Big Bear Immich migration lost its data paths |
 | Registry logins | [REGISTRIES](REGISTRIES.md) | Validation and the `docker login` call tested with a fake docker CLI; not yet against a real private registry |
-| AI assistant | [AI](AI.md) | Ollama or Claude. Every module registers tools |
+| AI assistant | [AI](AI.md) | Ollama or Claude. Every module registers tools. Installing, editing, approving one by one and the log were clicked through against real Docker with a scripted stand-in for Ollama. Tool selection is tested with the real tool list. Not yet tried with a real local model (the sandbox can't reach ollama.com) |
 | Welcome wizard (server name, timezone, network check, storage, AI, starter apps) | [WELCOME](WELCOME.md) | Hostname and timezone changes run `hostnamectl`/`timedatectl`; checked in a sandbox without systemd, not yet on a real server |
 | Phone layout and installable app (PWA) | [MOBILE](MOBILE.md) | Every page checked at 390×844 in headless Chromium with no sideways scroll; not yet on a real phone. Full install on Android needs HTTPS |
 | Monitoring, events and alerts | [MONITORING](MONITORING.md) | NVIDIA and AMD GPU readers are unit-tested only |
