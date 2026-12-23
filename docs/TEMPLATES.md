@@ -41,4 +41,6 @@ templates live in `internal/store/templates/`. In v0.2, the community store will
 | `ports[].desc`, `volumes[].desc`, `env[].desc` | Help text, shown as a tooltip in the form |
 | `env[].secret` | The value is shown as a password field |
 | `compose` | Raw compose YAML for a multi-container app. When it's set, `image`, `ports`, `volumes`, `env`, `devices`, `gpu` and `network` are ignored. Use absolute host paths or `{{APPDATA}}`, and only prebuilt images |
+| `limits` | `{"cpus": 1.5, "memoryMiB": 512}`. Most templates should leave it out and let users decide. See [LIMITS.md](LIMITS.md) |
+| `serviceLimits` | The same per service for a `compose` app: `{"db": {"memoryMiB": 1024}}` |
 | `widget` | Dashboard widget. See [WIDGETS.md](WIDGETS.md) |

@@ -46,7 +46,8 @@ cookie. Every non-GET request, including those four public ones, requires the `X
 | GET | /api/apps/{name}/logs | last 300 lines |
 | GET | /api/apps/{name}/compose | generated YAML |
 | GET | /api/templates | store templates with placeholders filled |
-| GET | /api/system | memory, disks, load, uptime, GPU |
+| POST | /api/compose/services | services and limits in a compose text, see [LIMITS.md](LIMITS.md) |
+| GET | /api/system | CPU count, memory, disks, load, uptime, GPU |
 | GET/PUT | /api/settings | app data root, timezone |
 | POST | /api/password | `{current,next}` |
 | GET | /api/logs/{sources,read,stream,download,problems} | server and container logs, see [LOGS.md](LOGS.md) |

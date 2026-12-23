@@ -45,8 +45,8 @@ so a restart loses at most 5 minutes. It is a few hundred KB. No database is nee
 `/var/lib/procyon/monitor/events.json.gz` keeps the last 1,000 events:
 
 - Alerts firing (warning) and resolving (info)
-- Containers starting, stopping, exiting with a non-zero code (warning), running out of memory (error) and
-  turning unhealthy (warning), from `docker events`
+- Containers starting, stopping, exiting with a non-zero code (warning), running out of memory (error; see
+  [LIMITS](LIMITS.md) for memory limits) and turning unhealthy (warning), from `docker events`
 - Procyon starting
 - Backups and restores finishing, failing or finishing with warnings (see [BACKUPS](BACKUPS.md))
 - Disk health changes from S.M.A.R.T., and parity sync, scrub and mover results (see [STORAGE](STORAGE.md))

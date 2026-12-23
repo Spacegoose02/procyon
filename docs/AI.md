@@ -40,7 +40,7 @@ browser (web/ai.js)  --POST /api/ai/chat {messages, decisions}-->  internal/ai  
   `main.go` from the fun module's settings), so the assistant answers to that name.
 - The browser keeps the conversation (sessionStorage) and sends it each time, so the server holds no chat state.
 - **Read-only tools** (list apps, read logs, search the store, system info) run straight away.
-- **Tools with `Confirm: true`** (start/stop/restart/update/remove) stop the loop and come back as `pending`.
+- **Tools with `Confirm: true`** (start/stop/restart/update/remove, CPU and memory limits) stop the loop and come back as `pending`.
   The UI shows an Approve/Decline card; the answer is sent as `decisions` and only then does the tool run. The card
   is still there after visiting another page or reloading. Typing a message instead declines the waiting calls.
 - **Every tool call gets a result.** Models reject a conversation with an unanswered call, so `settle` in `module.go`

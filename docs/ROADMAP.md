@@ -116,11 +116,12 @@ Each step ships something usable on its own.
   update backup sources and shares that name a moved folder, and a tidy-up for folders outside the app data folders.
 
 ## Later
-- Container resource limits and health in the UI.
+- Container health in the UI.
 - Reverse proxy follow-ups: wildcard certificates, more DNS providers than Cloudflare, and an optional Procyon login
   in front of apps (forward auth).
 
 ## Done
+- CPU and memory limits per app, and per service in multi-container apps (see [LIMITS](LIMITS.md)).
 - Doctor: one health page with checks across the server, Fix buttons and Diagnose with the assistant
   (see [DOCTOR](DOCTOR.md)). Findings can be snoozed or ignored (done). Next: more fixes (mount the pool, free a port) and notifications outside Procyon.
 - Reverse proxy with automatic HTTPS: per-app hostnames, Let's Encrypt (HTTP, TLS-ALPN and Cloudflare DNS
