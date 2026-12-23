@@ -110,6 +110,10 @@ Each step ships something usable on its own.
   an explicit "start after" setting per app for references Procyon can't see, and waiting for a dependency's health
   check before starting the next app.
 
+## AI agents (done)
+- An MCP server with access tokens, read-only by default, so Claude Code and other agents can use the Assistant's tools
+  (see [MCP](MCP.md)). Next: choosing which features a token can use.
+
 ## App data (done)
 - One app data folder for all apps (tidy-up with a preview, health check and rollback), folder owners that match the
   container's user, and access for server users through inherited ACLs (see [APPDATA](APPDATA.md)). Next: offer to
@@ -124,6 +128,9 @@ Each step ships something usable on its own.
 - One-time setup code: a new server can only be claimed by someone who can read its installer output or console
   (see [SECURITY](SECURITY.md#the-setup-code)).
 - CPU and memory limits per app, and per service in multi-container apps (see [LIMITS](LIMITS.md)).
+- **Assistant that does the work:** it installs and edits apps itself, works with files and runs commands, each action
+  approved on its own with a preview, and logged (see [AI](AI.md)). Only the relevant tools go to the model, so small
+  local models keep up.
 - Doctor: one health page with checks across the server, Fix buttons and Diagnose with the assistant
   (see [DOCTOR](DOCTOR.md)). Findings can be snoozed or ignored (done). Next: more fixes (mount the pool, free a port) and notifications outside Procyon.
 - Reverse proxy with automatic HTTPS: per-app hostnames, Let's Encrypt (HTTP, TLS-ALPN and Cloudflare DNS

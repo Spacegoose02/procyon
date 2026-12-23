@@ -167,7 +167,7 @@ func TestGetAppHidesStackSecrets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, _ := mod.runCall(context.Background(), Call{ID: "1", Name: "get_app", Input: json.RawMessage(`{"name":"db"}`)}, nil)
+	r, _ := mod.CallTool(context.Background(), "test", "get_app", json.RawMessage(`{"name":"db"}`))
 	if r.IsError || strings.Contains(r.Output, "hunter22") || !strings.Contains(r.Output, "postgres") {
 		t.Fatalf("got %+v", r)
 	}

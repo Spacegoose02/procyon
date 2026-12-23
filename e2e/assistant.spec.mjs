@@ -36,6 +36,26 @@ test("a message instead of an approval declines it", async ({ page }) => {
   expect(await state(page)).toBe("running");
 });
 
+test("actions are approved one at a time and logged", async ({ page }) => {
+  await say(page, "stop demo twice");
+  const calls = page.locator(".ai-call");
+  await expect(calls).toHaveCount(2);
+  await expect(calls.first()).toContainText("Run as root on the server:");
+  await calls.nth(1).getByRole("button", { name: "Approve" }).click();
+  await expect(calls).toHaveCount(1);
+  expect(await state(page)).not.toBe("running");
+  await page.reload();
+  await expect(calls).toHaveCount(1);
+  await expect(calls).toContainText("terminal_run");
+  await calls.getByRole("button", { name: "Decline" }).click();
+  await expect(page.locator(".ai-log")).toContainText("Declined terminal_run");
+  await expect(page.locator(".ai-log")).toContainText("Done.");
+  await go(page, "#/ai-log");
+  await expect(heading(page)).toHaveText("Action log");
+  await expect(page.locator(".ai-entry").nth(0)).toContainText("terminal_runecho helloDeclined");
+  await expect(page.locator(".ai-entry").nth(1)).toContainText("app_actiondemoDone");
+});
+
 test("a reply that comes in after leaving shows up on return", async ({ page }) => {
   let release;
   const gate = new Promise((ok) => { release = ok; });

@@ -31,6 +31,12 @@ xterm.js ──websocket /api/terminal/ws?kind=…──▶ internal/terminal �
   At most 32 sessions can be open at once.
 - Saved hosts are stored in `/var/lib/procyon/ssh/hosts.json` (mode 0600). SSH known hosts are root's usual `~/.ssh/known_hosts`.
 
+## Assistant tool
+
+`terminal_run` lets the assistant run one command as root on the server, or inside an app's container. You see the exact
+command and approve each one. It has no keyboard input, stops after 60 seconds (10 minutes at most) with everything it
+started, and returns the last 10 KB of output. A command stopped inside a container may keep running there.
+
 ## Security
 
 - The websocket requires the login cookie, and its `Origin` must match the Host header. Apps on other ports of the same

@@ -115,6 +115,7 @@ fresh server has **Restore a configuration backup** (enter the setup code first)
 - `/etc/procyon/procyon.env`, for reference only (the new server keeps its own port and paths)
 
 Not included: app data folders (`/srv/appdata`, media, …), which is what Backups is for, plus caches (store, restic),
+AI agents' access tokens,
 backup run logs, this server's metrics history and events, and transient files such as an unconfirmed server IP change. **Keep the file private**: it holds password hashes and an SSH key.
 
 Restoring validates the whole archive first (only regular files, no absolute or `..` paths, size limits, format version),
