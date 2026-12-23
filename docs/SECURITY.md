@@ -43,7 +43,7 @@ the network. It also stops a web page that reaches the server through DNS rebind
 
 | Desktop | Phone |
 |---|---|
-| ![First-run setup with the setup code](screenshots/01-first-run-setup.png) | ![The same on a phone](screenshots/132-phone-first-run-setup.png) |
+| ![First-run setup with the setup code](screenshots/01-first-run-setup.png) | ![The same on a phone](screenshots/135-phone-first-run-setup.png) |
 
 - **Where to find it:** at the end of the installer's output (`install.sh`, `proxmox.sh` and the ISO's first boot), above the
   login prompt on the server's own screen, or with `sudo procyon setup-code` (`-data` points it at another state folder).

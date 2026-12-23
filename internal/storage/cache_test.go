@@ -53,7 +53,7 @@ func TestCacheDisk(t *testing.T) {
 	for _, want := range []string{
 		"UUID=uuid-ssd " + cache + " ",
 		cache + "=RW,20G:" + disk1 + " " + m.PoolPath + " fuse.mergerfs defaults,allow_other,cache.files=off,dropcacheonclose=true,moveonenospc=true,category.create=ff,",
-		disk1 + " " + m.ArrayPath + " fuse.mergerfs defaults,allow_other,cache.files=off,dropcacheonclose=true,moveonenospc=true,category.create=pfrd,minfreespace=20G,fsname=procyon-array,nofail",
+		disk1 + " " + m.ArrayPath + " fuse.mergerfs defaults,allow_other,cache.files=off,dropcacheonclose=true,moveonenospc=true,category.create=pfrd,minfreespace=20G,fsname=procyon-array,x-systemd.wanted-by=local-fs.target",
 	} {
 		if !strings.Contains(string(fs), want) {
 			t.Errorf("fstab lacks %q:\n%s", want, fs)

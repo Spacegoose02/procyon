@@ -574,3 +574,31 @@ func TestDismissHTTP(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestPoolRebuildChecks(t *testing.T) {
+	m := &Module{}
+	p := &PoolHealth{Configured: true, Mounted: true, Path: "/mnt/user", Parity: true, Missing: []string{"disk2"}}
+	m.Pool = func(context.Context) (*PoolHealth, error) { return p, nil }
+	find := func(id string) *Result {
+		for _, r := range m.checkPool(context.Background()) {
+			if r.ID == id {
+				return &r
+			}
+		}
+		return nil
+	}
+	if r := find("pool-disks"); r == nil || r.Status != Fail || !strings.Contains(r.Summary, "disk2") {
+		t.Errorf("missing disk: %+v", r)
+	}
+	if r := find("parity"); r == nil || r.Fix != nil {
+		t.Errorf("a sync is offered with a disk missing: %+v", r)
+	}
+	p.Missing, p.Rebuild = nil, "disk2"
+	if r := find("pool-rebuild"); r == nil || r.Status != Fail {
+		t.Errorf("stopped rebuild: %+v", r)
+	}
+	p.Running = true
+	if r := find("pool-rebuild"); r != nil {
+		t.Errorf("a running rebuild is reported: %+v", r)
+	}
+}

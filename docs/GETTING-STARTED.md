@@ -59,7 +59,8 @@ Tip: reserve the server's address in your router so it doesn't change.
 ## 4. Set up storage (optional)
 
 If the server has extra disks, open **Storage** to check their health, format new ones, and join them into one pool at
-`/mnt/user` with optional parity and a cache, like Unraid. The system disk is never formatted. See [Storage](STORAGE.md).
+`/mnt/user` with optional parity and a cache, like Unraid. With parity, a disk that dies can be
+[rebuilt onto a new one](STORAGE.md#rebuilding-a-failed-disk). The system disk is never formatted. See [Storage](STORAGE.md).
 You can skip this and keep everything on the system disk to start.
 
 ## 5. Install apps

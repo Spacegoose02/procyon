@@ -37,6 +37,7 @@ On a phone the cards stack (see [MOBILE](MOBILE.md)):
 | Storage | Disk space | a filesystem is 85% full (warning) or 95% (problem) | On the filesystem with Docker's data root: remove unused image layers (`docker image prune --force`, dangling layers only, apps and data untouched). App Updates also removes unused images weekly and after updates ([UPDATES](UPDATES.md#image-cleanup)) |
 | Storage | App data folders | some apps keep data outside the current app data folder, such as CasaOS's `/DATA/AppData` (a note) | Link to Settings → App data → Tidy up |
 | Storage | Disk health | S.M.A.R.T. says warning or failing; an HDD at 50 °C (60 °C problem) or an SSD at 70 °C. A note when no disk reports S.M.A.R.T. | |
+| Storage | Pool disks and rebuilds | a pool disk isn't connected or mounted; a disk rebuild stopped before it finished | Link to the Pool tab ([rebuilding](STORAGE.md#rebuilding-a-failed-disk)) |
 | Storage | Pool and parity | the pool has data disks but isn't mounted; parity never synced, last sync failed, or older than 8 days | Sync parity now |
 | Backups | Backups | no backup jobs (warning), restic missing, a job's last run failed, warned or was canceled | Run backup now |
 | Power | UPS | a UPS is set up and Procyon can't read it, or it's on battery | |
