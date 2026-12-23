@@ -213,3 +213,22 @@ func TestCatalogThemes(t *testing.T) {
 		t.Fatalf("bundles = %+v", b)
 	}
 }
+
+func TestParseComposeKeepsLimits(t *testing.T) {
+	for _, src := range []string{
+		"services:\n  a:\n    image: busybox\n    cpus: 1.5\n    mem_limit: 1g\n",
+		"services:\n  a:\n    image: busybox\n    deploy: {resources: {limits: {cpus: '1.5', memory: 1024M}}}\n",
+	} {
+		tp, err := ParseCompose([]byte(src), "a")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tp.IsStack() || tp.Limits == nil || tp.Limits.CPUs != 1.5 || tp.Limits.MemoryMiB != 1024 {
+			t.Errorf("limits lost: stack=%v %+v", tp.IsStack(), tp.Limits)
+		}
+	}
+	tp, err := ParseCompose([]byte("services:\n  a:\n    image: busybox\n    mem_limit: lots\n"), "a")
+	if err != nil || !tp.IsStack() {
+		t.Errorf("a limit the form can't show should keep the compose text: %+v %v", tp, err)
+	}
+}

@@ -230,10 +230,31 @@ func asFormApp(doc map[string]any, svcName, project string, meta *apps.App) (*ap
 			*kv[0] = *kv[1]
 		}
 	}
+	dropHostSizedLimit(&app, hostMemoryMiB())
 	if meta.WebUIPort != 0 {
 		app.WebUIPort = meta.WebUIPort
 	}
 	return &app, true
+}
+
+// dropHostSizedLimit removes a memory limit of (nearly) all the server's
+// memory, which CasaOS writes for apps the user never limited.
+func dropHostSizedLimit(a *apps.App, hostMiB int) {
+	if a.Limits != nil && hostMiB > 0 && a.Limits.MemoryMiB >= hostMiB*9/10 {
+		a.Limits.MemoryMiB = 0
+	}
+	if a.Limits != nil && a.Limits.IsZero() {
+		a.Limits = nil
+	}
+}
+
+func hostMemoryMiB() int {
+	b, _ := os.ReadFile("/proc/meminfo")
+	var kb int
+	if _, err := fmt.Sscanf(string(b), "MemTotal: %d kB", &kb); err != nil {
+		return 0
+	}
+	return kb / 1024
 }
 
 // absolutize makes relative bind sources and env files absolute against the

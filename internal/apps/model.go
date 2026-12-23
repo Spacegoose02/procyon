@@ -79,6 +79,12 @@ type App struct {
 	// volumes, env, devices, gpu, network, privileged) are then ignored.
 	Compose string `json:"compose,omitempty"`
 
+	// Limits caps the container's CPU and memory (single-container apps).
+	Limits *Limits `json:"limits,omitempty"`
+	// ServiceLimits caps the services of a stack, by service name. They
+	// override limits written in the compose YAML.
+	ServiceLimits map[string]Limits `json:"serviceLimits,omitempty"`
+
 	// Widget, when set, shows a live tile for this app on the dashboard.
 	Widget *Widget `json:"widget,omitempty"`
 }
@@ -148,6 +154,7 @@ func (a *App) Normalize() {
 	for i := range a.Env {
 		a.Env[i].Key = strings.TrimSpace(a.Env[i].Key)
 	}
+	a.normalizeLimits()
 }
 
 // Validate checks the app for anything that would produce a broken or unsafe
@@ -168,6 +175,11 @@ func (a *App) Validate() error {
 		if err := validateStack(a.Compose); err != nil {
 			add("%v", err)
 		}
+		for name, l := range a.ServiceLimits {
+			if err := l.Validate(); err != nil {
+				add("%s: %v", name, err)
+			}
+		}
 		if !validRestart[a.Restart] {
 			add("restart policy %q is not valid", a.Restart)
 		}
@@ -175,6 +187,11 @@ func (a *App) Validate() error {
 			return errors.New(strings.Join(errs, "; "))
 		}
 		return nil
+	}
+	if a.Limits != nil {
+		if err := a.Limits.Validate(); err != nil {
+			add("%v", err)
+		}
 	}
 	if !imageRe.MatchString(a.Image) {
 		add("image %q is not a valid image reference", a.Image)

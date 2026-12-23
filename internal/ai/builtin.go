@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"strings"
 
 	"github.com/Spacegoose02/procyon/internal/apps"
@@ -50,9 +51,10 @@ func coreTools(m *apps.Manager, cfg *config.Store) []Tool {
 		}
 	}
 	return []Tool{
+		setLimitsTool(m),
 		{
 			Name:        "system_info",
-			Description: "Host facts: hostname, GPUs usable by containers, whether Docker works, the default app data folder and timezone.",
+			Description: "Host facts: hostname, CPU count, GPUs usable by containers, whether Docker works, the default app data folder and timezone.",
 			Run: func(ctx context.Context, _ json.RawMessage) (any, error) {
 				host, _ := os.Hostname()
 				set := cfg.Get()
@@ -60,7 +62,7 @@ func coreTools(m *apps.Manager, cfg *config.Store) []Tool {
 				if err := docker.Available(); err != nil {
 					dockerErr = err.Error()
 				}
-				return map[string]any{"hostname": host, "gpu": gpu.Detect(), "dockerError": dockerErr,
+				return map[string]any{"hostname": host, "cpus": runtime.NumCPU(), "gpu": gpu.Detect(), "dockerError": dockerErr,
 					"appDataRoot": set.AppDataRoot, "timezone": set.Timezone}, nil
 			},
 		},
@@ -82,7 +84,7 @@ func coreTools(m *apps.Manager, cfg *config.Store) []Tool {
 		},
 		{
 			Name:        "get_app",
-			Description: "Full settings of one installed app: image, ports, folders, environment variables, GPU and network.",
+			Description: "Full settings of one installed app: image, ports, folders, environment variables, GPU, network and CPU/memory limits.",
 			Schema:      nameIn,
 			Run: func(ctx context.Context, in json.RawMessage) (any, error) {
 				var p struct{ Name string }
@@ -147,7 +149,7 @@ func coreTools(m *apps.Manager, cfg *config.Store) []Tool {
 			Description: "Open the install form in the user's browser, prefilled, for them to review and click Install. " +
 				"Pass `template` to start from an App Store template, and/or `app` with fields to set or override " +
 				"(name, title, image, ports [{host,container,protocol}], volumes [{host,container,readOnly}], env [{key,value}], " +
-				"devices, gpu: nvidia|intel|amd, network, webuiPort). Host folders should live under the app data folder from system_info. " +
+				"devices, gpu: nvidia|intel|amd, network, webuiPort, limits {cpus,memoryMiB}). Host folders should live under the app data folder from system_info. " +
 				"This does not install anything by itself.",
 			Schema: obj(map[string]any{
 				"template": str("App Store template name, from list_store_templates."),
