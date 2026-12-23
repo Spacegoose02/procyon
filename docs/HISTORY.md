@@ -3,7 +3,29 @@
 Released features, one entry each. The [roadmap](ROADMAP.md) has what is planned, and
 [HANDOFF](HANDOFF.md) what is on main but not released yet.
 
-**Shipped since v0.2.1** (in v0.3.0, v0.4.0, v0.4.1, v0.5.0, v0.5.1, v0.5.2 and v0.5.3):
+**Shipped since v0.2.1** (in v0.3.0, v0.4.0, v0.4.1, v0.5.0, v0.5.1, v0.5.2, v0.5.3, v0.6.0, v0.6.1 and v0.6.2):
+- Ringtail, a game server panel, in the store under Games (PR 68).
+- Access tokens for outside agents and dashboards can be limited to starting, stopping and restarting apps and VMs (see
+  [MCP](MCP.md)).
+- Claude chats no longer stop with "Invalid signature in thinking block" when the Assistant's tools change (see
+  [AI](AI.md#how-it-works)).
+- Apps start again after a UPS shutdown (see [UPS](UPS.md#shutdown-rules)), and an App data tidy-up interrupted by a restart
+  is undone or finished (see [APPDATA](APPDATA.md)).
+- A new server asks for a one-time setup code, shown by the installer and on the console, before the first password or a
+  restore (see [SECURITY](SECURITY.md#the-setup-code)).
+- Outside AI agents can use the Assistant's tools through an MCP server, with read-only or full access tokens from
+  Settings → AI agents (see [MCP](MCP.md)).
+- The Assistant sends only the relevant tools with each question, installs and edits apps on the server, has Files and
+  Terminal tools, asks approval per action with a preview, and keeps an action log at `#/ai-log` (see [AI](AI.md)).
+- Disk rebuilds: **Rebuild** on the Pool tab recomputes a dead data or parity disk onto a new one, and syncs wait while a
+  pool disk is missing. The pool's fstab lines no longer use `nofail`, which mergerfs 2.33 refused (see [STORAGE](STORAGE.md)).
+- Browser tests in CI (see [TESTING](TESTING.md)).
+- Backups interrupted by a restart start their apps again and are logged as failed (see [BACKUPS](BACKUPS.md)).
+- A slow install no longer holds up other apps, a slow page no longer draws over the next one, and a long parity sync no
+  longer blocks the mover's turn or disk health checks.
+- The Assistant searches every App Store source, no longer sees app passwords, and its chats don't get stuck (see [AI](AI.md)).
+- CPU and memory limits per app and per service (see [LIMITS](LIMITS.md)).
+- Status badges on App Updates stay on one line.
 - AI setup moved into Settings, with a Test connection button (PR 18).
 - App cards offer Stop for partly running and crash-looping apps, name the crash-looping container, and Doctor fails
   a multi-container app whose container crash loops (an app with no running container but one restarting no longer
