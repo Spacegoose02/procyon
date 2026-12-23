@@ -179,10 +179,12 @@ func (a *Anthropic) Chat(ctx context.Context, system string, tools []Tool, msgs 
 	switch out.StopReason {
 	case "refusal":
 		m.Text = strings.TrimSpace(m.Text + "\n\nClaude declined this request.")
-		m.Calls = nil
+		// Send only the text back next time: the raw content can hold tool
+		// calls that will never get the result the API requires.
+		m.Calls, m.Raw = nil, nil
 	case "max_tokens":
 		m.Text = strings.TrimSpace(m.Text + "\n\n(The reply was cut off.)")
-		m.Calls = nil
+		m.Calls, m.Raw = nil, nil // as above
 	}
 	if m.Calls == nil && m.Text == "" {
 		m.Text = "(no reply)"
