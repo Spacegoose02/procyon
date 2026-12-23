@@ -100,6 +100,18 @@ dashboard.
 Checks run every 12 hours by default (**Look for updates**: by hand, 6 or 12 hours, daily or weekly). Procyon
 never sends registry credentials: private images show "can't check", and you can still update them by hand.
 
+## Updates for the server itself
+
+The Assistant and outside agents (such as a dashboard with a read-only token, see [MCP](MCP.md)) can also ask what the
+server itself could update, with the `updates_system` tool:
+
+- **Debian packages:** what `apt-get -s dist-upgrade` would change, security updates first, and whether a restart is
+  needed. This only simulates. Procyon doesn't install package updates: run `sudo apt full-upgrade` for that.
+- **Procyon:** the installed version and the latest release.
+
+Debian doesn't refresh its package lists by itself on a plain install, so Procyon runs `apt-get update` once a day,
+unless **Look for updates** is set to by hand. That fetches the lists and installs nothing.
+
 ## How an update works
 
 1. Procyon notes the image each container runs and runs `docker compose pull`. If nothing changed, it stops there.
@@ -188,6 +200,7 @@ All under the usual session and `X-Procyon: 1` header.
 | Tool | Approval |
 |---|---|
 | `updates_list`: every app's update status and the settings | no |
+| `updates_system`: the server's own package updates, whether it needs a restart, and whether a newer Procyon is out | no |
 | `updates_check`: ask the registries, for one app or all; each image says its version change (`1.4.2 → 1.5.0`) | no |
 | `updates_update`: update one app with the health check and rollback | yes |
 | `updates_progress`: the steps, downloads, versions and result of an app's latest update | no |

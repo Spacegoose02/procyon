@@ -22,7 +22,9 @@ is its Overview page, and every `docs/*.md` becomes a page). The web UI links to
 docs**) and **Settings → Help**; the address is `DOCS_URL` in `web/app.js` (also `Procyon.docsURL` for modules).
 New users start at [GETTING-STARTED](GETTING-STARTED.md).
 
-**On main, not yet released** (one line each, newest first): nothing yet.
+**On main, not yet released** (one line each, newest first):
+- Outside agents and the Assistant can list the server's own package updates, and Procyon refreshes apt's lists once a day
+  (see [UPDATES](UPDATES.md#updates-for-the-server-itself)).
 
 ## Not yet verified
 
