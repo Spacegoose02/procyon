@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -26,6 +28,19 @@ type ComposeEdit struct {
 	Remove bool     `json:"remove,omitempty"`
 }
 
+// Clone returns a copy that shares nothing with a.
+func (a *App) Clone() *App {
+	var c App
+	b, err := json.Marshal(a)
+	if err == nil {
+		err = json.Unmarshal(b, &c)
+	}
+	if err != nil {
+		panic(err) // App is plain data
+	}
+	return &c
+}
+
 // Patch merges changes, written as partial App JSON, into the app. Unlike
 // decoding JSON over an App, it matches list entries: a port by its container
 // port and protocol, a folder by its container path, a variable by its name.
@@ -42,14 +57,10 @@ func (a *App) Patch(changes json.RawMessage, rm Remove) error {
 		if err := json.Unmarshal(changes, &lists); err != nil {
 			return fmt.Errorf("bad app settings: %w", err)
 		}
-		next := *a
+		next := *a.Clone()
 		// Decode into empty slices: decoding over the old ones would write
 		// into the entries they share with a.
 		next.Ports, next.Volumes, next.Env, next.Devices, next.ExtraNetworks = nil, nil, nil, nil, nil
-		if a.Widget != nil {
-			w := *a.Widget
-			next.Widget = &w
-		}
 		dec := json.NewDecoder(bytes.NewReader(changes))
 		dec.DisallowUnknownFields()
 		if err := dec.Decode(&next); err != nil {
@@ -316,7 +327,20 @@ func (a *App) Summary() []string {
 	}
 	add("Name", c.Name)
 	add("Title", c.Title)
+	add("Icon", c.Icon)
+	add("Description", c.Description)
+	if c.Widget != nil {
+		b, _ := json.Marshal(c.Widget)
+		add("Widget", string(RedactJSON(b)))
+	}
+	if c.WebUIPort != 0 || c.WebUIPath != "" {
+		add("Web UI", fmt.Sprintf("port %d%s", c.WebUIPort, c.WebUIPath))
+	}
+	limits := func(l Limits) string { b, _ := json.Marshal(l); return string(b) }
 	if c.IsStack() {
+		for _, n := range slices.Sorted(maps.Keys(c.ServiceLimits)) {
+			add("Limits for "+n, limits(c.ServiceLimits[n]))
+		}
 		add("Restart", c.Restart)
 		l = append(l, "Compose:")
 		return append(l, strings.Split(strings.TrimRight(c.Compose, "\n"), "\n")...)
@@ -346,16 +370,10 @@ func (a *App) Summary() []string {
 	for _, d := range c.Devices {
 		add("Device", d)
 	}
-	if c.WebUIPort != 0 || c.WebUIPath != "" {
-		add("Web UI", fmt.Sprintf("port %d%s", c.WebUIPort, c.WebUIPath))
+	if c.Limits != nil {
+		add("Limits", limits(*c.Limits))
 	}
 	add("Restart", c.Restart)
-	add("Icon", c.Icon)
-	add("Description", c.Description)
-	if c.Widget != nil {
-		b, _ := json.Marshal(c.Widget)
-		add("Widget", string(RedactJSON(b)))
-	}
 	return l
 }
 
@@ -386,8 +404,12 @@ func Diff(a, b *App) string {
 			out = append(out, "+ Variable: "+e.Key+" gets a new hidden value")
 		}
 	}
-	if len(out) == 0 && a.Compose != b.Compose {
-		out = append(out, "+ A hidden value or a comment in the compose text changes")
+	if len(out) == 0 {
+		x, _ := json.Marshal(a)
+		y, _ := json.Marshal(b)
+		if !bytes.Equal(x, y) {
+			out = append(out, "+ A hidden value, a label or a comment changes")
+		}
 	}
 	return strings.Join(out, "\n")
 }

@@ -16,6 +16,7 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 
 **On main, not yet released:** the App Updates page's Status badges (up to date, update available, updating…,
 skipped, can't check, not checked, pinned) stay on one line in a fixed-width column, and pills everywhere no longer wrap.
+Apps can have CPU and memory limits, per service in multi-container apps (see [LIMITS](LIMITS.md)).
 
 Assistant fixes, also not yet released: it searches every App Store source (it only knew the 8 built-in apps), app
 passwords in compose text no longer reach the model, and chats no longer get stuck when the approval card is left or
@@ -112,6 +113,7 @@ a reply is cut off.
 
 | Feature | Docs | Notes |
 |---|---|---|
+| CPU and memory limits per app and per service | [LIMITS](LIMITS.md) | Tested with real Docker (cgroup v1) and Compose 5: set, change, clear, too many CPUs rolled back, a container killed at its memory limit. The form checked in headless Chromium on desktop and at 390 × 844 |
 | App data: one folder (tidy-up), folder owners, access for server users | [APPDATA](APPDATA.md) | Moves, rollback, owners and ACL rules unit-tested with real folders and a fake app manager (rename and `cp -a`); the UI checked in headless Chromium on desktop and at 390 × 844 with the API stubbed. Not yet run against real Docker apps or on a server with two disks |
 | Getting started guide and docs site links | [GETTING-STARTED](GETTING-STARTED.md) | Docs site built from `docs/` on GitHub |
 | Docker app manager, GPU picker, installer, self-upgrade | [ARCHITECTURE](ARCHITECTURE.md), [TEMPLATES](TEMPLATES.md) | v0.1 |
@@ -259,6 +261,7 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 121 | A partly running multi-container app on the dashboard: `trailmark` crash looping beside a running `trailmark-ollama` and an exited `trailmark-ollama-pull` beside a running Jellyfin and a crash-looping Sonarr (element capture of `.grid`). `GET /api/apps` stubbed in Playwright |
 | 118–120 | Storage → Network shares with three remotes (mounted SMB, mounted read-only NFS, an unmounted guest share), Add a network share after Find servers and List shares, and the list on a phone. `GET /api/netmounts`, `/api/netmounts/scan` and `/api/netmounts/browse` stubbed in Playwright. 11 was retaken for the Shares page's new hint |
 | 122–125 | Settings → App data (element capture of `#appdata`), the Tidy up preview, Tidy up finished with one group rolled back, and the section on a phone. `/api/appdata`, `/api/appdata/owners`, `/api/appdata/plan` and `/api/appdata/tidy` stubbed in Playwright: `/srv/appdata` with three apps, `/DATA/AppData` with four, Trailmark's data folder owned by root |
+| 130–131 | Resource limits in the form: one container (with "Using now"), and per service for a multi-container app (element captures of the section). 04, 05 and 58 show it too |
 | 105–106 | Doctor: Remind me later choices (element capture of the first `.doc-list`), the Snoozed and ignored section (element capture of `.doc-hidden`) |
 | 46–47 | Settings → Notifications with channels and recent deliveries, the add-channel dialog (email). Element captures of `#notifications` and `.nt-dlg`; see [NOTIFICATIONS](NOTIFICATIONS.md) |
 | 66–71 | App Bundles list, media server setup with Review, install in progress, installed with finishing steps, phone, a community bundle (Paperwork) with Review (Docker images present locally; run `smbd` for the share step; for 71, serve `store/` with `python3 -m http.server` and add it as a Procyon source) |

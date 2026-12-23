@@ -2,6 +2,7 @@ package apps
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -96,5 +97,57 @@ func TestEditCompose(t *testing.T) {
 		if err := a.EditCompose([]ComposeEdit{bad}); err == nil {
 			t.Errorf("%+v accepted", bad)
 		}
+	}
+}
+
+// Everything in an App must show on the approval card, new fields included.
+func TestSummaryShowsEveryField(t *testing.T) {
+	for _, base := range []App{{Name: "a", Image: "i"}, {Name: "a", Compose: "services: {a: {image: b}}"}} {
+		typ := reflect.TypeOf(base)
+		for i := 0; i < typ.NumField(); i++ {
+			f := typ.Field(i).Name
+			if base.IsStack() != (f == "ServiceLimits") && f != "Name" && f != "Widget" {
+				continue // stacks ignore the single-container fields, and the reverse
+			}
+			if f == "Compose" {
+				continue
+			}
+			a := *base.Clone()
+			v := reflect.ValueOf(&a).Elem().Field(i)
+			switch v.Kind() {
+			case reflect.String:
+				v.SetString("x")
+			case reflect.Int:
+				v.SetInt(7)
+			case reflect.Bool:
+				v.SetBool(true)
+			case reflect.Slice:
+				v.Set(reflect.MakeSlice(v.Type(), 1, 1))
+				if v.Type().Elem().Kind() == reflect.String {
+					v.Index(0).SetString("x")
+				}
+			case reflect.Pointer:
+				v.Set(reflect.New(v.Type().Elem()))
+			case reflect.Map:
+				v.Set(reflect.MakeMap(v.Type()))
+				v.SetMapIndex(reflect.ValueOf("x"), reflect.Zero(v.Type().Elem()))
+			default:
+				t.Fatalf("%s: teach this test about %s", f, v.Kind())
+			}
+			if reflect.DeepEqual(a.Summary(), base.Summary()) {
+				t.Errorf("Summary doesn't show %s", f)
+			}
+		}
+	}
+}
+
+func TestPatchLeavesLimitsOfOriginal(t *testing.T) {
+	a := App{Name: "a", Image: "i", Limits: &Limits{MemoryMiB: 100}}
+	b := a
+	if err := b.Patch(json.RawMessage(`{"limits":{"memoryMiB":200}}`), Remove{}); err != nil {
+		t.Fatal(err)
+	}
+	if a.Limits.MemoryMiB != 100 || b.Limits.MemoryMiB != 200 || !strings.Contains(Diff(&a, &b), "200") {
+		t.Errorf("a %+v b %+v", a.Limits, b.Limits)
 	}
 }

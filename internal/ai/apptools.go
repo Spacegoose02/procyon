@@ -57,7 +57,7 @@ var removeSchema = map[string]any{"type": "object", "additionalProperties": fals
 }}
 
 const appFields = "name, title, image, ports [{host,container,protocol}], volumes [{host,container,readOnly}], env [{key,value,secret}], " +
-	"devices, gpu: nvidia|intel|amd, network, webuiPort, webuiPath, restart, or compose for a multi-container app"
+	"devices, gpu: nvidia|intel|amd, network, webuiPort, webuiPath, restart, limits {cpus,memoryMiB}, or compose for a multi-container app"
 
 func installSchema() map[string]any {
 	return obj(map[string]any{
@@ -84,7 +84,7 @@ func editedApp(m *apps.Manager, in json.RawMessage) (old, now *apps.App, err err
 	if old, err = m.Get(p.Name); err != nil {
 		return nil, nil, err
 	}
-	a := *old
+	a := old.Clone()
 	if err := a.Patch(p.Changes, p.Remove); err != nil {
 		return nil, nil, err
 	}
@@ -103,10 +103,10 @@ func editedApp(m *apps.Manager, in json.RawMessage) (old, now *apps.App, err err
 	if err := a.Validate(); err != nil {
 		return nil, nil, err
 	}
-	if apps.Diff(old, &a) == "" {
+	if apps.Diff(old, a) == "" {
 		return nil, nil, errors.New("nothing would change")
 	}
-	return old, &a, nil
+	return old, a, nil
 }
 
 // saveTools install and edit apps on the server, after the user approved the

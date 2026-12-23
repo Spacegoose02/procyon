@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -41,9 +42,10 @@ func tail(s string, n int) string {
 func coreTools(m *apps.Manager, cfg *config.Store, templates func(context.Context) ([]store.Template, []store.SourceStatus)) []Tool {
 	nameIn := obj(map[string]any{"name": str("The app's name (lowercase id, as listed by list_apps).")}, "name")
 	return []Tool{
+		setLimitsTool(m),
 		{
 			Name:        "system_info",
-			Description: "Host facts: hostname, GPUs usable by containers, whether Docker works, the default app data folder and timezone.",
+			Description: "Host facts: hostname, CPU count, GPUs usable by containers, whether Docker works, the default app data folder and timezone.",
 			Run: func(ctx context.Context, _ json.RawMessage) (any, error) {
 				host, _ := os.Hostname()
 				set := cfg.Get()
@@ -51,7 +53,7 @@ func coreTools(m *apps.Manager, cfg *config.Store, templates func(context.Contex
 				if err := docker.Available(); err != nil {
 					dockerErr = err.Error()
 				}
-				return map[string]any{"hostname": host, "gpu": gpu.Detect(), "dockerError": dockerErr,
+				return map[string]any{"hostname": host, "cpus": runtime.NumCPU(), "gpu": gpu.Detect(), "dockerError": dockerErr,
 					"appDataRoot": set.AppDataRoot, "timezone": set.Timezone}, nil
 			},
 		},
@@ -76,7 +78,7 @@ func coreTools(m *apps.Manager, cfg *config.Store, templates func(context.Contex
 		},
 		{
 			Name:        "get_app",
-			Description: "Full settings of one installed app: image, ports, folders, environment variables, GPU and network. Passwords, keys and tokens are shown as (hidden).",
+			Description: "Full settings of one installed app: image, ports, folders, environment variables, GPU, network and CPU/memory limits. Passwords, keys and tokens are shown as (hidden).",
 			Schema:      nameIn,
 			Run: func(ctx context.Context, in json.RawMessage) (any, error) {
 				var p struct{ Name string }
