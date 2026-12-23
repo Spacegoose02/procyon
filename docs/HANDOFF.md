@@ -1,6 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-23 (v0.6.0, v0.6.1 and v0.6.2 released: setup code, AI agents over MCP with a start and stop token level, Assistant overhaul, disk rebuilds, CPU and memory limits, apps coming back after interruptions, the Claude thinking-block fix, and Ringtail in the store)_
+_Last updated: 2026-12-23 (v0.6.0 to v0.6.3 released: setup code, AI agents over MCP with a start and stop token level, Assistant overhaul, disk rebuilds, CPU and memory limits, apps coming back after interruptions, the Claude thinking-block fix, and Ringtail in the store)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next. Keep it short:
 
@@ -14,7 +14,7 @@ Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what
 
 ## Status
 
-**Released:** v0.6.2 (2026-12-23) with `procyon-linux-amd64`, `procyon-linux-arm64`, `install.sh` and
+**Released:** v0.6.3 (2026-12-23) with `procyon-linux-amd64`, `procyon-linux-arm64`, `install.sh` and
 `checksums.txt`. Servers update from **Settings → Updates**, `sudo procyon upgrade`, or by re-running the installer.
 
 **Docs site:** [notes.sgiu.net/procyon](https://notes.sgiu.net/procyon) is built from `docs/` on GitHub (README.md
@@ -22,9 +22,7 @@ is its Overview page, and every `docs/*.md` becomes a page). The web UI links to
 docs**) and **Settings → Help**; the address is `DOCS_URL` in `web/app.js` (also `Procyon.docsURL` for modules).
 New users start at [GETTING-STARTED](GETTING-STARTED.md).
 
-**On main, not yet released** (one line each, newest first):
-- Outside agents and the Assistant can list the server's own package updates, and Procyon refreshes apt's lists once a day
-  (see [UPDATES](UPDATES.md#updates-for-the-server-itself)).
+**On main, not yet released** (one line each, newest first): nothing.
 
 ## Not yet verified
 
@@ -37,14 +35,14 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 ## Next actions
 
 - **Installer ISO:** it is released separately from Procyon (tags `iso-v*`; a Procyon `v*` tag doesn't rebuild it).
-  `iso-v2026.1` is out and installs the latest Procyon release on first boot, so it picks up v0.6.2 without a rebuild.
+  `iso-v2026.1` is out and installs the latest Procyon release on first boot, so it picks up v0.6.3 without a rebuild.
   Push a new `iso-v*` tag only when the ISO itself changes (see docs/ISO.md).
 1. On the CasaOS-migrated server: run Settings → App data → Tidy up into `/srv/appdata`, check each app afterwards,
    and add the admin's login under Access for server users. Fix owner should clear Trailmark's PermissionError.
 2. Help set up the NVIDIA server: install Procyon, check that the dashboard detects the GPU, and install
    Trailmark (NVIDIA) and an app using the NVIDIA option in the GPU picker.
 3. Check that the docs site picked up v0.6's pages (the new MCP and LIMITS pages, disk rebuilds in STORAGE, and the
-   setup code in GETTING-STARTED) and its version badge says v0.6.2.
+   setup code in GETTING-STARTED) and its version badge says v0.6.3.
 4. Widget endpoints inside the Spacegoose02 apps, then add `widget` blocks to their store templates.
 5. Try the reverse proxy on a real server: a public name with the HTTP challenge (port 80 forwarded), a name with
    the Cloudflare DNS challenge, and a `.lan` name with the CA trusted on a phone.

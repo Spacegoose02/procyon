@@ -3,7 +3,10 @@
 Released features, one entry each. The [roadmap](ROADMAP.md) has what is planned, and
 [HANDOFF](HANDOFF.md) what is on main but not released yet.
 
-**Shipped since v0.2.1** (in v0.3.0, v0.4.0, v0.4.1, v0.5.0, v0.5.1, v0.5.2, v0.5.3, v0.6.0, v0.6.1 and v0.6.2):
+**Shipped since v0.2.1** (in v0.3.0, v0.4.0, v0.4.1, v0.5.0, v0.5.1, v0.5.2, v0.5.3, v0.6.0, v0.6.1, v0.6.2 and v0.6.3):
+- Access tokens can also be allowed to update apps, next to starting and stopping them (see [MCP](MCP.md)).
+- Outside agents and the Assistant can list the server's own package updates, and Procyon refreshes apt's lists once a day
+  (see [UPDATES](UPDATES.md#updates-for-the-server-itself)).
 - Ringtail, a game server panel, in the store under Games (PR 68).
 - Access tokens for outside agents and dashboards can be limited to starting, stopping and restarting apps and VMs (see
   [MCP](MCP.md)).
