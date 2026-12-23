@@ -27,6 +27,15 @@ type Tool struct {
 	// Confirm marks tools that change something. The user must approve each
 	// call in the UI before it runs. Read-only tools run without asking.
 	Confirm bool
+	// Preview, when set on a Confirm tool, describes what a call would do in
+	// plain text, shown on the approval card (the app's full settings, the
+	// files a delete removes, ...). It must not change anything. An error
+	// goes back to the model as the call's result without asking the user,
+	// so use it to check the input too.
+	Preview func(ctx context.Context, input json.RawMessage) (string, error)
+	// Sensitive keeps the tool's output (file contents, say) out of the
+	// action log. The call itself is still logged.
+	Sensitive bool
 	// Run executes the tool. Return a string, any JSON-able value, or a
 	// UIAction to drive the web UI. Validate the input: it comes from a model.
 	Run func(ctx context.Context, input json.RawMessage) (any, error)
