@@ -287,6 +287,7 @@ the web UI links to them from the sidebar (**Help and docs**) and **Settings →
 - [Baxter the mascot, celebrations and badges](docs/FUN.md)
 - [VMs and GPU passthrough](docs/VMS.md), [Proxmox](docs/PROXMOX.md)
 - [Phone layout and installing the app](docs/MOBILE.md)
+- [Tests, including the browser tests](docs/TESTING.md)
 - [Installer ISO and configuration backup](docs/ISO.md)
 - [Handoff and status](docs/HANDOFF.md)
 - [Roadmap](docs/ROADMAP.md)

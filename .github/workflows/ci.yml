@@ -15,8 +15,31 @@ jobs:
       - run: go test ./...
       - run: bash -n scripts/install.sh scripts/proxmox.sh
       - run: go run ./cmd/storegen -check
+      - run: for f in web/*.js; do node --check "$f"; done
       - run: GOOS=windows go vet ./...
       - run: CGO_ENABLED=0 go build -o /tmp/procyon ./cmd/procyon
+  browser:
+    # Opens the web UI in Chromium against a real Procyon with a fake docker (e2e/).
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: e2e
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-test-results
+          path: e2e/test-results/
   acme:
     # Gets real certificates for the reverse proxy from Pebble, Let's
     # Encrypt's test CA, over the HTTP, TLS-ALPN and DNS challenges.
