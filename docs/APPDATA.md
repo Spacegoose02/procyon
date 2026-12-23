@@ -38,6 +38,11 @@ If any of that fails, Procyon puts everything back as it was: the folders return
 settings are restored and it starts again. The dialog says what went wrong, and so does **Monitoring → Events**.
 Apps that were stopped stay stopped; their container is recreated so it doesn't point at the old folder.
 
+If Procyon itself stops during the move (an upgrade, a restart, a power cut), it cleans up at the next start: an app that
+was still being moved is put back as it was, and one whose move was complete is started in its new place. It waits up to
+5 minutes for Docker and for the folders' disks, so an app never starts on empty folders. The result is in
+**Monitoring → Events**; the apps that were still to come are left as they are, so run the tidy-up again for those.
+
 ![Tidy up finished](screenshots/124-app-data-tidy-done.png)
 
 What moves is each app's folder directly inside an app data folder, such as `/DATA/AppData/jellyfin` →

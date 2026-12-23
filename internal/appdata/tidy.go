@@ -380,6 +380,10 @@ func (m *Module) Begin(ctx context.Context, target, trigger string) (Job, error)
 		m.mu.Unlock()
 		return Job{}, ErrBusy
 	}
+	if exists(m.journalFile()) {
+		m.mu.Unlock()
+		return Job{}, errors.New("an earlier tidy-up was interrupted and couldn't be cleaned up; see Monitoring → Events, then restart Procyon to try again")
+	}
 	if err := os.MkdirAll(p.Target, 0o755); err != nil {
 		m.mu.Unlock()
 		return Job{}, err
@@ -490,15 +494,23 @@ func (m *Module) step(ctx context.Context, j *Job, i int, st Step) (err error) {
 			return err
 		}
 		prev[a.Name] = def
-		switch a.State {
-		case "running", "partial", "restarting", "paused":
+		if isRunning(a.State) {
 			running[a.Name] = true
 		}
+	}
+	// From here on Recover can undo or finish the step if Procyon stops.
+	jr := &journal{Target: j.Target, Step: st, Prev: prev}
+	if err := m.saveJournal(jr); err != nil {
+		return err
 	}
 	var done []moved
 	var started []string
 	rollback := func(cause error) error {
 		m.set(j, i, Working, "Putting things back: "+cause.Error())
+		if jr.Moved {
+			jr.Moved = false
+			_ = m.saveJournal(jr)
+		}
 		var problems []string
 		for _, n := range started {
 			if _, err := m.Apps.Action(ctx, n, "stop"); err != nil {
@@ -512,17 +524,16 @@ func (m *Module) step(ctx context.Context, j *Job, i int, st Step) (err error) {
 		}
 		for k := len(done) - 1; k >= 0; k-- {
 			f := done[k]
-			var err error
-			if f.Mode == "move" {
-				err = os.Rename(f.To, f.From)
-			} else {
-				err = os.RemoveAll(f.To) // our fresh copy; the original is untouched
-			}
-			if err != nil {
+			if err := putBack(f.Folder); err != nil {
 				problems = append(problems, "putting back "+f.From+": "+err.Error())
 			}
 		}
+		if len(problems) == 0 {
+			jr.Undone = true
+			_ = m.saveJournal(jr)
+		}
 		m.bringBack(ctx, st, running, &problems)
+		m.clearJournal()
 		msg := cause.Error() + "; everything was put back as it was"
 		if len(problems) > 0 {
 			msg = cause.Error() + "; putting things back also failed (" + strings.Join(problems, "; ") + ")"
@@ -543,6 +554,12 @@ func (m *Module) step(ctx context.Context, j *Job, i int, st Step) (err error) {
 		} else {
 			m.set(j, i, Working, fmt.Sprintf("Copying %s (%s)", f.From, human(f.Bytes)))
 		}
+		if emptyOrMissing(f.To) { // otherwise moveFolder refuses, and To isn't ours
+			jr.Touched = append(jr.Touched, f.From)
+			if err := m.saveJournal(jr); err != nil {
+				return rollback(err)
+			}
+		}
 		if err := m.moveFolder(ctx, f); err != nil {
 			return rollback(err)
 		}
@@ -557,6 +574,10 @@ func (m *Module) step(ctx context.Context, j *Job, i int, st Step) (err error) {
 		if err := m.Apps.SaveDefinition(&def); err != nil {
 			return rollback(fmt.Errorf("saving %s: %w", a.Name, err))
 		}
+	}
+	jr.Moved = true
+	if err := m.saveJournal(jr); err != nil {
+		return rollback(err)
 	}
 	m.set(j, i, Working, "Starting")
 	for _, a := range st.Apps {
@@ -583,12 +604,18 @@ func (m *Module) step(ctx context.Context, j *Job, i int, st Step) (err error) {
 			}
 		}
 	}
+	m.addLeftovers(st)
+	m.clearJournal()
+	return nil
+}
+
+// addLeftovers records the originals of a moved step's copies.
+func (m *Module) addLeftovers(st Step) {
 	for _, f := range st.Folders {
 		if f.Mode == "copy" {
 			m.addLeftover(Leftover{Path: f.From, Moved: f.To, App: st.Apps[0].Name, Time: time.Now(), Bytes: f.Bytes})
 		}
 	}
-	return nil
 }
 
 // bringBack starts the apps that were running and recreates the others
@@ -624,7 +651,7 @@ func (m *Module) moveFolder(ctx context.Context, f Folder) error {
 		}
 		return nil
 	}
-	tmp := filepath.Join(filepath.Dir(f.To), ".procyon-copy-"+filepath.Base(f.To))
+	tmp := copyTmp(f)
 	_ = os.RemoveAll(tmp) // a copy that an earlier run didn't finish
 	if out, err := m.exec(ctx, "cp", "-a", "--", f.From, tmp); err != nil {
 		_ = os.RemoveAll(tmp)

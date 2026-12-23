@@ -25,6 +25,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -232,7 +233,7 @@ func (m *Module) addLeftover(l Leftover) {
 	m.smu.Lock()
 	defer m.smu.Unlock()
 	st := m.loadState()
-	st.Leftovers = append(st.Leftovers, l)
+	st.Leftovers = append(slices.DeleteFunc(st.Leftovers, func(o Leftover) bool { return o.Path == l.Path }), l)
 	_ = m.saveState(st)
 }
 
