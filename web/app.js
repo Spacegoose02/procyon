@@ -179,6 +179,9 @@ async function boot() {
 
 // ---------- router ----------
 window.addEventListener("hashchange", route);
+// Each visit draws into its own #view. A slow page that finishes after the
+// user has moved on then draws into a node that's no longer shown, instead of
+// over the page they're looking at.
 async function route() {
   if ($("#shell").classList.contains("hidden")) return;
   const hash = location.hash.replace(/^#\/?/, "");
@@ -187,7 +190,7 @@ async function route() {
   const cur = document.querySelector(`[data-nav="${page || "dashboard"}"]`);
   $("#topbar-title").textContent = cur ? cur.textContent : "Procyon";
   setDrawer(false);
-  const view = $("#view"); view.replaceChildren(h("p", { class: "muted" }, "Loading…"));
+  const view = h("main", { id: "view" }, h("p", { class: "muted" }, "Loading…")); $("#view").replaceWith(view);
   try {
     if (!page) await dashboard(view);
     else if (page === "store") await storePage(view);
@@ -198,7 +201,7 @@ async function route() {
     else view.replaceChildren(h("div", { class: "page-error" }, h("p", {}, "Not found. ", h("a", { href: "#/" }, "Back to the dashboard"))));
   } catch (err) { view.replaceChildren(h("div", { class: "page-error" }, h("p", { class: "err" }, err.message))); }
   // Pages without a menu entry (edit, install) name themselves in the phone top bar.
-  if (!cur) { const t = view.querySelector("h2"); $("#topbar-title").textContent = t ? t.textContent : "Procyon"; }
+  if (!cur && view.isConnected) { const t = view.querySelector("h2"); $("#topbar-title").textContent = t ? t.textContent : "Procyon"; }
 }
 
 // ---------- dashboard ----------

@@ -73,9 +73,12 @@ type Module struct {
 	smu          sync.Mutex
 	breakdown    *cachedBreakdown
 
-	mu     sync.Mutex // serializes format, mount, unmount and pool changes
-	jmu    sync.Mutex
-	job    *ParityRun // the running parity job, if any
+	mu  sync.Mutex // serializes format, mount, unmount and pool changes
+	jmu sync.Mutex
+	job *ParityRun // the running parity job, if any
+	// due holds scheduled jobs whose hour came while another job was
+	// running. They start as soon as it ends.
+	due    map[string]bool
 	cmu    sync.Mutex
 	health map[string]cachedHealth
 }

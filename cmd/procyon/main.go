@@ -161,6 +161,7 @@ func serve() {
 	})
 	backupsMod := backups.New(*data, mgr)
 	backupsMod.Events = mon
+	backupsMod.Recover(context.Background()) // finish what a restart interrupted
 	go backupsMod.Scheduler(context.Background())
 	srv.Modules = append(srv.Modules, backupsMod)
 	stor := storageModule(*data)

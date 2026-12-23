@@ -364,9 +364,10 @@ body.pip-off .pip-deco{display:none!important}
       el.prepend(pip(happy ? "happy" : "curious", { size: 64, label: "", class: "pip-deco pip-empty" }));
     }
   }
-  const view = document.getElementById("view");
-  if (view) new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.matches(".empty, .page-error")) decorate(n.parentNode); else decorate(n); } })
-    .observe(view, { childList: true, subtree: true });
+  // Every page visit gets a new #view, so watch the shell around it.
+  const shell = document.getElementById("shell");
+  if (shell) new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && n.closest("#view")) { if (n.matches(".empty, .page-error")) decorate(n.parentNode); else decorate(n); } })
+    .observe(shell, { childList: true, subtree: true });
 
   // ---------- celebrations ----------
   const SEEN = "procyon.pip.seen";

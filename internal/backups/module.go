@@ -48,6 +48,10 @@ type Module struct {
 	ops    map[string]*Progress // key: job ID or "repo:<id>"
 	repoMu sync.Map             // repo ID -> *sync.Mutex; one restic operation per repository
 
+	runMu     sync.Mutex // guards inflight and running.json
+	inflight  []inflight
+	recovered chan struct{} // closed when Recover has started the apps; nil if there was nothing to do
+
 	toolsMu   sync.Mutex
 	tools     Tools
 	toolsTime time.Time
@@ -614,9 +618,11 @@ func (m *Module) RunNow(ref, trigger string) (string, error) {
 	}
 	go func() {
 		defer m.end(j.ID)
-		run := m.backup(ctx, j.ID, p)
+		id := m.track(inflight{Kind: "backup", Name: j.Name, Job: j.ID, Trigger: trigger, Start: p.Start})
+		run := m.backup(ctx, j.ID, id, p)
 		run.Trigger = trigger
 		m.record(j.ID, run)
+		m.untrack(id)
 		m.logRun(j.Name, run)
 	}()
 	return j.ID, nil
@@ -654,10 +660,20 @@ func logf(w io.Writer, format string, a ...any) {
 }
 
 // stopApps stops the job's running apps and returns a func that starts them
-// again.
-func (m *Module) stopApps(ctx context.Context, names []string, log io.Writer) func() {
+// again. Each app is written to running.json before it is stopped, so Recover
+// can start it if Procyon goes down meanwhile.
+func (m *Module) stopApps(ctx context.Context, runID string, names []string, log io.Writer) func() {
 	if len(names) == 0 || m.Apps == nil {
 		return func() {}
+	}
+	// Apps an interrupted run left stopped must be up first, or this run
+	// would take them for stopped on purpose.
+	if m.recovered != nil {
+		select {
+		case <-m.recovered:
+		case <-ctx.Done():
+			return func() {}
+		}
 	}
 	list, err := m.Apps.List(ctx)
 	if err != nil {
@@ -670,6 +686,7 @@ func (m *Module) stopApps(ctx context.Context, names []string, log io.Writer) fu
 			continue
 		}
 		logf(log, "Stopping app %s", s.Name)
+		m.trackStopped(runID, s.Name)
 		if out, err := m.Apps.Action(ctx, s.Name, "stop"); err != nil {
 			logf(log, "Stopping %s failed: %v %s", s.Name, err, out)
 		}
@@ -707,7 +724,7 @@ type resticMsg struct {
 	Item         string  `json:"item"`
 }
 
-func (m *Module) backup(ctx context.Context, jobID string, p *Progress) (run Run) {
+func (m *Module) backup(ctx context.Context, jobID, runID string, p *Progress) (run Run) {
 	run = Run{Kind: "backup", Start: m.now()}
 	defer func() {
 		run.End = m.now()
@@ -752,7 +769,7 @@ func (m *Module) backup(ctx context.Context, jobID string, p *Progress) (run Run
 		return run
 	}
 	p.set(func(p *Progress) { p.Phase = "stopping apps" })
-	restart := m.stopApps(ctx, j.Apps, log)
+	restart := m.stopApps(ctx, runID, j.Apps, log)
 	defer func() {
 		p.set(func(p *Progress) { p.Phase = "starting apps" })
 		restart()
@@ -999,18 +1016,22 @@ func (m *Module) Restore(repoID string, req RestoreRequest) error {
 	}
 	go func() {
 		defer m.end(key)
-		run := m.restore(ctx, repo, job, req, p)
-		name := repo.Name
+		fl := inflight{Kind: "restore", Name: repo.Name, Trigger: "manual", Start: p.Start, Snapshot: req.Snapshot}
+		if job != nil {
+			fl.Name, fl.Job = job.Name, job.ID
+		}
+		id, name := m.track(fl), fl.Name
+		run := m.restore(ctx, repo, job, req, id, p)
 		if job != nil {
 			m.record(job.ID, run)
-			name = job.Name
 		}
+		m.untrack(id)
 		m.logRun(name, run)
 	}()
 	return nil
 }
 
-func (m *Module) restore(ctx context.Context, repo Repository, job *Job, req RestoreRequest, p *Progress) (run Run) {
+func (m *Module) restore(ctx context.Context, repo Repository, job *Job, req RestoreRequest, runID string, p *Progress) (run Run) {
 	run = Run{Kind: "restore", Start: m.now(), Snapshot: req.Snapshot, Trigger: "manual"}
 	defer func() {
 		run.End = m.now()
@@ -1034,7 +1055,7 @@ func (m *Module) restore(ctx context.Context, repo Repository, job *Job, req Res
 	defer m.lockRepo(repo.ID)()
 	if req.Target == "/" && job != nil {
 		p.set(func(p *Progress) { p.Phase = "stopping apps" })
-		restart := m.stopApps(ctx, job.Apps, log)
+		restart := m.stopApps(ctx, runID, job.Apps, log)
 		defer restart()
 	} else if err := os.MkdirAll(req.Target, 0o755); err != nil {
 		run.Status, run.Error = "failed", err.Error()
