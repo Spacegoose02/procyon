@@ -539,3 +539,45 @@ func TestControlTokens(t *testing.T) {
 		t.Errorf("the tool got %s", ran[len(ran)-1])
 	}
 }
+
+func TestUpdateTokens(t *testing.T) {
+	f := setup(t)
+	var ran []string
+	record := func(tool string) func(context.Context, json.RawMessage) (any, error) {
+		return func(_ context.Context, in json.RawMessage) (any, error) {
+			ran = append(ran, tool+string(in))
+			return "ok", nil
+		}
+	}
+	log := &toolList{}
+	for _, n := range []string{"app_action", "vms_action", "updates_update", "updates_rollback", "updates_settings", "remove_app"} {
+		log.tools = append(log.tools, ai.Tool{Name: n, Description: n, Confirm: true, Run: record(n)})
+	}
+	f.Assistant = log
+	tok, _, err := f.tokens.create("controller", AccessUpdate, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	control, _, err := f.tokens.create("old controller", AccessControl, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ tok, tool, args, want string }{
+		{tok, "updates_update", `{"app":"a","extra":1}`, `updates_update{"app":"a"}`},
+		{tok, "updates_update", `{"app":["a"]}`, ""},
+		{tok, "app_action", `{"name":"a","action":"stop"}`, `app_action{"action":"stop","name":"a"}`},
+		{tok, "app_action", `{"name":"a","action":"update"}`, ""},
+		{tok, "vms_action", `{"name":"v","action":"stop"}`, ""},
+		{tok, "updates_rollback", `{"app":"a"}`, ""},
+		{tok, "updates_settings", `{"autoAll":true}`, ""},
+		{tok, "remove_app", `{"name":"a"}`, ""},
+		// A start and stop token never gains the right to update.
+		{control, "updates_update", `{"app":"a"}`, ""},
+	} {
+		ran = nil
+		f.post(t, context.Background(), c.tok, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"`+c.tool+`","arguments":`+c.args+`}}`)
+		if got := strings.Join(ran, " "); got != c.want {
+			t.Errorf("%s %s ran %q, want %q", c.tool, c.args, got, c.want)
+		}
+	}
+}

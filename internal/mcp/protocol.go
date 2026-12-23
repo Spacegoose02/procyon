@@ -313,10 +313,7 @@ func (m *Module) call(w http.ResponseWriter, r *http.Request, req request, tok T
 		return
 	}
 	if !allows(tok.Access, t) {
-		can := "is read-only"
-		if tok.Access == AccessControl {
-			can = "can only start, stop and restart apps and VMs"
-		}
+		can := limits(tok.Access)
 		m.Assistant.LogDeclined(tok.Name, name, input, "The access token "+can+".")
 		writeJSON(w, 200, result("This access token "+can+", so it can't use "+name+
 			". The user can do this in Procyon, or make a token with more access in Settings, AI agents.", true))

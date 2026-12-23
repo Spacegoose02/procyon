@@ -36,8 +36,8 @@
     const list = h("div", { class: "multi", style: "margin-bottom:14px" }, h("p", { class: "muted" }, "Loading…"));
     const fresh = h("div", {});
     const name = h("input", { placeholder: "Claude Code on my laptop", maxlength: "60", autocomplete: "off", "aria-label": "Name" });
-    const access = h("select", { "aria-label": "Access" }, h("option", { value: "read" }, "Read-only"), h("option", { value: "control" }, "Start and stop"), h("option", { value: "full" }, "Full access"));
-    const accessName = { control: "start and stop", full: "full access" };
+    const access = h("select", { "aria-label": "Access" }, h("option", { value: "read" }, "Read-only"), h("option", { value: "control" }, "Start and stop"), h("option", { value: "update" }, "Start, stop and update"), h("option", { value: "full" }, "Full access"));
+    const accessName = { control: "start and stop", update: "start, stop and update", full: "full access" };
     const days = h("select", { "aria-label": "Expires" }, h("option", { value: "30" }, "In 30 days"), h("option", { value: "90" }, "In 90 days"),
       h("option", { value: "365" }, "In 1 year"), h("option", { value: "0" }, "Never"));
     days.value = "90";
@@ -49,6 +49,8 @@
         ? `Full access is like giving the agent root on this server${n ? ` (${n} tools)` : ""}. It can stop and remove apps, format disks and run scripts, and Procyon doesn't ask you first. Your agent's own approval prompts are the only check.`
         : access.value === "control"
         ? `The agent can look things up, and start, stop and restart apps and VMs${n ? ` (${n} tools)` : ""}. It can't update, change or remove them, force a VM off, or change anything else. Procyon doesn't ask you first.`
+        : access.value === "update"
+        ? `The agent can look things up, start, stop and restart apps and VMs, and update apps${n ? ` (${n} tools)` : ""}. An update that fails its health check is undone. It can't change or remove apps, force a VM off, or change anything else. Procyon doesn't ask you first.`
         : `The agent can look things up but not change anything${n ? ` (${n} tools)` : ""}. It can read logs, app settings and User Scripts, which may contain private information.`;
     };
     access.onchange = drawHint;

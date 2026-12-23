@@ -33,16 +33,20 @@ that is only on your home network.
 
 ## What a token can do
 
-| | Read-only (default) | Start and stop | Full access |
-|---|---|---|---|
-| Look things up: apps, logs, Doctor, monitoring, disks, backups | yes | yes | yes |
-| Start, stop and restart apps; start, shut down and reboot VMs | no | yes | yes |
-| Change anything else: update and remove apps, run scripts, format disks, change the network | no | no | yes |
-| Asks you in Procyon first | not needed | **no** | **no** |
+| | Read-only (default) | Start and stop | Start, stop and update | Full access |
+|---|---|---|---|---|
+| Look things up: apps, logs, Doctor, monitoring, disks, backups | yes | yes | yes | yes |
+| Start, stop and restart apps; start, shut down and reboot VMs | no | yes | yes | yes |
+| Update apps | no | no | yes | yes |
+| Change anything else: edit and remove apps, run scripts, format disks, change the network | no | no | no | yes |
+| Asks you in Procyon first | not needed | **no** | **no** | **no** |
 
 - **Start and stop** is for another program that needs a few buttons, such as a dashboard for several servers. It can
   use only `app_action` and `vms_action`, and only the actions above. It can't force a VM off. Updating Procyon never adds
   to what these tokens can do. An app that stops takes its service with it, so still treat the token as a secret.
+- **Start, stop and update** adds `updates_update`, which moves one app to the newest images its settings name. Procyon
+  checks the app's health afterwards and goes back to the old version if that fails. It can't change which image an app
+  uses, or update Procyon itself or the server's packages.
 
 - **Full access is like giving the agent root.** The built-in Assistant shows an Approve card before each change. An
   outside agent's changes run right away, so its own approval prompts are the only check. Give full access only to an
@@ -54,7 +58,7 @@ that is only on your home network.
   still be fooled, which is another reason to stay with read-only.
 
 Which tools count as read-only is decided by each tool's `Confirm` flag (see [AI](AI.md#adding-tools-required-for-new-features)):
-the ones that make the Assistant ask first are the ones a read-only token can't use. A start and stop token also gets the
+the ones that make the Assistant ask first are the ones a read-only token can't use. The two levels in between also get the
 short list in `internal/mcp/control.go`. Tools that only open a page in
 your browser are left out.
 
@@ -85,7 +89,7 @@ your browser are left out.
 |---|---|---|
 | POST | `/api/mcp` | the MCP endpoint (access token) |
 | GET | `/api/mcp/tokens` | tokens without their secrets, and how many tools each access level gets (browser login) |
-| POST | `/api/mcp/tokens` | `{name, access: "read", "control" (start and stop) or "full", days}` (0 = never expires); returns the secret once |
+| POST | `/api/mcp/tokens` | `{name, access: "read", "control" (start and stop), "update" (start, stop and update) or "full", days}` (0 = never expires); returns the secret once |
 | DELETE | `/api/mcp/tokens/{id}` | revoke |
 
 The Assistant can list and revoke tokens (`mcp_tokens_list`, `mcp_tokens_revoke`). It can't make one, because the

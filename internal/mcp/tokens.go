@@ -18,10 +18,12 @@ import (
 )
 
 // Access levels. A read-only token only gets tools that change nothing. A
-// control token can also start, stop and restart apps and VMs (controlTools).
+// control token can also start, stop and restart apps and VMs (controlTools), and
+// an update token can update apps as well (updateTool).
 const (
 	AccessRead    = "read"
 	AccessControl = "control"
+	AccessUpdate  = "update"
 	AccessFull    = "full"
 )
 
@@ -120,8 +122,8 @@ func (st *tokenStore) create(name, access string, days int) (string, Token, erro
 		return "", Token{}, fmt.Errorf("the name must be plain text of up to %d characters", maxName)
 	case strings.EqualFold(name, "assistant"):
 		return "", Token{}, errors.New("the action log uses that name for Procyon's own Assistant; pick another")
-	case access != AccessRead && access != AccessControl && access != AccessFull:
-		return "", Token{}, errors.New("access must be read, control or full")
+	case !slices.Contains([]string{AccessRead, AccessControl, AccessUpdate, AccessFull}, access):
+		return "", Token{}, errors.New("access must be read, control, update or full")
 	case days < 0 || days > maxDays:
 		return "", Token{}, fmt.Errorf("expiry must be 0 (never) to %d days", maxDays)
 	}

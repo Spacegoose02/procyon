@@ -71,7 +71,8 @@ func (m *Module) Routes(mux *http.ServeMux, authed func(http.HandlerFunc) http.H
 
 func (m *Module) listTokens(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"tokens": m.tokens.list(),
-		"readTools": len(m.toolsFor(AccessRead)), "controlTools": len(m.toolsFor(AccessControl)), "fullTools": len(m.toolsFor(AccessFull))})
+		"readTools": len(m.toolsFor(AccessRead)), "controlTools": len(m.toolsFor(AccessControl)),
+		"updateTools": len(m.toolsFor(AccessUpdate)), "fullTools": len(m.toolsFor(AccessFull))})
 }
 
 func (m *Module) createToken(w http.ResponseWriter, r *http.Request) {
@@ -119,6 +120,8 @@ func accessText(a string) string {
 		return "full access"
 	case AccessControl:
 		return "start and stop"
+	case AccessUpdate:
+		return "start, stop and update"
 	}
 	return "read-only"
 }
@@ -134,8 +137,8 @@ func (m *Module) event(text string) {
 var browserOnly = map[string]bool{"open_install_form": true, "open_app_editor": true, "setup_open_wizard": true}
 
 // toolsFor returns the tools a token may use. Confirm marks every tool that
-// changes something, so read-only means "no Confirm tools", and a control
-// token gets the few in controlTools.
+// changes something, so read-only means "no Confirm tools". Control and update
+// tokens get the few in control.go.
 func (m *Module) toolsFor(access string) []ai.Tool {
 	if m.Assistant == nil {
 		return nil
@@ -173,8 +176,12 @@ func instructions(access string) string {
 		return s + " This token has full access. Calls run right away, without a question in Procyon, so ask the user before " +
 			"anything that stops apps, removes something, touches disks or changes the network."
 	}
-	if access == AccessControl {
-		return s + " This token can look things up, and start, stop and restart apps and VMs with " + controlNames() +
+	if limited(access) {
+		what := "start, stop and restart apps and VMs"
+		if access == AccessUpdate {
+			what = "start, stop, restart and update apps, and start, shut down and reboot VMs,"
+		}
+		return s + " This token can look things up, and " + what + " with " + controlNames(access) +
 			". Calls run right away, without a question in Procyon, so ask the user before anything that stops an app or a VM. " +
 			"To change anything else, tell the user what to do in Procyon."
 	}
