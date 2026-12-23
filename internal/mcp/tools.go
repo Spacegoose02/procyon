@@ -21,7 +21,7 @@ func (m *Module) AITools() []ai.Tool {
 		{
 			Name: "mcp_tokens_list",
 			Description: "List the access tokens that let AI agents outside Procyon (Claude Code and other MCP clients) use this " +
-				"server: id, name, read-only or full access, expiry and last use, never the token itself. To add an agent, tell the " +
+				"server: id, name, access (read, control = start, stop and restart, or full), expiry and last use, never the token itself. To add an agent, tell the " +
 				"user to open Settings > AI agents.",
 			Run: func(context.Context, json.RawMessage) (any, error) { return m.tokens.list(), nil },
 		},

@@ -27,8 +27,9 @@ the server. Most of the rules below exist to keep other people's code and data f
 - **Files** are downloaded as attachments with `Content-Security-Policy: sandbox`; only raster images preview inline.
 - **Commands** use `exec.Command` with argument lists, never a shell, and put `--` before user-supplied paths and hosts.
 - **Access tokens** for AI agents work only at `/api/mcp`, are saved as hashes, and are read-only and expire after 90 days
-  unless the owner chooses otherwise. A full-access token is as powerful as the admin login and runs without a question
-  in Procyon. Changing the password doesn't revoke tokens. See [MCP](MCP.md).
+  unless the owner chooses otherwise. A start and stop token adds only starting, stopping and restarting apps and VMs.
+  A full-access token is as powerful as the admin login. Neither asks a question in Procyon first.
+  Changing the password doesn't revoke tokens. See [MCP](MCP.md).
 - **Secrets** (password hash, two-factor secret, AI key, Cloudflare token, plugin secrets) are never returned by
   the API. `config.json` and each app's `app.json` and `compose.yaml` (which hold app passwords) are readable by root
   only.

@@ -31,13 +31,18 @@ Nothing can connect until you make an **access token** in **Settings → AI agen
 Connectors added on claude.ai connect from Anthropic's servers, not from your computer, so they can't reach a server
 that is only on your home network.
 
-## Read-only and full access
+## What a token can do
 
-| | Read-only (default) | Full access |
-|---|---|---|
-| Look things up: apps, logs, Doctor, monitoring, disks, backups | yes | yes |
-| Change things: start, stop, update and remove apps, run scripts, format disks, change the network | no | yes |
-| Asks you in Procyon first | not needed | **no** |
+| | Read-only (default) | Start and stop | Full access |
+|---|---|---|---|
+| Look things up: apps, logs, Doctor, monitoring, disks, backups | yes | yes | yes |
+| Start, stop and restart apps; start, shut down and reboot VMs | no | yes | yes |
+| Change anything else: update and remove apps, run scripts, format disks, change the network | no | no | yes |
+| Asks you in Procyon first | not needed | **no** | **no** |
+
+- **Start and stop** is for another program that needs a few buttons, such as a dashboard for several servers. It can
+  use only `app_action` and `vms_action`, and only the actions above. It can't force a VM off. Updating Procyon never adds
+  to what these tokens can do. An app that stops takes its service with it, so still treat the token as a secret.
 
 - **Full access is like giving the agent root.** The built-in Assistant shows an Approve card before each change. An
   outside agent's changes run right away, so its own approval prompts are the only check. Give full access only to an
@@ -49,7 +54,8 @@ that is only on your home network.
   still be fooled, which is another reason to stay with read-only.
 
 Which tools count as read-only is decided by each tool's `Confirm` flag (see [AI](AI.md#adding-tools-required-for-new-features)):
-the ones that make the Assistant ask first are the ones a read-only token can't use. Tools that only open a page in
+the ones that make the Assistant ask first are the ones a read-only token can't use. A start and stop token also gets the
+short list in `internal/mcp/control.go`. Tools that only open a page in
 your browser are left out.
 
 ## Keep it safe
@@ -60,7 +66,7 @@ your browser are left out.
 - **Revoke** a token in Settings when you stop using an agent. It stops working immediately. Changing the Procyon
   password doesn't revoke tokens.
 - The Assistant's [action log](AI.md) shows every call an agent made, under its token's name, with passwords hidden, and
-  the changes a read-only token was refused. Monitoring's event log (kind `agent`) shows tokens created and revoked, and
+  the changes a token was refused. Monitoring's event log (kind `agent`) shows tokens created and revoked, and
   notifications can send those.
 
 ## How it works
@@ -79,7 +85,7 @@ your browser are left out.
 |---|---|---|
 | POST | `/api/mcp` | the MCP endpoint (access token) |
 | GET | `/api/mcp/tokens` | tokens without their secrets, and how many tools each access level gets (browser login) |
-| POST | `/api/mcp/tokens` | `{name, access: "read" or "full", days}` (0 = never expires); returns the secret once |
+| POST | `/api/mcp/tokens` | `{name, access: "read", "control" (start and stop) or "full", days}` (0 = never expires); returns the secret once |
 | DELETE | `/api/mcp/tokens/{id}` | revoke |
 
 The Assistant can list and revoke tokens (`mcp_tokens_list`, `mcp_tokens_revoke`). It can't make one, because the

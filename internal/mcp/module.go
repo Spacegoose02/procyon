@@ -2,7 +2,7 @@
 // other MCP clients) use the server through the Model Context Protocol. It
 // offers the assistant's tools (internal/ai) at /api/mcp, to callers with an
 // access token made in Settings. Tokens are read-only unless the owner picks
-// full access. See docs/MCP.md.
+// start and stop, or full access. See docs/MCP.md.
 package mcp
 
 import (
@@ -71,7 +71,7 @@ func (m *Module) Routes(mux *http.ServeMux, authed func(http.HandlerFunc) http.H
 
 func (m *Module) listTokens(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"tokens": m.tokens.list(),
-		"readTools": len(m.toolsFor(AccessRead)), "fullTools": len(m.toolsFor(AccessFull))})
+		"readTools": len(m.toolsFor(AccessRead)), "controlTools": len(m.toolsFor(AccessControl)), "fullTools": len(m.toolsFor(AccessFull))})
 }
 
 func (m *Module) createToken(w http.ResponseWriter, r *http.Request) {
@@ -114,8 +114,11 @@ func (m *Module) revoke(id string) error {
 }
 
 func accessText(a string) string {
-	if a == AccessFull {
+	switch a {
+	case AccessFull:
 		return "full access"
+	case AccessControl:
+		return "start and stop"
 	}
 	return "read-only"
 }
@@ -131,17 +134,18 @@ func (m *Module) event(text string) {
 var browserOnly = map[string]bool{"open_install_form": true, "open_app_editor": true, "setup_open_wizard": true}
 
 // toolsFor returns the tools a token may use. Confirm marks every tool that
-// changes something, so read-only means "no Confirm tools".
+// changes something, so read-only means "no Confirm tools", and a control
+// token gets the few in controlTools.
 func (m *Module) toolsFor(access string) []ai.Tool {
 	if m.Assistant == nil {
 		return nil
 	}
 	var res []ai.Tool
 	for _, t := range m.Assistant.Tools() {
-		if browserOnly[t.Name] || strings.HasPrefix(t.Name, ownTools) || (t.Confirm && access != AccessFull) {
+		if browserOnly[t.Name] || strings.HasPrefix(t.Name, ownTools) || !allows(access, t) {
 			continue
 		}
-		res = append(res, t)
+		res = append(res, narrow(access, t))
 	}
 	return res
 }
@@ -168,6 +172,11 @@ func instructions(access string) string {
 	if access == AccessFull {
 		return s + " This token has full access. Calls run right away, without a question in Procyon, so ask the user before " +
 			"anything that stops apps, removes something, touches disks or changes the network."
+	}
+	if access == AccessControl {
+		return s + " This token can look things up, and start, stop and restart apps and VMs with " + controlNames() +
+			". Calls run right away, without a question in Procyon, so ask the user before anything that stops an app or a VM. " +
+			"To change anything else, tell the user what to do in Procyon."
 	}
 	return s + " This token is read-only. To change something, tell the user what to do in Procyon, or that they can " +
 		"make a full-access token in Settings, AI agents."

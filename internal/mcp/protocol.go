@@ -312,11 +312,24 @@ func (m *Module) call(w http.ResponseWriter, r *http.Request, req request, tok T
 		writeJSON(w, 200, result(fmt.Sprintf("Too many calls: the limit is %d a minute. Wait a minute.", perMinute), true))
 		return
 	}
-	if t.Confirm && tok.Access != AccessFull {
-		m.Assistant.LogDeclined(tok.Name, name, input, "The access token is read-only.")
-		writeJSON(w, 200, result("This access token is read-only, so it can't use "+name+
-			". The user can do this in Procyon, or make a full-access token in Settings, AI agents.", true))
+	if !allows(tok.Access, t) {
+		can := "is read-only"
+		if tok.Access == AccessControl {
+			can = "can only start, stop and restart apps and VMs"
+		}
+		m.Assistant.LogDeclined(tok.Name, name, input, "The access token "+can+".")
+		writeJSON(w, 200, result("This access token "+can+", so it can't use "+name+
+			". The user can do this in Procyon, or make a token with more access in Settings, AI agents.", true))
 		return
+	}
+	if t.Confirm && tok.Access != AccessFull {
+		checked, err := controlInput(name, input)
+		if err != nil {
+			m.Assistant.LogDeclined(tok.Name, name, input, "The access token can't use this action.")
+			writeJSON(w, 200, result(err.Error(), true))
+			return
+		}
+		input = checked
 	}
 	// A client that hangs up cancels a lookup. A change runs to its end, like
 	// one made in the web UI: stopping halfway could leave an app without

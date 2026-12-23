@@ -36,16 +36,19 @@
     const list = h("div", { class: "multi", style: "margin-bottom:14px" }, h("p", { class: "muted" }, "Loading…"));
     const fresh = h("div", {});
     const name = h("input", { placeholder: "Claude Code on my laptop", maxlength: "60", autocomplete: "off", "aria-label": "Name" });
-    const access = h("select", { "aria-label": "Access" }, h("option", { value: "read" }, "Read-only"), h("option", { value: "full" }, "Full access"));
+    const access = h("select", { "aria-label": "Access" }, h("option", { value: "read" }, "Read-only"), h("option", { value: "control" }, "Start and stop"), h("option", { value: "full" }, "Full access"));
+    const accessName = { control: "start and stop", full: "full access" };
     const days = h("select", { "aria-label": "Expires" }, h("option", { value: "30" }, "In 30 days"), h("option", { value: "90" }, "In 90 days"),
       h("option", { value: "365" }, "In 1 year"), h("option", { value: "0" }, "Never"));
     days.value = "90";
     const accessHint = h("p", { class: "hint", style: "margin:0" });
     let counts = null;
     const drawHint = () => {
-      const n = counts && (access.value === "full" ? counts.fullTools : counts.readTools);
+      const n = counts && counts[access.value + "Tools"];
       accessHint.textContent = access.value === "full"
         ? `Full access is like giving the agent root on this server${n ? ` (${n} tools)` : ""}. It can stop and remove apps, format disks and run scripts, and Procyon doesn't ask you first. Your agent's own approval prompts are the only check.`
+        : access.value === "control"
+        ? `The agent can look things up, and start, stop and restart apps and VMs${n ? ` (${n} tools)` : ""}. It can't update, change or remove them, force a VM off, or change anything else. Procyon doesn't ask you first.`
         : `The agent can look things up but not change anything${n ? ` (${n} tools)` : ""}. It can read logs, app settings and User Scripts, which may contain private information.`;
     };
     access.onchange = drawHint;
@@ -61,7 +64,7 @@
           const expired = t.expires && new Date(t.expires) <= new Date();
           return h("div", { class: "multi-row mcp-row" },
             h("div", {}, h("b", {}, t.name),
-              h("span", { class: "pill" + (t.access === "full" ? " mcp-full" : "") }, t.access === "full" ? "full access" : "read-only"),
+              h("span", { class: "pill" + (t.access === "full" ? " mcp-full" : "") }, accessName[t.access] || "read-only"),
               h("div", { class: "hint" }, [t.lastUsed ? "Last used " + day(t.lastUsed) : "Never used",
                 expired ? "expired " + day(t.expires) : t.expires ? "expires " + day(t.expires) : "never expires"].join(" · "))),
             h("button", { class: "btn sm", type: "button", "aria-label": "Revoke " + t.name, onclick: async () => {
