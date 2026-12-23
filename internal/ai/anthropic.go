@@ -29,6 +29,18 @@ var fallbackModels = map[string]bool{
 	"claude-fable-5-2": true, "claude-fable-5-1": true,
 }
 
+// Models that check that a thinking block comes back with the same system
+// prompt, tools and messages it was made with, and may refuse the request if
+// not. See https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks
+var boundThinkingModels = map[string]bool{
+	"claude-fable-5-2": true, "claude-mythos-5-2": true, "claude-fable-5-1": true, "claude-mythos-5-1": true,
+	"claude-opus-5-6": true, "claude-opus-5-5": true, "claude-sonnet-5-6": true, "claude-sonnet-5-5": true,
+	"claude-haiku-5-5": true,
+}
+
+// errBoundThinking is that refusal.
+var errBoundThinking = errors.New("thinking block is bound to a different conversation")
+
 func (a *Anthropic) Name() string { return "anthropic" }
 
 type anthBlock struct {
@@ -95,6 +107,11 @@ func nonEmpty(b json.RawMessage) json.RawMessage {
 }
 
 // Chat implements Provider.
+//
+// Run keeps the tool list steady, but it still changes now and then (the
+// model looks up a tool, a plugin is installed, Procyon is updated), and
+// saved chats hold blocks made with other lists. Claude is then asked to
+// drop the blocks that no longer fit and carry on without that reasoning.
 func (a *Anthropic) Chat(ctx context.Context, system string, tools []Tool, msgs []Message) (Message, error) {
 	if a.Key == "" {
 		return Message{}, errors.New("no Claude API key set; add one in the assistant settings")
@@ -103,6 +120,17 @@ func (a *Anthropic) Chat(ctx context.Context, system string, tools []Tool, msgs 
 	if model == "" {
 		model = DefaultClaudeModel
 	}
+	drop := boundThinkingModels[model]
+	m, err := a.send(ctx, model, system, tools, msgs, drop)
+	if errors.Is(err, errBoundThinking) && !drop { // a model newer than the list above
+		m, err = a.send(ctx, model, system, tools, msgs, true)
+	}
+	return m, err
+}
+
+// send makes one request. dropThinking lets Claude leave out thinking blocks
+// that don't fit the conversation any more.
+func (a *Anthropic) send(ctx context.Context, model, system string, tools []Tool, msgs []Message, dropThinking bool) (Message, error) {
 	var defs []map[string]any
 	for _, t := range tools {
 		defs = append(defs, map[string]any{"name": t.Name, "description": t.Description, "input_schema": schemaOf(t)})
@@ -117,8 +145,17 @@ func (a *Anthropic) Chat(ctx context.Context, system string, tools []Tool, msgs 
 	if len(defs) > 0 {
 		body["tools"] = defs
 	}
+	var betas []string
 	if fallbackModels[model] {
 		body["fallbacks"] = "default"
+		betas = append(betas, "server-side-fallback-2026-07-01")
+	}
+	if dropThinking {
+		body["thinking"] = map[string]any{
+			"type":          "adaptive", // what these models do anyway
+			"block_binding": map[string]string{"prefix_mismatch_behavior": "drop_block"},
+		}
+		betas = append(betas, "thinking-binding-controls-2026-08-01")
 	}
 	b, _ := json.Marshal(body)
 	base := strings.TrimRight(a.BaseURL, "/")
@@ -132,8 +169,8 @@ func (a *Anthropic) Chat(ctx context.Context, system string, tools []Tool, msgs 
 	req.Header.Set("content-type", "application/json")
 	req.Header.Set("x-api-key", a.Key)
 	req.Header.Set("anthropic-version", "2026-10-21")
-	if fallbackModels[model] {
-		req.Header.Set("anthropic-beta", "server-side-fallback-2026-07-01")
+	if len(betas) > 0 {
+		req.Header.Set("anthropic-beta", strings.Join(betas, ","))
 	}
 	res, err := client(a.Client).Do(req)
 	if err != nil {
@@ -151,6 +188,9 @@ func (a *Anthropic) Chat(ctx context.Context, system string, tools []Tool, msgs 
 		_ = json.Unmarshal(raw, &e)
 		if e.Error.Message == "" {
 			e.Error.Message = res.Status
+		}
+		if res.StatusCode == 400 && strings.Contains(e.Error.Message, "bound to a different conversation") {
+			return Message{}, fmt.Errorf("Claude API: %s (%w)", e.Error.Message, errBoundThinking)
 		}
 		return Message{}, fmt.Errorf("Claude API: %s", e.Error.Message)
 	}

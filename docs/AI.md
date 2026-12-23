@@ -31,6 +31,10 @@ assistant is set up. Saved to `/var/lib/procyon/ai.json` (mode 0600):
 - **Claude:** uses the owner's own API key from console.anthropic.com. Default model `claude-opus-5-5`.
   Requests use the Messages API over plain HTTP (no SDK, to keep dependencies minimal). The key is never sent back
   to the browser.
+- **"Invalid signature in thinking block" in v0.6.0:** with Claude, a chat could stop at its second question or after
+  the model looked up a tool. Earlier versions could do it too, when a plugin or an update changed the tools during a
+  chat. Later versions fix it, also for the chat that is stuck. Until you update, set the Claude model to
+  `claude-opus-5`, which doesn't check this.
 
 **Open WebUI** is also in the store as a ChatGPT-style chat for the local models (host networking, port 3000).
 
@@ -52,6 +56,13 @@ browser (web/ai.js)  --POST /api/ai/chat {messages, decisions}-->  internal/ai  
   **`find_tools`** the model looks up any others. Matching goes by words, so write tool descriptions with the words
   people use, and add a line to `synonyms` when they say something else. `select_test.go` checks real questions
   against the real tools; add one for a new feature.
+- **A Claude chat keeps its tool list** (`selectStableTools`). Claude's thinking blocks go back with each request and
+  are only valid with the system prompt and tools they were made with
+  ([prefix checks](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks)). So the
+  first question that matches a tool picks the list, and it only grows when the model finds another tool with
+  `find_tools`. When the list or prompt does change (that lookup, a plugin, an update of Procyon), the request asks
+  Claude to drop the old blocks (`drop_block`) instead of failing: the chat goes on without that earlier reasoning.
+  `thinking_test.go` runs chats against a stand-in for the API that does the same check.
 - **Tools with `Confirm: true`** (anything that changes something, runs a command or reads a file) stop the loop and
   come back as `pending`. The card shows what each call would do: an app's full settings, the lines that change, the
   command. **Each action has its own Approve and Decline**; approving one runs it, and the others keep waiting. With
