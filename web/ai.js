@@ -66,20 +66,21 @@
   document.head.append(Object.assign(document.createElement("style"), { textContent: css }));
 
   let busy = false;
+  let view = null; // the chat page last opened; a reply that comes in later draws there
   let chat = 0; // goes up with New chat, so a late reply can't bring the old chat back
 
-  async function send(view, msgs, decisions) {
+  async function send(msgs, decisions) {
     const mine = chat;
     const asked = decisions && openCalls(msgs);
     if (asked) saveAsk({ ...asked, answered: true });
-    busy = true; draw(view, msgs, null, decisions ? "Working on it…" : true);
+    busy = true; draw(msgs, null, decisions ? "Working on it…" : true);
     try {
       const r = await P.api("POST", "/ai/chat", { messages: msgs, decisions });
       if (mine !== chat) return;
       save(r.messages);
       saveAsk(r.pending && r.pending.length ? { calls: r.pending } : null);
       busy = false;
-      draw(view, r.messages, r.pending);
+      draw(r.messages, r.pending);
       for (const a of r.actions || []) await act(a);
     } catch (e) {
       if (mine !== chat) return;
@@ -88,7 +89,7 @@
       // already ran), so nothing runs twice.
       const got = e.data && e.data.messages;
       if (got && got.length) { save(got); msgs = got; }
-      draw(view, msgs, null, false, e.message);
+      draw(msgs, null, false, e.message);
     }
   }
 
@@ -159,10 +160,10 @@
 
   // Each action has its own buttons. Answering one runs (or skips) just that
   // one; the server then sends back the ones still waiting.
-  function approval(view, msgs, pending) {
+  function approval(msgs, pending) {
     const { h } = P;
     const many = pending.length > 1;
-    const decide = (calls, ok) => { if (!busy) send(view, msgs, Object.fromEntries(calls.map((p) => [p.id, ok]))); };
+    const decide = (calls, ok) => { if (!busy) send(msgs, Object.fromEntries(calls.map((p) => [p.id, ok]))); };
     const box = h("div", { class: "ai-approve" }, h("b", {}, many ? `The assistant wants to do ${pending.length} things:` : "The assistant wants to:"));
     for (const p of pending) box.append(h("div", { class: "ai-call" },
       h("b", {}, p.name), previewBox(p),
@@ -177,17 +178,17 @@
     return box;
   }
 
-  function draw(view, msgs, pending, thinking, error) {
+  function draw(msgs, pending, thinking, error) {
     const { h } = P;
-    const log = view.querySelector(".ai-log"); if (!log) return;
+    const log = view && view.querySelector(".ai-log"); if (!log) return;
     // The newest reply moves only when nothing comes after it.
     const live = !thinking && !error && !(pending && pending.length);
     log.replaceChildren(...msgs.flatMap((m, i) => bubble(m, i, msgs, live)).filter(Boolean));
     const hi = P.mascotOn && P.mascotOn() ? `Hi, I'm ${P.mascotName()}! ` : "";
     if (!msgs.length) log.append(said(hi + "Ask me to install apps, explain errors, or check on your server. I ask before changing anything.", "wave"),
       h("div", { class: "ai-sugg" }, ["What's running right now?", "Install Jellyfin with my GPU", "Set up a local AI chat with Ollama and Open WebUI", "Why is my app crashing?"].map((s) =>
-        h("button", { class: "btn sm", onclick: () => ask(view, s) }, s))));
-    if (pending && pending.length) log.append(said("Can I go ahead with this?", "curious"), approval(view, msgs, pending));
+        h("button", { class: "btn sm", onclick: () => ask(s) }, s))));
+    if (pending && pending.length) log.append(said("Can I go ahead with this?", "curious"), approval(msgs, pending));
     if (thinking) log.append(said(thinking === true ? "Thinking…" : thinking, "thinking"));
     if (error) log.append(said(error, "oops", { err: true }));
     log.scrollTop = log.scrollHeight;
@@ -197,10 +198,10 @@
   // ask sends a message. A message sent instead of an approval declines the
   // waiting calls (the server gives them a result). Returns false when it
   // can't send now, so the caller keeps the text.
-  function ask(view, text) {
+  function ask(text) {
     text = (text || "").trim(); if (!text || busy) return false;
     const msgs = load(); msgs.push({ role: "user", text }); save(msgs); saveAsk(null);
-    send(view, msgs);
+    send(msgs);
     return true;
   }
 
@@ -260,25 +261,27 @@
     return box;
   });
 
-  P.pages.assistant = async (view, arg) => {
+  P.pages.assistant = async (el, arg) => {
     const { h } = P;
     const st = await P.api("GET", "/ai/settings");
+    if (!el.isConnected) return; // left before it loaded
+    view = el;
     const setup = st.provider
       ? h("div", { class: "hint" }, "Using ", st.provider === "ollama" ? `Ollama (${st.ollamaModel || "no model chosen"})` : `Claude (${st.anthropicModel || "claude-opus-5-5"})`, ". ", h("a", { href: "#/settings" }, "Change in Settings"))
       : h("div", {}, h("p", {}, "The assistant isn't set up yet."), h("a", { class: "btn primary", href: "#/settings" }, "Set up in Settings"));
-    const input = h("textarea", { placeholder: "Ask anything about your server…", onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (ask(view, input.value)) input.value = ""; } } });
+    const input = h("textarea", { placeholder: "Ask anything about your server…", onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (ask(input.value)) input.value = ""; } } });
     view.replaceChildren(
-      h("div", { class: "head" }, h("h2", {}, "Assistant"), h("button", { class: "btn", onclick: () => { chat++; busy = false; save([]); saveAsk(null); draw(view, []); } }, "New chat")),
+      h("div", { class: "head" }, h("h2", {}, "Assistant"), h("button", { class: "btn", onclick: () => { chat++; busy = false; save([]); saveAsk(null); draw([]); } }, "New chat")),
       h("div", { class: "ai" },
         h("div", { class: "ai-chat" }, h("div", { class: "ai-log" }),
-          h("div", { class: "ai-input" }, input, h("button", { class: "btn primary", onclick: () => { if (ask(view, input.value)) input.value = ""; } }, "Send"))),
+          h("div", { class: "ai-input" }, input, h("button", { class: "btn primary", onclick: () => { if (ask(input.value)) input.value = ""; } }, "Send"))),
         h("div", { class: "ai-side" }, h("h3", {}, "Setup"), setup,
           h("h3", {}, "Action log"), h("div", { class: "hint" }, "Everything AI has done on this server. ", h("a", { href: "#/ai-log" }, "Open the log")))));
     const msgs = load(), open = busy ? null : openCalls(msgs);
-    draw(view, msgs, open && !open.answered ? open.calls : null, busy, open && open.answered ? UNKNOWN : undefined);
+    draw(msgs, open && !open.answered ? open.calls : null, busy, open && open.answered ? UNKNOWN : undefined);
     if (arg) {
       history.replaceState(null, "", "#/assistant");
-      if (!ask(view, arg)) { input.value = arg; P.toast("The assistant is still working on your last message. Send this one when it's done."); }
+      if (!ask(arg)) { input.value = arg; P.toast("The assistant is still working on your last message. Send this one when it's done."); }
     }
   };
   // The action log: every tool call by the assistant and other AI clients.
