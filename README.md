@@ -291,5 +291,7 @@ the web UI links to them from the sidebar (**Help and docs**) and **Settings →
 - [Tests, including the browser tests](docs/TESTING.md)
 - [Installer ISO and configuration backup](docs/ISO.md)
 - [Handoff and status](docs/HANDOFF.md)
+- [What shipped](docs/HISTORY.md)
+- [Retaking screenshots](docs/SCREENSHOTS.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Guide for AI agents and contributors](AGENTS.md)
