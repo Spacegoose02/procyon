@@ -51,7 +51,7 @@ checked. Update the row when you test something on real hardware.
 | Feature | Docs | Notes |
 |---|---|---|
 | CPU and memory limits per app and per service | [LIMITS](LIMITS.md) | Tested with real Docker (cgroup v1) and Compose 5: set, change, clear, too many CPUs rolled back, a container killed at its memory limit. The form checked in headless Chromium on desktop and at 390 × 844 |
-| App data: one folder (tidy-up), folder owners, access for server users | [APPDATA](APPDATA.md) | Moves, rollback, owners and ACL rules unit-tested with real folders and a fake app manager (rename and `cp -a`); the UI checked in headless Chromium on desktop and at 390 × 844 with the API stubbed. Not yet run against real Docker apps or on a server with two disks |
+| App data: one folder (tidy-up), folder owners, access for server users | [APPDATA](APPDATA.md) | Moves, rollback, owners and ACL rules unit-tested with real folders and a fake app manager (rename and `cp -a`), including being cut off at each point of a move; Procyon killed during a move against a fake docker; the UI checked in headless Chromium on desktop and at 390 × 844 with the API stubbed. Not yet run against real Docker apps or on a server with two disks |
 | Getting started guide and docs site links | [GETTING-STARTED](GETTING-STARTED.md) | Docs site built from `docs/` on GitHub |
 | Docker app manager, GPU picker, installer, self-upgrade | [ARCHITECTURE](ARCHITECTURE.md), [TEMPLATES](TEMPLATES.md) | v0.1 |
 | App Store and sources | [STORE](STORE.md) | 21 Procyon Community templates, about 450 apps across the sources |
@@ -78,7 +78,7 @@ checked. Update the row when you test something on real hardware.
 | Reverse proxy and HTTPS | [PROXY](PROXY.md) | Routing, local CA and HTTPS tested end to end with real containers. Let's Encrypt tested against Pebble in CI (all three challenges); not yet against real Let's Encrypt or a real Cloudflare zone |
 | VMs, GPU passthrough, System Devices | [VMS](VMS.md) | VMs boot and the console works against real libvirt 10 (software emulation). Passthrough and vfio-at-boot are fixture-tested only |
 | Proxmox LXC or VM | [PROXMOX](PROXMOX.md) | Dry-run against stub `pct`/`qm`; not yet run on a real Proxmox host |
-| UPS (NUT, apcupsd) and safe shutdown | [UPS](UPS.md) | Tested against fake NUT and apcupsd servers only. Not yet with a real USB UPS |
+| UPS (NUT, apcupsd) and safe shutdown | [UPS](UPS.md) | Tested against fake NUT and apcupsd servers. Starting apps again after a shutdown tested against real Docker with a daemon restart in place of the reboot. Not yet with a real USB UPS or a real power-off |
 | Security model and review | [SECURITY](SECURITY.md) | Every page loads under the new CSP in headless Chromium. Open items are listed there |
 | Doctor (health checks, Fix, Diagnose, snooze and ignore) | [DOCTOR](DOCTOR.md) | Checked against real Docker with a crashed, a crash-looping and a running app (Fix started the crashed one). Snooze, Ignore and Restore clicked through in headless Chromium against real Docker (the banner and counts follow; no sideways scroll at 390 px). Pool, parity, certificates, UPS and failed-service checks are tested with fakes only |
 | Notifications: ntfy, email (SMTP), Discord, webhooks; `procyon notify` | [NOTIFICATIONS](NOTIFICATIONS.md) | ntfy and webhooks tested end to end against local fake servers, SMTP against a fake server in tests. Not yet sent to real ntfy.sh, Gmail or Discord (the sandbox can't reach them) |

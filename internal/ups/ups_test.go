@@ -306,8 +306,10 @@ func testModule(t *testing.T) (*Module, *fakeNotifier, *[]string, *time.Time) {
 				return []byte("win11\nhome assistant\n\n"), nil
 			}
 			return nil, nil
-		case c == "docker ps -q":
+		case c == "docker ps -q --no-trunc":
 			return []byte("abc\ndef\n"), nil
+		case strings.HasPrefix(c, "docker inspect"):
+			return []byte("abc|true|0001-01-01T00:00:00Z|unless-stopped\ndef|true|0001-01-01T00:00:00Z|no\n"), nil
 		case c == "systemctl poweroff":
 			close(off)
 		}
@@ -387,7 +389,7 @@ func TestShutdownSequence(t *testing.T) {
 	}
 	want := []string{
 		"virsh list --name --state-running", "virsh shutdown win11", "virsh shutdown home assistant", "virsh list --name --state-running",
-		"docker ps -q", "docker stop -t 30 abc def", "systemctl stop smbd.service", "systemctl stop nmbd.service",
+		"docker ps -q --no-trunc", "docker inspect --type container -f " + inspectFormat + " abc def", "docker stop -t 30 abc def", "systemctl stop smbd.service", "systemctl stop nmbd.service",
 		"umount /mnt/user", "sync", "systemctl poweroff",
 	}
 	if !slices.Equal(*cmds, want) {

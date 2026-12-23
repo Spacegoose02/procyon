@@ -56,6 +56,11 @@ Before powering off, Procyon:
 3. stops Samba (`smbd`, `nmbd`) and unmounts the storage pool at `/mnt/user`, then runs `sync`,
 4. saves the event log, waits up to 10 seconds for notifications to go out, and runs `systemctl poweroff`.
 
+When the server is back, Procyon starts the containers it stopped again. Docker wouldn't do that by itself: an
+`unless-stopped` container that was stopped with `docker stop` stays off at the next boot. Only containers that were
+running and have a restart policy are started, so apps you had stopped yourself stay stopped. The list is kept in
+`/var/lib/procyon/ups/stopped.json` until then, and Procyon waits up to 5 minutes for Docker.
+
 Once it starts, the shutdown finishes even if power comes back. Each step shows on the UPS page.
 
 Procyon doesn't tell the UPS to cut its own output after the shutdown, so if power returns before the battery runs
@@ -119,4 +124,5 @@ reports `OB LB` shuts it down.
 ## Not yet verified
 
 The protocol clients, rules and shutdown sequence are unit-tested with fake NUT and apcupsd servers, and the page was
-tried against a fake NUT server. Not yet tried with a real USB UPS, a real Synology NUT server or a real apcupsd.
+tried against a fake NUT server. Starting apps again after a shutdown is tested against real Docker, with a restart
+of the Docker daemon standing in for the reboot (`TestResumeRealDocker`). Not yet tried with a real USB UPS, a real Synology NUT server or a real apcupsd.

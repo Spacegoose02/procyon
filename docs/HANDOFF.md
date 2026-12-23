@@ -1,6 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-23 (HANDOFF shortened; what shipped, test notes and screenshot steps have their own pages)_
+_Last updated: 2026-12-23 (apps come back after a UPS shutdown and an interrupted App data tidy-up)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next. Keep it short:
 
@@ -23,6 +23,8 @@ docs**) and **Settings → Help**; the address is `DOCS_URL` in `web/app.js` (al
 New users start at [GETTING-STARTED](GETTING-STARTED.md).
 
 **On main, not yet released** (one line each, newest first):
+- Apps start again after a UPS shutdown (see [UPS](UPS.md#shutdown-rules)), and an App data tidy-up interrupted by a restart
+  is undone or finished (see [APPDATA](APPDATA.md)).
 - The Assistant sends only the relevant tools with each question, installs and edits apps on the server, has Files and
   Terminal tools, asks approval per action with a preview, and keeps an action log at `#/ai-log` (see [AI](AI.md)).
 - Disk rebuilds: **Rebuild** on the Pool tab recomputes a dead data or parity disk onto a new one, and syncs wait while a
@@ -91,11 +93,6 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 
 ## Known limitations and decisions
 
-- After a safe shutdown on UPS battery, apps may stay off at the next boot: `internal/ups/shutdown.go` uses `docker stop`,
-  and Docker doesn't start `unless-stopped` containers again once they were stopped that way. Found by reading the
-  code, not yet reproduced.
-- If Procyon restarts in the middle of an App data tidy-up, the app being moved stays stopped (backups handle this, see
-  `internal/backups/recover.go`).
 - The Unraid Community Applications feed is not used, because it has no license (see [STORE](STORE.md)).
 - Sessions survive restarts and upgrades (token hashes in `sessions.json`). Only root signs in to the web UI (by
   design, like Unraid); other users are for file sharing.
