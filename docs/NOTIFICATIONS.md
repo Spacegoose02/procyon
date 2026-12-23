@@ -45,6 +45,7 @@ Every event in Monitoring's event log is offered to the channels, except contain
 | `system` | Procyon started | info |
 | `script` | `procyon notify` from a User Script or cron job | as given |
 | `assistant` | The assistant sent you a message (`notify_send`, which you approve) | as given |
+| `agent` | An access token was created or revoked, or an outside AI agent changed something (see [MCP](MCP.md)) | info |
 
 Disk health is checked every 30 minutes without waking spun-down disks. What was last reported for each disk is kept
 in `storage-health.json`, so a restart doesn't report the same warning again.

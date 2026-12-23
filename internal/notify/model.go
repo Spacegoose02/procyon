@@ -42,11 +42,13 @@ var Kinds = []struct{ ID, Label string }{
 	{"system", "Procyon started"},
 	{"script", "User Scripts (procyon notify)"},
 	{"assistant", "Messages from the assistant"},
+	{"agent", "AI agents: access tokens and what they changed"},
 }
 
 var kindLabel = map[string]string{
 	"alert": "Alert", "container": "App", "backup": "Backup", "storage": "Storage", "ups": "UPS",
 	"update": "Update", "system": "System", "script": "Script", "test": "Test", "assistant": "Assistant",
+	"agent": "AI agent",
 }
 
 // Levels, lowest first.

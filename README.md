@@ -77,6 +77,8 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
 - **Built-in AI assistant.** Ask "install Jellyfin with my GPU" or "why is Sonarr crashing?". It reads logs,
   fills in install forms and asks before changing anything. Use a private local model (Ollama, one click
   from the store) or Claude with your own API key. See [docs/AI.md](docs/AI.md).
+- **Works with your AI agents.** Connect Claude Code, Claude Desktop or any MCP client with an access token, read-only
+  unless you choose full access, and ask about or manage the server from there. See [docs/MCP.md](docs/MCP.md).
 - **A big app store on day one.** The Spacegoose02 apps come first, then the CasaOS app store and the
   linuxserver.io and binhex Unraid template repos (about 450 apps). Import any Unraid template or compose file
   in one click. Multi-container apps are supported. See [docs/STORE.md](docs/STORE.md).
@@ -279,7 +281,7 @@ the web UI links to them from the sidebar (**Help and docs**) and **Settings →
 - [Terminal and SSH](docs/TERMINAL.md), [Files](docs/FILES.md), [Logs](docs/LOGS.md)
 - [Reverse proxy and HTTPS](docs/PROXY.md), [Remote access (Tailscale, WireGuard)](docs/REMOTE.md)
 - [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Network shares (mount a NAS)](docs/NETMOUNTS.md), [Users and two-factor sign-in](docs/USERS.md), [Widgets](docs/WIDGETS.md), [Dashboard layouts](docs/LAYOUT.md)
-- [Migrate from CasaOS](docs/MIGRATE.md), [Registry logins](docs/REGISTRIES.md), [AI assistant](docs/AI.md)
+- [Migrate from CasaOS](docs/MIGRATE.md), [Registry logins](docs/REGISTRIES.md), [AI assistant](docs/AI.md), [AI agents (MCP server)](docs/MCP.md)
 - [App updates and rollback](docs/UPDATES.md), [Start all, Stop all, Check for updates, Update all](docs/BULK.md), [App data (tidy up, owners, access)](docs/APPDATA.md)
 - [Monitoring and alerts](docs/MONITORING.md), [Notifications](docs/NOTIFICATIONS.md), [Doctor](docs/DOCTOR.md), [UPS](docs/UPS.md), [User Scripts](docs/SCRIPTS.md)
 - [Baxter the mascot, celebrations and badges](docs/FUN.md)

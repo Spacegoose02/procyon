@@ -66,6 +66,7 @@ var excluded = map[string]bool{
 	resultFile:             true,
 	"network-pending.json": true,
 	"sessions.json":        true, // sign-ins belong to this server, not to a backup
+	"mcp.json":             true, // so a restore can't bring a revoked access token back
 	"storage-health.json":  true,
 }
 

@@ -37,6 +37,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/gpu"
 	"github.com/Spacegoose02/procyon/internal/layout"
 	"github.com/Spacegoose02/procyon/internal/logs"
+	"github.com/Spacegoose02/procyon/internal/mcp"
 	"github.com/Spacegoose02/procyon/internal/migrate"
 	"github.com/Spacegoose02/procyon/internal/monitor"
 	"github.com/Spacegoose02/procyon/internal/netmounts"
@@ -257,11 +258,19 @@ func serve() {
 		}
 		return last
 	}))
+	// Outside AI agents use the assistant's tools with an access token.
+	agents, err := mcp.New(*data, version)
+	if err != nil {
+		log.Fatal(err)
+	}
+	agents.Notify = mon
+	srv.Modules = append(srv.Modules, agents)
 	assistant, err := ai.New(*data, srv.Apps, cfg)
 	if err != nil {
 		log.Fatal(err)
 	}
 	assistant.Collect(toAny(srv.Modules)...)
+	agents.Tools = assistant.Tools
 	assistant.Persona = func() string {
 		if s := funMod.Settings(); s.Mascot {
 			return s.Name
