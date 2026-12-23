@@ -193,6 +193,9 @@ func serve() {
 	go mon.Run(context.Background())
 	srv.Modules = append(srv.Modules, mon)
 	upd := updates.New(*data, mgr)
+	if version != "dev" {
+		upd.Self = func(ctx context.Context) (*upgrade.Check, error) { return upgrade.CheckFor(ctx, version) }
+	}
 	upd.Notify = mon            // update and rollback events go to Monitoring
 	mgr.Updater = upd.UpdateApp // the app card's Update button rolls back too
 	go upd.Run(context.Background())
@@ -242,7 +245,7 @@ func serve() {
 	srv.Modules = append(srv.Modules, vmMod)
 	upsMod := upsModule(*data, stor.PoolPath, mon)
 	upsMod.Flush = func() { mon.Flush(); notifier.Drain(10 * time.Second) } // "shutting down" goes out first
-	go upsMod.Resume(context.Background()) // apps a UPS shutdown stopped
+	go upsMod.Resume(context.Background())                                  // apps a UPS shutdown stopped
 	go upsMod.RunLoop(context.Background())
 	srv.Modules = append(srv.Modules, upsMod, notifier)
 	plug := plugins.New(*data, func() string { return cfg.Get().AppDataRoot })

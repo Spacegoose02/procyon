@@ -106,6 +106,13 @@ func (m *Module) AITools() []ai.Tool {
 			},
 		},
 		{
+			Name:        "updates_system",
+			Description: "List the updates for the server itself: Debian packages (security updates first, from the package lists apt last fetched), whether a restart is needed, and whether a newer Procyon is out. Changes nothing. App updates are in updates_list.",
+			Run: func(ctx context.Context, _ json.RawMessage) (any, error) {
+				return m.CheckSystem(ctx), nil
+			},
+		},
+		{
 			Name:        "updates_check",
 			Description: "Ask the image registries whether newer images exist, for one app or (without app) for every app. Changes nothing on the server.",
 			Schema:      obj(map[string]any{"app": app}),

@@ -20,6 +20,7 @@ import (
 	"github.com/Spacegoose02/procyon/internal/apps"
 	"github.com/Spacegoose02/procyon/internal/backups"
 	"github.com/Spacegoose02/procyon/internal/docker"
+	"github.com/Spacegoose02/procyon/internal/upgrade"
 )
 
 // AppStore is the part of apps.Manager this module uses.
@@ -172,6 +173,14 @@ type Module struct {
 	Sleep  func(ctx context.Context, d time.Duration) error
 	// FreeSpace reports the free bytes on Docker's disk (swapped in tests).
 	FreeSpace func(ctx context.Context) (int64, error)
+
+	// Self checks for a newer Procyon. Nil in builds that never check.
+	Self func(ctx context.Context) (*upgrade.Check, error)
+	// Host runs a command on the server and AptLists is apt's list folder
+	// (both swapped in tests).
+	Host     func(ctx context.Context, name string, args ...string) (string, error)
+	AptLists string
+	aptTried time.Time // used only by Run
 
 	mu       sync.Mutex // guards st and settings files
 	st       *state
@@ -331,7 +340,8 @@ func (m *Module) Run(ctx context.Context) {
 	}
 }
 
-// Tick does what is due at t: a check when the last one is CheckHours old,
+// Tick does what is due at t: a check when the last one is CheckHours old, a
+// refresh of apt's package lists when they are a day old (unless checks are off),
 // automatic updates when their schedule matches, and the image cleanup when
 // its schedule matches.
 func (m *Module) Tick(ctx context.Context, t time.Time) {
@@ -343,6 +353,9 @@ func (m *Module) Tick(ctx context.Context, t time.Time) {
 		m.AutoUpdate(ctx, s)
 	} else if s.CheckHours > 0 && t.Sub(last) >= time.Duration(s.CheckHours)*time.Hour {
 		_, _ = m.CheckAll(ctx)
+	}
+	if s.CheckHours > 0 {
+		m.refreshLists(ctx)
 	}
 	if c, err := parseSchedule(s.CleanupSchedule); err == nil && c != nil && c.Match(t) {
 		_, _ = m.Cleanup(ctx, "schedule")

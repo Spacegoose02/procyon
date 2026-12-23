@@ -23,6 +23,8 @@ docs**) and **Settings → Help**; the address is `DOCS_URL` in `web/app.js` (al
 New users start at [GETTING-STARTED](GETTING-STARTED.md).
 
 **On main, not yet released** (one line each, newest first):
+- Outside agents and the Assistant can list the server's own package updates, and Procyon refreshes apt's lists once a day
+  (see [UPDATES](UPDATES.md#updates-for-the-server-itself)).
 - Access tokens for outside agents and dashboards can be limited to starting, stopping and restarting apps and VMs (see
   [MCP](MCP.md)).
 - Claude chats no longer stop with "Invalid signature in thinking block" when the Assistant's tools change (see
