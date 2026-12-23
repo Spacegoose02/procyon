@@ -110,6 +110,10 @@ Each step ships something usable on its own.
   an explicit "start after" setting per app for references Procyon can't see, and waiting for a dependency's health
   check before starting the next app.
 
+## AI agents (done)
+- An MCP server with access tokens, read-only by default, so Claude Code and other agents can use the Assistant's tools
+  (see [MCP](MCP.md)). Next: choosing which features a token can use.
+
 ## App data (done)
 - One app data folder for all apps (tidy-up with a preview, health check and rollback), folder owners that match the
   container's user, and access for server users through inherited ACLs (see [APPDATA](APPDATA.md)). Next: offer to

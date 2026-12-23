@@ -27,6 +27,7 @@ and don't change anything on the machine: `e2e/server.mjs` builds Procyon and ru
 | `apps.spec.mjs` | installing from the form, and that a slow install doesn't hold up another |
 | `rebuild.spec.mjs` | rebuilding a missing disk on a phone screen, and accepting a partial rebuild (the pool API is stubbed) |
 | `assistant.spec.mjs` | approvals survive leaving the page and reloading, a message declines them, late replies show up |
+| `agents.spec.mjs` | an access token from Settings connects an agent read-only, and stops working when revoked |
 
 Every test also fails on an uncaught JavaScript error. A page that a module adds to the menu is checked without a new test.
 For a new flow, add `e2e/<feature>.spec.mjs` and import `test` from `helpers.mjs`, which signs in first.
@@ -72,6 +73,7 @@ checked. Update the row when you test something on real hardware.
 | Migrate from CasaOS | [MIGRATE](MIGRATE.md) | Pull failures and retry tested with a fake docker CLI; `$AppID`/`$PUID`/`$PGID`/`$TZ` filled in and apps named by title, after a real Big Bear Immich migration lost its data paths |
 | Registry logins | [REGISTRIES](REGISTRIES.md) | Validation and the `docker login` call tested with a fake docker CLI; not yet against a real private registry |
 | AI assistant | [AI](AI.md) | Ollama or Claude. Every module registers tools. Installing, editing, approving one by one and the log were clicked through against real Docker with a scripted stand-in for Ollama. Tool selection is tested with the real tool list. Not yet tried with a real local model (the sandbox can't reach ollama.com) |
+| AI agents: MCP server with access tokens (read-only or full) | [MCP](MCP.md) | Connected with Claude Code 2.1.356 (`claude mcp list`), the official TypeScript client 2.6 and 1.32 (protocols 2026-07-28 and 2025-11-25) and `mcp-remote` 0.19, both access levels. Not yet used in a real conversation with a model, or through HTTPS with the local CA |
 | Welcome wizard (server name, timezone, network check, storage, AI, starter apps) | [WELCOME](WELCOME.md) | Hostname and timezone changes run `hostnamectl`/`timedatectl`; checked in a sandbox without systemd, not yet on a real server |
 | Phone layout and installable app (PWA) | [MOBILE](MOBILE.md) | Every page checked at 390×844 in headless Chromium with no sideways scroll; not yet on a real phone. Full install on Android needs HTTPS |
 | Monitoring, events and alerts | [MONITORING](MONITORING.md) | NVIDIA and AMD GPU readers are unit-tested only |

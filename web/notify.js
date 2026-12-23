@@ -185,7 +185,7 @@
         h("p", { class: "hint" }, "Get backup failures, disk warnings, power events, app crashes, alerts and updates on your phone, by email or in Discord. " +
           `Repeats of the same event within ${view.limits.dedupeMinutes} minutes are skipped, and each channel sends at most ${view.limits.hourly} messages an hour.`),
         view.channels.length ? list : h("p", { class: "muted" }, "No channels yet."),
-        recent,
+        recent || "",
         h("p", { class: "hint" }, "From User Scripts: procyon notify -level warn -title \"Disk check\" \"Something happened\""),
         h("div", { class: "foot" }, h("button", { class: "btn primary", type: "button", onclick: () => editChannel(view, null, save) }, "Add channel")));
     };
