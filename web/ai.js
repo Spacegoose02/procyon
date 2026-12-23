@@ -30,6 +30,8 @@
   }
   const UNKNOWN = "The connection closed before the result came back, so I can't tell whether that finished. Ask me to check.";
 
+  const DECLINED = "The user declined this action."; // internal/ai/module.go
+
   const css = `
 .ai{display:grid;grid-template-columns:1fr 300px;gap:16px;align-items:start}
 .ai-chat{background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;min-height:60vh;max-height:calc(100vh - 140px)}
@@ -52,7 +54,7 @@
 .ai-call .add{color:var(--green)}.ai-call .del{color:var(--red)}
 .ai-call summary,.ai-entry summary{cursor:pointer}.ai-call details{font-size:12px;color:var(--muted)}
 .ai-entries{display:grid;gap:8px}.ai-entry{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
-.ai-entry summary{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.ai-entry b{overflow-wrap:anywhere}
+.ai-entry summary{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.ai-entry b,.ai-entry .brief{overflow-wrap:anywhere}
 .ai-entry pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;background:var(--bg);padding:8px;border-radius:6px;font-size:12px;margin:8px 0 0}
 .ai-input{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}.ai-input textarea{resize:none;height:44px}
 .ai-side{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px}
@@ -133,7 +135,7 @@
       const first = i === msgs.findIndex((x) => x.role === "assistant" && x.text);
       return [said(m.text, newest ? moodFor(msgs, i) : "idle", { still: !newest, who: first })];
     }
-    if (m.role === "tool") return (m.results || []).map((r) =>
+    if (m.role === "tool") return (m.results || []).map((r) => r.output === DECLINED ? h("div", { class: "ai-tool" }, "✕ Declined " + r.name) :
       h("details", { class: "ai-tool" + (r.isError ? " bad" : "") }, h("summary", {}, (r.isError ? "⚠ " : "✓ ") + "Used " + r.name), h("pre", {}, r.output)));
     return [];
   }
@@ -298,11 +300,16 @@
         more.classList.toggle("hidden", rows.length < PAGE);
       } catch (e) { P.toast(e.message, true); }
     }
+    // The one value that says most about a call, for the closed row.
+    const brief = (input) => {
+      const v = input && (["command", "path", "name", "from", "template", "query", "bundle"].map((k) => input[k]).find((x) => typeof x === "string") || (input.app || {}).name || (input.paths || []).join(", "));
+      return v ? (v.length > 60 ? v.slice(0, 60) + "…" : v) : "";
+    };
     function entry(e) {
       const [label, cls] = STATUS[e.status] || [e.status, ""];
       return h("details", { class: "ai-entry" }, h("summary", {},
         h("span", { class: "muted" }, new Date(e.time).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })),
-        h("b", {}, e.tool), h("span", { class: "pill " + cls }, label),
+        h("b", {}, e.tool), h("span", { class: "brief" }, brief(e.input)), h("span", { class: "pill " + cls }, label),
         h("span", { class: "muted" }, (e.source === "assistant" ? "Assistant" : e.source) + (e.ms >= 1000 ? `, took ${Math.round(e.ms / 1000)}s` : ""))),
       h("pre", {}, inputText(e.input) || "(no input)"), e.output ? h("pre", {}, e.output) : null);
     }

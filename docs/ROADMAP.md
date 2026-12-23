@@ -122,6 +122,9 @@ Each step ships something usable on its own.
 
 ## Done
 - CPU and memory limits per app, and per service in multi-container apps (see [LIMITS](LIMITS.md)).
+- **Assistant that does the work:** it installs and edits apps itself, works with files and runs commands, each action
+  approved on its own with a preview, and logged (see [AI](AI.md)). Only the relevant tools go to the model, so small
+  local models keep up.
 - Doctor: one health page with checks across the server, Fix buttons and Diagnose with the assistant
   (see [DOCTOR](DOCTOR.md)). Findings can be snoozed or ignored (done). Next: more fixes (mount the pool, free a port) and notifications outside Procyon.
 - Reverse proxy with automatic HTTPS: per-app hostnames, Let's Encrypt (HTTP, TLS-ALPN and Cloudflare DNS

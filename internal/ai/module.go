@@ -361,6 +361,7 @@ func (mod *Module) resolve(ctx context.Context, calls []Call, have []Result, dec
 			if t.Preview != nil {
 				text, err := t.Preview(ctx, c.Input)
 				if err != nil { // can't work, so don't ask
+					mod.log.finish(mod.log.start(assistantSource, t, c.Input), "error", err.Error())
 					r.Output, r.IsError = err.Error(), true
 					done = append(done, r)
 					continue

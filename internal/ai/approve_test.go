@@ -101,10 +101,10 @@ func TestApproveOneAtATime(t *testing.T) {
 			t.Errorf("password in the log: %s", e.Input)
 		}
 	}
-	if s := strings.Join(got, " "); s != "demo_wipe:declined demo_look:ok demo_stop:ok" {
+	if s := strings.Join(got, " "); s != "demo_wipe:declined demo_look:ok demo_stop:ok demo_stop:error" {
 		t.Errorf("log: %s", s)
 	}
-	if ch := mod.log.list(10, 0, true); len(ch) != 2 || ch[1].Output != "stop done" || ch[1].Source != "assistant" {
+	if ch := mod.log.list(10, 0, true); len(ch) != 3 || ch[1].Output != "stop done" || ch[1].Source != "assistant" {
 		t.Errorf("changes: %+v", ch)
 	}
 }

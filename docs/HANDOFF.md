@@ -1,6 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-23 (Assistant fixes: whole store, hidden passwords, no stuck chats; before that, App Updates status badges stay on one line; before that, v0.5.3 released: App data (Tidy up into one folder, folder owners, access for server users), Network shares for SMB and NFS, a folder picker and copy buttons on Shares, Stop and Restart on partly running and crash-looping apps, and Check for updates on the dashboard and app cards with the version change)_
+_Last updated: 2026-12-23 (Assistant: relevant tools only, installs and edits apps, Files and Terminal tools, one approval per action, action log; before that, Assistant fixes: whole store, hidden passwords, no stuck chats; before that, App Updates status badges stay on one line; before that, v0.5.3 released: App data (Tidy up into one folder, folder owners, access for server users), Network shares for SMB and NFS, a folder picker and copy buttons on Shares, Stop and Restart on partly running and crash-looping apps, and Check for updates on the dashboard and app cards with the version change)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next.
 
@@ -21,6 +21,11 @@ Apps can have CPU and memory limits, per service in multi-container apps (see [L
 Assistant fixes, also not yet released: it searches every App Store source (it only knew the 8 built-in apps), app
 passwords in compose text no longer reach the model, and chats no longer get stuck when the approval card is left or
 a reply is cut off.
+
+Assistant improvements, also not yet released (see [AI](AI.md)): each question carries only the relevant tools (5 to
+16 KB instead of 75 KB for Ollama) plus `find_tools` for the rest, and Ollama is asked for a 16K context (a setting);
+`install_app` and `edit_app` act on the server after approval; `files_*` and `terminal_run` tools; every action is
+approved on its own, with a preview; and an action log at `#/ai-log`.
 
 **Shipped since v0.2.1** (in v0.3.0, v0.4.0, v0.4.1, v0.5.0, v0.5.1, v0.5.2 and v0.5.3):
 - AI setup moved into Settings, with a Test connection button (PR 18).
@@ -134,7 +139,7 @@ a reply is cut off.
 | Dashboard layouts: move, resize, hide widgets; Compact, Comfy, TV mode; sidebar or top bar | [LAYOUT](LAYOUT.md) | Drag, resize, hide, reload and the phone layout checked in headless Chromium (mouse and touch emulation); not yet on a real phone or TV |
 | Migrate from CasaOS | [MIGRATE](MIGRATE.md) | Pull failures and retry tested with a fake docker CLI; `$AppID`/`$PUID`/`$PGID`/`$TZ` filled in and apps named by title, after a real Big Bear Immich migration lost its data paths |
 | Registry logins | [REGISTRIES](REGISTRIES.md) | Validation and the `docker login` call tested with a fake docker CLI; not yet against a real private registry |
-| AI assistant | [AI](AI.md) | Ollama or Claude. Every module registers tools |
+| AI assistant | [AI](AI.md) | Ollama or Claude. Every module registers tools. Installing, editing, approving one by one and the log were clicked through against real Docker with a scripted stand-in for Ollama. Tool selection is tested with the real tool list. Not yet tried with a real local model (the sandbox can't reach ollama.com) |
 | Welcome wizard (server name, timezone, network check, storage, AI, starter apps) | [WELCOME](WELCOME.md) | Hostname and timezone changes run `hostnamectl`/`timedatectl`; checked in a sandbox without systemd, not yet on a real server |
 | Phone layout and installable app (PWA) | [MOBILE](MOBILE.md) | Every page checked at 390×844 in headless Chromium with no sideways scroll; not yet on a real phone. Full install on Android needs HTTPS |
 | Monitoring, events and alerts | [MONITORING](MONITORING.md) | NVIDIA and AMD GPU readers are unit-tested only |
@@ -208,6 +213,10 @@ download anonymously.
    with the NAS off and check Monitoring logs the failure and the share mounts within 5 minutes of the NAS coming back.
    Check Find servers lists the NAS (see [NETMOUNTS](NETMOUNTS.md)).
 
+17. Try the assistant on a real server with a real local model (`qwen3` 8B or larger): ask it to install an app, change a
+   port and find a crash, watch `ollama ps` for the 16K context and whether it stays on the GPU, and see if it calls
+   `find_tools` when it should. Questions it lacks a tool for belong in `internal/ai/select_test.go`.
+
 ## Adding an app to the Procyon Community store
 
 1. The app needs a public image. If the repo only builds from source, add a workflow that pushes
@@ -268,6 +277,7 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 60 | Settings → Registry logins |
 | 48 | App Updates → Image cleanup (element capture of `#image-cleanup`, after an update so it shows a last run) |
 | 100–104 | Update dialog: downloading (100, the progress response stubbed in Playwright because a local pull is too quick to catch), health check, finished with old → new, rolled back, and downloading on a phone. Run `registry:2` on port 5000, install an app from `localhost:5000/demo:latest`, and push images labeled `org.opencontainers.image.version` (1.4.2, 1.5.0, then a 1.6.0 whose command exits 1) to that tag before each update |
+| 12, 132, 133 | Assistant with three actions to approve, the action log, the Ollama settings (element capture of `#ai-settings`). Point the assistant at a small script that answers `POST /api/chat` like Ollama with the tool calls you want |
 | 126–129 | Check for updates: the dashboard dialog, one app with an update (element capture of `.up-dlg`), one app up to date, the dashboard dialog on a phone. Same seven apps as 107 with `GET /api/apps`, `/api/bulk`, `/api/updates`, `POST /api/updates/check` and `.../apps/*/check` stubbed in Playwright (images with `version` and `latest`). 107, 112, 63 and 64 were retaken from the same stubs |
 | 63–65 | App Updates page, update badges on the dashboard, App Updates on a phone (install an app whose tag is retagged to an older image, e.g. `docker tag nginx:1.27-alpine nginx:alpine`, then Check now) |
 | 73–78 | Dashboard layouts: custom layout, Customize mode, Compact with the top bar, TV mode at 1920×1080, Settings → Dashboard layout (element capture of `#layout`), Customize on a phone. Seed the layout with `PUT /api/layout`, two custom JSON widgets and three apps |

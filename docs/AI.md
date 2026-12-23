@@ -21,7 +21,13 @@ assistant is set up. Saved to `/var/lib/procyon/ai.json` (mode 0600):
 
 - **Local (Ollama):** private, runs on the server. Install **Ollama** from the App Store (category AI, NVIDIA GPU
   preselected), pull a model that supports tool calling (for example `qwen3` or `llama3.1`), then pick it in
-  settings. The default URL is `http://127.0.0.1:11434`.
+  settings. The default URL is `http://127.0.0.1:11434`. **Context size** is how much the model can read at once.
+  Automatic asks for 16K tokens; Ollama's own default on GPUs under 24 GB is 4K, too little for a chat with tools. More
+  needs more GPU memory. Procyon keeps each request within the size: it shortens old tool output first, then drops the
+  oldest questions, and never the newest one.
+
+  ![Ollama settings with the context size](screenshots/133-ai-ollama-settings.png)
+
 - **Claude:** uses the owner's own API key from console.anthropic.com. Default model `claude-opus-5-5`.
   Requests use the Messages API over plain HTTP (no SDK, to keep dependencies minimal). The key is never sent back
   to the browser.
@@ -40,9 +46,19 @@ browser (web/ai.js)  --POST /api/ai/chat {messages, decisions}-->  internal/ai  
   `main.go` from the fun module's settings), so the assistant answers to that name.
 - The browser keeps the conversation (sessionStorage) and sends it each time, so the server holds no chat state.
 - **Read-only tools** (list apps, read logs, search the store, system info) run straight away.
-- **Tools with `Confirm: true`** (start/stop/restart/update/remove) stop the loop and come back as `pending`.
-  The UI shows an Approve/Decline card; the answer is sent as `decisions` and only then does the tool run. The card
-  is still there after visiting another page or reloading. Typing a message instead declines the waiting calls.
+- **Only the relevant tools go to the model.** All of them together are about 75 KB, more than a small local model can
+  hold. `selectTools` (`select.go`) sends the everyday ones (apps, logs, store, Doctor), the ones whose name or
+  description matches the conversation, and the ones already used, up to 16 KB for Ollama and 32 KB for Claude. With
+  **`find_tools`** the model looks up any others. Matching goes by words, so write tool descriptions with the words
+  people use, and add a line to `synonyms` when they say something else. `select_test.go` checks real questions
+  against the real tools; add one for a new feature.
+- **Tools with `Confirm: true`** (anything that changes something, runs a command or reads a file) stop the loop and
+  come back as `pending`. The card shows what each call would do: an app's full settings, the lines that change, the
+  command. **Each action has its own Approve and Decline**; approving one runs it, and the others keep waiting. With
+  several there is also Approve all and Decline all. Lookups the model asked for after a waiting action wait with it.
+  The card is still there after visiting another page or reloading. Typing a message instead declines the waiting calls.
+- A call that can't work (an app name that is taken, a protected folder) goes straight back to the model with the
+  reason, without asking you.
 - **Every tool call gets a result.** Models reject a conversation with an unanswered call, so `settle` in `module.go`
   fills in a "no result" for calls the chat moved past. If the page closes while an approved tool runs, the card does
   not come back (it would run twice); the assistant is told to check instead.
@@ -53,9 +69,27 @@ browser (web/ai.js)  --POST /api/ai/chat {messages, decisions}-->  internal/ai  
   multi-container app's compose text. `app_logs` hides the same values. This goes by names, so a password in a
   variable called `FOO` is not recognized unless it is marked secret. Use `App.Redacted()`, `App.RedactText()` or
   `apps.RedactJSON()` when a new tool returns app settings.
+- **Installing and changing apps:** `install_app` and `edit_app` do it on the server after you approve the settings or
+  the difference. Changes are merged: a port, folder or variable replaces the one with the same container port, path or
+  name, and the rest stays (`App.Patch`). In a multi-container app, `composeEdits` sets single values and keeps
+  comments and hidden passwords (`App.EditCompose`). A failed install is removed, and a failed change is rolled back.
 - **UI actions** let a tool hand something to the browser instead of acting on the server. `open_install_form`
-  opens the normal install form, prefilled from a store template or from scratch; the owner reviews it and clicks
-  Install. This is how the assistant installs apps and drafts templates for images that aren't in the store.
+  opens the normal install form, prefilled, when you want to look things over or have to enter something yourself.
+- **Files and commands:** `files_*` tools follow the Files page's rules (see [FILES](FILES.md)), and `terminal_run` runs
+  one command as root or in an app's container (see [TERMINAL](TERMINAL.md)). Listing a folder is the only one that
+  doesn't ask.
+
+## Action log
+
+**Assistant → Open the log** (`#/ai-log`) lists every tool call: when, who asked (the assistant or another AI client),
+the input, and whether it was done, failed, declined or interrupted by a restart. It shows changes; tick **Show
+lookups too** for the rest. Passwords are hidden by the same rules as above, and file contents are not kept. The newest
+1,000 changes and 1,000 lookups stay in `/var/lib/procyon/ai-log.jsonl` (mode 0600), which configuration backups leave out.
+
+Code that runs tools for another AI client calls `Module.CallTool(ctx, source, name, input)`, which logs the call under
+that source, and `Module.LogDeclined` for one it refuses. Neither asks for approval: check `Tool.Confirm` first.
+
+![Action log](screenshots/132-ai-action-log.png)
 
 Procyon Doctor's `doctor_check` gives the assistant a quick view of everything that looks wrong, and the Doctor page's
 Diagnose button starts a chat with one problem (see [DOCTOR](DOCTOR.md)).
@@ -72,7 +106,9 @@ func (m *Module) AITools() []ai.Tool {
 		Schema: map[string]any{"type": "object",
 			"properties": map[string]any{"path": map[string]any{"type": "string"}},
 			"required":   []string{"path"}},
-		Confirm: false, // true for anything that changes state
+		Confirm: false, // true for anything that changes state or reads something private
+		// Preview: what the call would do, for the approval card. An error goes back to the model without asking.
+		// Sensitive: true keeps the output out of the action log.
 		Run: func(ctx context.Context, in json.RawMessage) (any, error) {
 			var p struct{ Path string }
 			if err := json.Unmarshal(in, &p); err != nil { return nil, err }
@@ -95,7 +131,8 @@ a registered one is ignored. See [PLUGINS](PLUGINS.md).
 
 | Method | Path | |
 |---|---|---|
-| GET/PUT | `/api/ai/settings` | provider, Ollama URL and model, Claude model; PUT with an empty key keeps the saved key, `clearKey: true` removes it |
+| GET/PUT | `/api/ai/settings` | provider, Ollama URL, model and context size (`ollamaContext`, 0 for automatic), Claude model; PUT with an empty key keeps the saved key, `clearKey: true` removes it |
+| GET | `/api/ai/log?limit=&before=&changes=1` | the action log, newest first; `before` is an entry's id |
 | GET | `/api/ai/tools` | every registered tool and whether it needs approval |
 | GET | `/api/ai/ollama/models?url=` | models pulled into Ollama |
 | POST | `/api/ai/test` | send one short message with the given (unsaved) settings; an empty key means the saved key |
@@ -107,6 +144,6 @@ a registered one is ignored. See [PLUGINS](PLUGINS.md).
 - Background log and health watcher that explains problems on the dashboard.
 - Template helper that drafts a store template from a GitHub repo URL.
 
-![Assistant asking for approval](screenshots/12-assistant.png)
+![Assistant asking for approval, one action at a time](screenshots/12-assistant.png)
 
 ![AI settings in Settings](screenshots/14-settings.png)

@@ -336,7 +336,16 @@ func (a *App) Summary() []string {
 	if c.WebUIPort != 0 || c.WebUIPath != "" {
 		add("Web UI", fmt.Sprintf("port %d%s", c.WebUIPort, c.WebUIPath))
 	}
-	limits := func(l Limits) string { b, _ := json.Marshal(l); return string(b) }
+	limits := func(l Limits) string {
+		cpu, mem := "any CPU", "any memory"
+		if l.CPUs != 0 {
+			cpu = fmt.Sprintf("%v CPUs", l.CPUs)
+		}
+		if l.MemoryMiB != 0 {
+			mem = fmt.Sprintf("%d MB memory", l.MemoryMiB)
+		}
+		return cpu + ", " + mem
+	}
 	if c.IsStack() {
 		for _, n := range slices.Sorted(maps.Keys(c.ServiceLimits)) {
 			add("Limits for "+n, limits(c.ServiceLimits[n]))
