@@ -77,6 +77,7 @@ a link to use its space instead), which disks still need formatting, and which a
 
 **Removing a disk.** The disk leaves `/mnt/user` and is unmounted. Its files stay on it. When parity exists, the removed
 disk's slot is pointed at an empty folder (SnapRAID's documented way to drop a disk) and the next sync runs with `-E`.
+Don't do this with a dead disk you want back: [rebuild it](#rebuilding-a-failed-disk) instead.
 Parity levels are removed from the top (parity2 before parity1). Pool disks can't be unmounted or mounted elsewhere
 from the other tabs.
 
@@ -129,18 +130,70 @@ while there is a cache.
 mergerfs settings change live (through its `.mergerfs` control file), so running apps aren't interrupted.
 
 **Sync now**, **Scrub now** and **Status report** (`snapraid status`) run on demand. The last sync and scrub are kept
-with their output. Restoring a failed disk is not in the UI yet: replace the disk, format it, mount it at the old
-`/mnt/diskN`, then run `snapraid -d dN fix` in the Terminal.
+with their output. A sync, by hand or scheduled, doesn't start while a pool disk isn't mounted or a rebuild isn't finished:
+it could give up the parity that brings the disk back. The first sync after a parity disk joins an already synced pool runs with
+`-F` (full), which SnapRAID requires.
 
-**Files Procyon writes:**
+## Rebuilding a failed disk
+
+![A missing disk on the Pool tab](screenshots/130-rebuild-missing-disk.png)
+
+When a pool disk is missing, not mounted or failing its S.M.A.R.T. checks, and the pool has parity, its row has a **Rebuild** button.
+
+1. Check the cables and restart first. A disk that comes back needs no rebuild, and loses nothing.
+2. Connect a replacement and format it on the Disks tab. For a data disk it must be at least as big as the old one
+   (1% less is fine, because brands differ) and no bigger than the parity disk. For a parity disk, at least as big as the biggest data disk.
+3. Press **Rebuild**, pick the replacement and start. It takes hours to days, in the background, with progress on the Pool tab.
+
+![The Rebuild dialog](screenshots/131-rebuild-dialog.png)
+
+**What comes back.** A data disk returns as it was at the last successful parity sync; the dialog shows when that was. Files
+added or changed on it since then are lost. With one parity disk, one disk can be missing at a time; with two, two (rebuild
+them one after the other). A parity disk is computed again from the data disks (`snapraid sync -F`), so nothing is lost.
+
+**While it runs:**
+
+![A rebuild in progress](screenshots/132-rebuild-running.png)
+
+- The replacement keeps the old disk's name (`disk2`), folder and place in SnapRAID. It joins `/mnt/user` once it's complete.
+- The files are computed from the *other* data disks, so a file deleted there can make files on the lost disk unrecoverable.
+  With **Protect the other data disks** (on by default), those disks are read-only branches in mergerfs: no new files, deletes
+  or renames through `/mnt/user`. With a cache, new files still land on the cache. Two gaps: writing *into* an existing file still works,
+  and so does anything that uses `/mnt/disk1` directly. Stop apps that change files on the pool if you can.
+- Syncs, scrubs, the mover and other pool changes wait.
+- The old disk, if it is still connected, is unmounted and not erased.
+
+**If it stops.** The rebuild is saved in `storage.json`. After a restart or an error, the Pool tab offers **Resume** or
+**Try again**, which keeps what is already there. If some files can't be recovered, their names are listed and you choose: fix the
+cause and try again (for example, put a deleted file back), or **Keep what was recovered**. What SnapRAID could compute of a
+broken file is kept as `<name>.unrecoverable`.
+
+![A partly rebuilt disk](screenshots/133-rebuild-partial.png)
+
+**Owners and permissions.** SnapRAID doesn't store them: `snapraid fix` leaves every file as root, mode 0600, which apps can't read. So
+after each successful sync Procyon records the owner and mode of everything on the data disks
+(`/var/lib/procyon/snapraid/owners/`) and puts them back after a rebuild. If the last sync was made by v0.5.3 or older there is no
+record: files then get the owner of the same folder on another disk where there is one, and the result says how many didn't.
+ACLs and extended attributes aren't recorded; **Settings → App data** can apply app data access again.
+
+**Files written while the disk was missing.** mergerfs can't tell a missing disk from an empty folder, so new files may land in
+`/mnt/disk2` on the system disk. The rebuild moves them to `/mnt/disk2.before-rebuild` and says so. Copy what you need to `/mnt/user`, then delete that folder.
+
+Under the hood, for `disk2`: `snapraid -d d2 fix`, with `-D` when a second disk is missing too.
+
+## Files Procyon writes
 
 - `/etc/fstab`: one `# procyon` line per member (`nofail`) and one for the mergerfs pool, like
-  `/mnt/disk1:/mnt/disk2 /mnt/user fuse.mergerfs defaults,allow_other,cache.files=off,dropcacheonclose=true,moveonenospc=true,category.create=pfrd,minfreespace=20G,fsname=procyon-pool,nofail 0 0 # procyon`
+  `/mnt/disk1:/mnt/disk2 /mnt/user fuse.mergerfs defaults,allow_other,cache.files=off,dropcacheonclose=true,moveonenospc=true,category.create=pfrd,minfreespace=20G,fsname=procyon-pool,x-systemd.wanted-by=local-fs.target 0 0 # procyon`
 - `/etc/snapraid.conf`: written from the pool. A config Procyon didn't write is kept once as `snapraid.conf.pre-procyon`.
   Content files go on the system disk (`/var/lib/procyon/snapraid/`) and the first three data disks.
 - `/etc/fstab` with a cache: the cache partition's line (`/mnt/cache`), `/mnt/user` with the cache first and `category.create=ff`,
   and `/mnt/user0` (`fsname=procyon-array`) over the data disks.
-- `/var/lib/procyon/storage.json`: members, cache, settings and the last runs.
+- `/var/lib/procyon/storage.json`: members, cache, settings, the last runs and an unfinished rebuild.
+
+The pool's fstab lines use `x-systemd.wanted-by=local-fs.target` instead of `nofail`. Both let the server boot without the pool, but
+mergerfs 2.33 (in Debian 12 and Ubuntu 24.04) can stop with `unknown option 'nofail'`. If your pool shows *Not mounted* for
+that reason, press **Save settings** on the Pool tab after upgrading: it writes the new line and mounts the pool.
 
 The installer adds `rsync`, and `mergerfs` and `snapraid` when the release has them. Otherwise the Pool tab offers to install them.
 
@@ -186,6 +239,9 @@ The **Network shares** tab mounts SMB and NFS shares from a NAS or another PC un
 | PUT | `/api/storage/pool/system` | `{"inPool":true,"reserveGB":50}` |
 | PUT | `/api/storage/pool/cache` | `{"partition":"nvme1n1p1"}`, or `"system"` for the system disk |
 | DELETE | `/api/storage/pool/cache` | removes an empty cache |
+| POST | `/api/storage/rebuild` | `{"disk":"disk2","partition":"sdf1","readOnly":true}` |
+| POST | `/api/storage/rebuild/resume` | continues a rebuild that failed or was interrupted |
+| POST | `/api/storage/rebuild/accept` | ends a partial rebuild with what was recovered |
 | POST | `/api/storage/mover` | starts the mover in the background |
 | POST | `/api/storage/parity/{sync\|scrub}` | starts a background job |
 | GET | `/api/storage/parity/status` | `snapraid status` output |
@@ -194,7 +250,7 @@ The **Network shares** tab mounts SMB and NFS shares from a NAS or another PC un
 AI tools: `storage_disks`, `storage_smart`, `storage_mounts`, `storage_pool`, `storage_parity_status` (read-only), and
 `storage_selftest`, `storage_mount`, `storage_unmount`, `storage_format`, `storage_pool_add_disk`,
 `storage_pool_remove_disk`, `storage_pool_settings`, `storage_pool_system_disk`, `storage_cache_set`, `storage_cache_remove`,
-`storage_mover_run`, `storage_parity_run` (each needs approval).
+`storage_mover_run`, `storage_parity_run`, `storage_rebuild_disk`, `storage_rebuild_resume`, `storage_rebuild_accept` (each needs approval).
 
 For development, `PROCYON_FSTAB`, `PROCYON_MOUNT_ROOT`, `PROCYON_DISK_ROOT`, `PROCYON_POOL_PATH`, `PROCYON_ARRAY_PATH`, `PROCYON_SNAPRAID_CONF` and
 `PROCYON_MOUNTS_FILE` point the system files and folders somewhere harmless.
@@ -207,5 +263,12 @@ size and emptiness rules, the mergerfs fstab line and live xattr updates, snapra
 schedule with its deletion guard, and the cache: adding a partition or the system disk, the cache-first `ff` line and
 `/mnt/user0`, the mover's file list (kept folders, minimum age), the rsync call, its threshold and schedule, and removal. The UI was checked with fixture lsblk and smartctl output.
 
+Rebuilds were run end to end with real SnapRAID 12, mergerfs 2.33.5 and XFS, on **file-backed loop devices of about 1 GB
+standing in for disks**: one dead data disk, two dead disks with two parity disks, a dead parity disk, a disk that disappears while a
+file on it is open, SnapRAID killed halfway and resumed, Procyon killed and restarted, and a file made unrecoverable on purpose.
+Contents, owners, modes and hard links matched afterwards, and `snapraid check` found no errors. `lsblk` and `udevadm` were wrapped to present
+the loop devices as disks, and "dying" meant detaching the device. **Not tested: a real failed disk** (read errors, a disk that hangs
+instead of disappearing), full-size disks and how long they take, and a reboot under systemd in the middle.
+
 Still to test on real hardware: a real format and mount, smartctl behind USB bridges and HBAs, mergerfs and SnapRAID on
-real disks (including the live branch change), the mover with real rsync on a live mergerfs pool, and booting with the generated fstab.
+real disks, the mover with real rsync on a live mergerfs pool, and booting with the generated fstab.

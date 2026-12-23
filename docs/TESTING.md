@@ -25,6 +25,7 @@ and don't change anything on the machine: `e2e/server.mjs` builds Procyon and ru
 | `pages.spec.mjs` | every page in the menu loads, on a desktop and at 390×844, without sideways scrolling |
 | `router.spec.mjs` | a slow page doesn't draw over the page opened after it |
 | `apps.spec.mjs` | installing from the form, and that a slow install doesn't hold up another |
+| `rebuild.spec.mjs` | rebuilding a missing disk on a phone screen, and accepting a partial rebuild (the pool API is stubbed) |
 | `assistant.spec.mjs` | approvals survive leaving the page and reloading, a message declines them, late replies show up |
 
 Every test also fails on an uncaught JavaScript error. A page that a module adds to the menu is checked without a new test.

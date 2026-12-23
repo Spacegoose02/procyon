@@ -135,7 +135,7 @@ func TestPoolAddDisks(t *testing.T) {
 	}
 	fstab, _ := os.ReadFile(m.Fstab)
 	if !strings.Contains(string(fstab), "UUID=uuid-b "+disk1) ||
-		!strings.Contains(string(fstab), disk1+" "+m.PoolPath+" fuse.mergerfs defaults,allow_other,cache.files=off,dropcacheonclose=true,moveonenospc=true,category.create=pfrd,minfreespace=20G,fsname=procyon-pool,nofail 0 0 # procyon") {
+		!strings.Contains(string(fstab), disk1+" "+m.PoolPath+" fuse.mergerfs defaults,allow_other,cache.files=off,dropcacheonclose=true,moveonenospc=true,category.create=pfrd,minfreespace=20G,fsname=procyon-pool,x-systemd.wanted-by=local-fs.target 0 0 # procyon") {
 		t.Fatalf("fstab:\n%s", fstab)
 	}
 	if _, err := os.Stat(m.SnapraidConf); err == nil {

@@ -1,6 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-23 (browser tests in CI; before that, backups survive a restart, one slow install no longer blocks others, the mover waits for a long parity sync; before that, Assistant fixes: whole store, hidden passwords, no stuck chats; before that, CPU and memory limits per app; before that, App Updates status badges stay on one line; before that, v0.5.3 released: App data (Tidy up into one folder, folder owners, access for server users), Network shares for SMB and NFS, a folder picker and copy buttons on Shares, Stop and Restart on partly running and crash-looping apps, and Check for updates on the dashboard and app cards with the version change)_
+_Last updated: 2026-12-23 (rebuild a failed disk from the UI; before that, browser tests in CI; before that, backups survive a restart, one slow install no longer blocks others, the mover waits for a long parity sync; before that, Assistant fixes: whole store, hidden passwords, no stuck chats; before that, CPU and memory limits per app; before that, App Updates status badges stay on one line; before that, v0.5.3 released: App data (Tidy up into one folder, folder owners, access for server users), Network shares for SMB and NFS, a folder picker and copy buttons on Shares, Stop and Restart on partly running and crash-looping apps, and Check for updates on the dashboard and app cards with the version change)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next.
 
@@ -21,6 +21,10 @@ Apps can have CPU and memory limits, per service in multi-container apps (see [L
 Assistant fixes, also not yet released: it searches every App Store source (it only knew the 8 built-in apps), app
 passwords in compose text no longer reach the model, and chats no longer get stuck when the approval card is left or
 a reply is cut off.
+
+Disk rebuilds, also not yet released: **Rebuild** on the Pool tab recomputes a dead data or parity disk onto a new one, resumes after
+a restart, and puts file owners back. Syncs wait while a pool disk is missing. Two fixes came out of it: the pool's
+fstab lines no longer use `nofail` (mergerfs 2.33 refused it, so the pool didn't mount), and syncs work after adding a second parity disk.
 
 Reliability fixes, also not yet released: a restart or upgrade during a backup no longer leaves its apps stopped (they are
 started again and the run is logged as failed), a slow install no longer holds up other apps, a slow page no longer
@@ -132,7 +136,7 @@ approvals (see [TESTING](TESTING.md)).
 | Files | [FILES](FILES.md) | |
 | Logs and Problems | [LOGS](LOGS.md) | The journal needs systemd |
 | Networks | [NETWORKING](NETWORKING.md) | Web UI port: moved 8080 → 80 end to end in a dev container with a restart loop standing in for systemd (the page followed and stayed signed in), and the startup fallback when the saved port was taken |
-| Storage: disks, S.M.A.R.T., format, mounts, pool (mergerfs, system disk optional), parity (SnapRAID), cache with a mover | [STORAGE](STORAGE.md) | Fixture-tested; not yet on real disks. Next: per-share cache choice, rebuild a failed disk from the UI |
+| Storage: disks, S.M.A.R.T., format, mounts, pool (mergerfs, system disk optional), parity (SnapRAID), disk rebuilds, cache with a mover | [STORAGE](STORAGE.md) | Format, pool, sync and rebuilds run with real mergerfs and SnapRAID on loop devices standing in for disks; not yet on real disks or a disk that really failed. The mover is fixture-tested. Next: per-share cache choice |
 | SMB shares | [SHARES](SHARES.md) | Tested against Samba 4 with smbclient. The folder picker (Browse…) and copy buttons were checked in a browser on desktop and at 390 × 844 |
 | Network shares (mount SMB/NFS from a NAS or PC) | [NETMOUNTS](NETMOUNTS.md) | Share listing tested against a real Samba 4 (guest, a user, a wrong password, an unreachable host); saving, fstab, credentials files, edit and remove tested through the API. Mounting itself is unit-tested only: the sandbox kernel has no cifs or nfs module. Not yet tried against a real NAS |
 | Users (root admin, two-factor sign-in, share users) | [USERS](USERS.md) | Share users tested against Samba 4 with smbclient. Two-factor tested with RFC 6238 vectors and a browser sign-in; not yet with a real phone app |
@@ -192,7 +196,7 @@ download anonymously.
    (see [VMS](VMS.md)). Try `scripts/proxmox.sh` on a Proxmox host, LXC with `--gpu` and `--vm`.
 6. Try the UPS page with a real USB UPS (check the driver starts and `upsc ups@localhost` reads it) and a Synology
    NUT server. Pull the plug once with a short "time on battery" rule to watch the whole shutdown.
-7. v0.3 storage: try the Storage page on real disks (format, pool, a parity sync, a cache with Move now), then per-share cache settings (see [ROADMAP](ROADMAP.md)).
+7. v0.3 storage: try the Storage page on real disks (format, pool, a parity sync, a cache with Move now). Then unplug a data disk that holds only copies and rebuild it onto a spare, then per-share cache settings (see [ROADMAP](ROADMAP.md)).
 8. Security open items in [SECURITY](SECURITY.md), first the one-time setup code for the first-run window.
 9. Set up a real ntfy topic, a Gmail app password and a Discord webhook on a server, and press Test on each
    (see [NOTIFICATIONS](NOTIFICATIONS.md)). Unplug the UPS once to check the "on battery" message arrives.
@@ -268,6 +272,7 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 | 115 | Networks → Web UI port with Change open (element capture of the Server network section). Write `/etc/procyon/procyon.env` with `PROCYON_LISTEN=:8080` and run the dev server on `:8080`; to show a LAN address in the hint, point Chromium at the server with `--proxy-server=http://127.0.0.1:8080` and open `http://192.168.1.10:8080`. 12 shows the port too |
 | 116–117 | Shares folder picker (Browse… in Add share) on a desktop and on a phone. `/api/shares` and `/api/files/places` stubbed in Playwright (three shares, `user`, `disk1`, `disk2` as disks), with real folders under `/mnt/disk1/media`. 11 and 20 use the same stub |
 | 121 | A partly running multi-container app on the dashboard: `trailmark` crash looping beside a running `trailmark-ollama` and an exited `trailmark-ollama-pull` beside a running Jellyfin and a crash-looping Sonarr (element capture of `.grid`). `GET /api/apps` stubbed in Playwright |
+| 130–134 | Storage → Pool: a missing disk, the Rebuild dialog, a rebuild running, a partial one with Details open, a missing disk on a phone. `GET /api/storage/pool` stubbed in Playwright (three 12 TB data disks with `disk2` missing, one 14 TB parity disk) |
 | 118–120 | Storage → Network shares with three remotes (mounted SMB, mounted read-only NFS, an unmounted guest share), Add a network share after Find servers and List shares, and the list on a phone. `GET /api/netmounts`, `/api/netmounts/scan` and `/api/netmounts/browse` stubbed in Playwright. 11 was retaken for the Shares page's new hint |
 | 122–125 | Settings → App data (element capture of `#appdata`), the Tidy up preview, Tidy up finished with one group rolled back, and the section on a phone. `/api/appdata`, `/api/appdata/owners`, `/api/appdata/plan` and `/api/appdata/tidy` stubbed in Playwright: `/srv/appdata` with three apps, `/DATA/AppData` with four, Trailmark's data folder owned by root |
 | 130–131 | Resource limits in the form: one container (with "Using now"), and per service for a multi-container app (element captures of the section). 04, 05 and 58 show it too |

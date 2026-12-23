@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -111,6 +112,17 @@ func doctorModule(d doctorDeps) *doctor.Module {
 			return nil, err
 		}
 		h := &doctor.PoolHealth{Configured: len(p.Data) > 0, Mounted: p.Mounted, Path: p.Path, Parity: len(p.Parity) > 0, Running: p.Job != nil}
+		for _, d := range slices.Concat(p.Data, p.Parity) {
+			if d.Missing || !d.Mounted {
+				h.Missing = append(h.Missing, d.Name)
+			}
+		}
+		if p.Rebuild != nil {
+			h.Rebuild = p.Rebuild.Disk
+			if p.Rebuild.Last != nil {
+				h.RebuildNote = p.Rebuild.Last.Summary
+			}
+		}
 		if s := p.LastSync; s != nil && !s.Skipped {
 			t := s.Started
 			if s.Finished != nil {

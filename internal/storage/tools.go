@@ -145,7 +145,7 @@ func (m *Module) AITools() []ai.Tool {
 		{
 			Name: "storage_pool",
 			Description: "Show the disk pool (mergerfs at /mnt/user plus SnapRAID parity): data and parity disks with space and health, " +
-				"settings, the parity schedule, the last sync and scrub, a running job, and partitions that could be added.",
+				"settings, the parity schedule, the last sync and scrub, a running job, an unfinished disk rebuild, and partitions that could be added.",
 			Run: func(ctx context.Context, _ json.RawMessage) (any, error) {
 				p, err := m.GetPool(ctx)
 				if p.LastSync != nil {
@@ -153,6 +153,12 @@ func (m *Module) AITools() []ai.Tool {
 				}
 				if p.LastScrub != nil {
 					p.LastScrub.Output = ""
+				}
+				if p.LastRebuild != nil {
+					p.LastRebuild.Output = tail(p.LastRebuild.Output, 20)
+				}
+				if p.Rebuild != nil && p.Rebuild.Last != nil {
+					p.Rebuild.Last.Output = ""
 				}
 				return p, err
 			},
@@ -293,6 +299,55 @@ func (m *Module) AITools() []ai.Tool {
 					return nil, err
 				}
 				return "Started a parity " + in.Kind + ".", nil
+			},
+		},
+		{
+			Name: "storage_rebuild_disk",
+			Description: "Rebuild a failed or missing pool disk (disk2, parity1) from parity onto a replacement partition: empty, formatted, at least as " +
+				"big as the old disk and no bigger than the parity disk (see storage_pool candidates). A data disk comes back as it was at the last sync (syncedAt); " +
+				"anything newer on it is lost, so tell the user that date first. The old disk isn't erased. Takes hours to days in the background; storage_pool shows progress. " +
+				"If the disk is only unplugged, reconnecting it is better than rebuilding.",
+			Schema: obj(map[string]any{
+				"disk":      str("The failed pool disk, e.g. disk2 or parity1."),
+				"partition": str("The replacement partition, e.g. sdd1."),
+				"read_only": map[string]any{"type": "boolean", "description": "Block new files, deletes and renames on the other data disks meanwhile, so nothing the rebuild needs disappears. Recommended (default true)."},
+			}, "disk", "partition"),
+			Confirm: true,
+			Run: func(ctx context.Context, input json.RawMessage) (any, error) {
+				in := struct {
+					Disk, Partition string
+					ReadOnly        bool `json:"read_only"`
+				}{ReadOnly: true}
+				if err := decode(input, &in); err != nil {
+					return nil, err
+				}
+				if err := m.StartRebuild(ctx, in.Disk, in.Partition, in.ReadOnly); err != nil {
+					return nil, err
+				}
+				return "Started rebuilding " + in.Disk + " onto " + in.Partition + ".", nil
+			},
+		},
+		{
+			Name:        "storage_rebuild_resume",
+			Description: "Continue a disk rebuild that failed or was interrupted by a restart (rebuild in storage_pool with no running job).",
+			Confirm:     true,
+			Run: func(ctx context.Context, _ json.RawMessage) (any, error) {
+				if err := m.ResumeRebuild(ctx); err != nil {
+					return nil, err
+				}
+				return "The rebuild continues.", nil
+			},
+		},
+		{
+			Name: "storage_rebuild_accept",
+			Description: "End a rebuild that couldn't recover every file: the disk joins the pool with what was recovered. After the next parity sync " +
+				"the other files can't be recovered any more, so only use it when the user accepts losing them.",
+			Confirm: true,
+			Run: func(ctx context.Context, _ json.RawMessage) (any, error) {
+				if err := m.AcceptRebuild(ctx); err != nil {
+					return nil, err
+				}
+				return "The disk is in the pool with what was recovered.", nil
 			},
 		},
 		{
