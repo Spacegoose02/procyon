@@ -24,6 +24,9 @@ func (m *Module) Routes(mux *http.ServeMux, authed func(http.HandlerFunc) http.H
 	mux.Handle("PUT /api/storage/pool/system", authed(m.hPoolSystem))
 	mux.Handle("PUT /api/storage/pool/cache", authed(m.hSetCache))
 	mux.Handle("DELETE /api/storage/pool/cache", authed(m.hRemoveCache))
+	mux.Handle("POST /api/storage/rebuild", authed(m.hRebuild))
+	mux.Handle("POST /api/storage/rebuild/resume", authed(m.hRebuildResume))
+	mux.Handle("POST /api/storage/rebuild/accept", authed(m.hRebuildAccept))
 	mux.Handle("POST /api/storage/mover", authed(m.hMover))
 	mux.Handle("POST /api/storage/parity/{kind}", authed(m.hParity))
 	mux.Handle("GET /api/storage/parity/status", authed(m.hParityStatus))
@@ -100,6 +103,33 @@ func (m *Module) hRemoveCache(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := opCtx(r, 2*time.Minute)
 	defer cancel()
 	reply(w, map[string]bool{"ok": true}, m.RemoveCache(ctx))
+}
+
+func (m *Module) hRebuild(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Disk      string `json:"disk"`      // disk2, parity1
+		Partition string `json:"partition"` // the replacement, sdd1
+		ReadOnly  bool   `json:"readOnly"`
+	}
+	if err := readJSON(r, &body); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	ctx, cancel := opCtx(r, 5*time.Minute)
+	defer cancel()
+	reply(w, map[string]bool{"ok": true}, m.StartRebuild(ctx, body.Disk, body.Partition, body.ReadOnly))
+}
+
+func (m *Module) hRebuildResume(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := opCtx(r, 5*time.Minute)
+	defer cancel()
+	reply(w, map[string]bool{"ok": true}, m.ResumeRebuild(ctx))
+}
+
+func (m *Module) hRebuildAccept(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := opCtx(r, 2*time.Minute)
+	defer cancel()
+	reply(w, map[string]bool{"ok": true}, m.AcceptRebuild(ctx))
 }
 
 func (m *Module) hMover(w http.ResponseWriter, r *http.Request) {

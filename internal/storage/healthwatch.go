@@ -101,13 +101,16 @@ func (m *Module) logRun(run ParityRun) {
 	if m.Events == nil {
 		return
 	}
-	what := map[string]string{"sync": "Parity sync", "scrub": "Parity check (scrub)", "move": "Mover"}[run.Kind]
+	what := map[string]string{"sync": "Parity sync", "scrub": "Parity check (scrub)", "move": "Mover", "rebuild": "Rebuild of " + run.Disk}[run.Kind]
 	if what == "" {
 		what = run.Kind
 	}
 	subject := "parity"
 	if run.Kind == "move" {
 		subject = "mover"
+	}
+	if run.Kind == "rebuild" {
+		subject = "rebuild"
 	}
 	switch {
 	case run.Skipped:

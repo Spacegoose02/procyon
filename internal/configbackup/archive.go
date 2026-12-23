@@ -86,6 +86,7 @@ var excludedPaths = []string{
 	"backups/cache", "backups/logs", "backups/running.json", "scripts/logs",
 	"monitor/history.json.gz", "monitor/events.json.gz", "monitor/active.json.gz",
 	"ups/history.json.gz", "notify/update.json", "updates/state.json",
+	"snapraid/owners", // recorded again by every parity sync
 	"appdata/state.json", "appdata/access-result.json",
 }
 
