@@ -261,6 +261,9 @@ func serve() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	assistant.Templates = func(ctx context.Context) ([]store.Template, []store.SourceStatus) {
+		return srv.Catalog.Load(ctx, cfg.Get().StoreSources, false)
+	}
 	assistant.Collect(toAny(srv.Modules)...)
 	assistant.Persona = func() string {
 		if s := funMod.Settings(); s.Mascot {
