@@ -99,7 +99,11 @@ func TestSelectRealTools(t *testing.T) {
 		"write a script that runs every sunday":                       {"scripts_save"},
 	} {
 		for prov, budget := range map[string]int{"ollama": ai.OllamaToolBudget, "claude": ai.ClaudeToolBudget} {
-			got := ai.SelectTools(all, []ai.Message{{Role: "user", Text: q}}, budget)
+			msgs := []ai.Message{{Role: "user", Text: q}}
+			got := ai.SelectTools(all, msgs, budget)
+			if prov == "claude" {
+				got = ai.SelectStable(all, msgs)
+			}
 			has, size := map[string]bool{}, 0
 			for _, tl := range got {
 				has[tl.Name] = true

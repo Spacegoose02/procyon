@@ -27,6 +27,8 @@ const (
 	// Tool descriptions per request, in bytes of JSON (about 4 per token).
 	claudeToolBudget = 32000
 	ollamaToolBudget = 16000
+	// claudeExtraBudget is for tools a Claude chat picks up later on.
+	claudeExtraBudget = 16000
 	// minScore drops tools that only share a common word with the question.
 	minScore = 2.0
 )
@@ -198,64 +200,114 @@ func toolSize(t Tool) int {
 	return len(t.Name) + len(t.Description) + len(b) + 40
 }
 
-// selectTools picks the tools to send with a conversation, within budget
-// bytes: the everyday ones, then those the model already used or looked up,
-// then the best matches for the newest question and the ones before it. The
-// result only depends on the conversation, so the server keeps no state. It
-// is sorted by name to help prompt caching.
-func selectTools(all []Tool, msgs []Message, budget int) []Tool {
-	byName := make(map[string]Tool, len(all))
+// picker collects tools by name until its budget (in bytes) is spent.
+type picker struct {
+	byName map[string]Tool
+	budget int
+	res    []Tool
+}
+
+func newPicker(all []Tool, budget int) *picker {
+	p := &picker{byName: make(map[string]Tool, len(all)), budget: budget}
 	for _, t := range all {
-		byName[t.Name] = t
+		p.byName[t.Name] = t
 	}
-	picked := map[string]bool{}
-	var res []Tool
-	add := func(name string) {
-		t, ok := byName[name]
-		if !ok || picked[name] {
-			return
-		}
-		n := toolSize(t)
-		if n > budget {
-			return
-		}
-		budget -= n
-		picked[name] = true
-		res = append(res, t)
+	return p
+}
+
+// add picks a tool once; unknown names and tools that don't fit are skipped.
+func (p *picker) add(name string) {
+	t, ok := p.byName[name]
+	if n := toolSize(t); ok && n <= p.budget {
+		p.budget -= n
+		p.res = append(p.res, t)
+		delete(p.byName, name)
 	}
-	add(findToolsName)
+}
+
+func (p *picker) addEveryday() {
+	p.add(findToolsName)
 	for _, n := range everydayTools {
-		add(n)
+		p.add(n)
 	}
+}
+
+// addUsed picks the tools the model already used or looked up, newest first.
+func (p *picker) addUsed(msgs []Message) {
 	for i := len(msgs) - 1; i >= 0; i-- {
 		for _, c := range msgs[i].Calls {
-			add(c.Name)
+			p.add(c.Name)
 		}
 		for _, r := range msgs[i].Results {
 			if r.Name == findToolsName && !r.IsError {
 				var found []foundTool
 				_ = json.Unmarshal([]byte(r.Output), &found)
 				for _, f := range found {
-					add(f.Name)
+					p.add(f.Name)
 				}
 			}
 		}
 	}
+}
+
+// sorted returns the picked tools by name, to help prompt caching.
+func (p *picker) sorted() []Tool {
+	sort.Slice(p.res, func(i, j int) bool { return p.res[i].Name < p.res[j].Name })
+	return p.res
+}
+
+// rankQuestion ranks the tools for the user message at msgs[i].
+func rankQuestion(all []Tool, msgs []Message, i int) []scored {
+	q := msgs[i].Text
+	// "Yes, do that" says nothing by itself: read what it answers.
+	if len(queryTerms(q)) < 3 && i > 0 && msgs[i-1].Role == "assistant" {
+		q += " " + msgs[i-1].Text
+	}
+	return rankTools(all, q)
+}
+
+// selectTools picks the tools to send with a conversation, within budget
+// bytes: the everyday ones, then those the model already used or looked up,
+// then the best matches for the newest question and the ones before it. The
+// result only depends on the conversation, so the server keeps no state.
+func selectTools(all []Tool, msgs []Message, budget int) []Tool {
+	p := newPicker(all, budget)
+	p.addEveryday()
+	p.addUsed(msgs)
 	for i := len(msgs) - 1; i >= 0; i-- {
 		if msgs[i].Role != "user" {
 			continue
 		}
-		q := msgs[i].Text
-		// "Yes, do that" says nothing by itself: read what it answers.
-		if len(queryTerms(q)) < 3 && i > 0 && msgs[i-1].Role == "assistant" {
-			q += " " + msgs[i-1].Text
-		}
-		for _, r := range rankTools(all, q) {
-			add(r.t.Name)
+		for _, r := range rankQuestion(all, msgs, i) {
+			p.add(r.t.Name)
 		}
 	}
-	sort.Slice(res, func(i, j int) bool { return res[i].Name < res[j].Name })
-	return res
+	return p.sorted()
+}
+
+// selectStableTools is selectTools for Claude, whose thinking blocks are only
+// valid with the tools they were made with: any change to the list makes
+// Claude lose its earlier reasoning (and the prompt cache). So the list is
+// chosen by the first question that matches any tool, and later questions
+// leave it alone. It only grows when the model looks up a tool it lacks.
+func selectStableTools(all []Tool, msgs []Message) []Tool {
+	p := newPicker(all, claudeToolBudget)
+	p.addEveryday()
+	for i, m := range msgs {
+		if m.Role != "user" {
+			continue
+		}
+		if ranked := rankQuestion(all, msgs, i); len(ranked) > 0 {
+			for _, r := range ranked {
+				p.add(r.t.Name)
+			}
+			break
+		}
+	}
+	// A budget of its own, so that these never push out a tool from above.
+	p.budget = claudeExtraBudget
+	p.addUsed(msgs)
+	return p.sorted()
 }
 
 type foundTool struct {

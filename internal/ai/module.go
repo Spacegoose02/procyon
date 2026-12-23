@@ -279,9 +279,9 @@ func (mod *Module) Run(ctx context.Context, p Provider, msgs []Message, decision
 	}
 	res.Messages = settle(msgs)
 	all := append(mod.Tools(), findTools(mod.Tools))
-	budget := claudeToolBudget
+	pick := func(msgs []Message) []Tool { return selectStableTools(all, msgs) }
 	if b, ok := p.(interface{ toolBudget() int }); ok {
-		budget = b.toolBudget()
+		pick = func(msgs []Message) []Tool { return selectTools(all, msgs, b.toolBudget()) }
 	}
 	for step := 0; step < maxSteps; step++ {
 		calls, have := openCalls(res.Messages)
@@ -304,7 +304,7 @@ func (mod *Module) Run(ctx context.Context, p Provider, msgs []Message, decision
 			}
 			decisions = nil // a decision applies to one call only
 		}
-		reply, err := p.Chat(ctx, systemPrompt(mod.persona(), areas(all)), selectTools(all, res.Messages, budget), res.Messages)
+		reply, err := p.Chat(ctx, systemPrompt(mod.persona(), areas(all)), pick(res.Messages), res.Messages)
 		if err != nil {
 			return res, err
 		}
