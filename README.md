@@ -80,6 +80,8 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
   installs and edits apps, works with files and runs commands. You approve each action on its own after seeing what it
   will do, and a log keeps them all. Use a private local model (Ollama, one click
   from the store) or Claude with your own API key. See [docs/AI.md](docs/AI.md).
+- **Works with your AI agents.** Connect Claude Code, Claude Desktop or any MCP client with an access token, read-only
+  unless you choose full access, and ask about or manage the server from there. See [docs/MCP.md](docs/MCP.md).
 - **A big app store on day one.** The Spacegoose02 apps come first, then the CasaOS app store and the
   linuxserver.io and binhex Unraid template repos (about 450 apps). Import any Unraid template or compose file
   in one click. Multi-container apps are supported. See [docs/STORE.md](docs/STORE.md).
@@ -284,6 +286,7 @@ the web UI links to them from the sidebar (**Help and docs**) and **Settings →
 - [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Network shares (mount a NAS)](docs/NETMOUNTS.md), [Users and two-factor sign-in](docs/USERS.md), [Widgets](docs/WIDGETS.md), [Dashboard layouts](docs/LAYOUT.md)
 - [Migrate from CasaOS](docs/MIGRATE.md), [Registry logins](docs/REGISTRIES.md), [AI assistant](docs/AI.md)
 - [App updates and rollback](docs/UPDATES.md), [Start all, Stop all, Check for updates, Update all](docs/BULK.md), [App data (tidy up, owners, access)](docs/APPDATA.md), [CPU and memory limits](docs/LIMITS.md)
+- [AI agents (MCP server)](docs/MCP.md)
 - [Monitoring and alerts](docs/MONITORING.md), [Notifications](docs/NOTIFICATIONS.md), [Doctor](docs/DOCTOR.md), [UPS](docs/UPS.md), [User Scripts](docs/SCRIPTS.md)
 - [Baxter the mascot, celebrations and badges](docs/FUN.md)
 - [VMs and GPU passthrough](docs/VMS.md), [Proxmox](docs/PROXMOX.md)

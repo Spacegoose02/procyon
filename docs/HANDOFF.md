@@ -25,6 +25,8 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 **On main, not yet released** (one line each, newest first):
 - Apps start again after a UPS shutdown (see [UPS](UPS.md#shutdown-rules)), and an App data tidy-up interrupted by a restart
   is undone or finished (see [APPDATA](APPDATA.md)).
+- Outside AI agents can use the Assistant's tools through an MCP server, with read-only or full access tokens from
+  Settings → AI agents (see [MCP](MCP.md)).
 - The Assistant sends only the relevant tools with each question, installs and edits apps on the server, has Files and
   Terminal tools, asks approval per action with a preview, and keeps an action log at `#/ai-log` (see [AI](AI.md)).
 - Disk rebuilds: **Rebuild** on the Pool tab recomputes a dead data or parity disk onto a new one, and syncs wait while a
@@ -90,6 +92,8 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 18. Try the assistant on a real server with a real local model (`qwen3` 8B or larger): ask it to install an app, change a
    port and find a crash, watch `ollama ps` for the 16K context and whether it stays on the GPU, and see if it calls
    `find_tools` when it should. Questions it lacks a tool for belong in `internal/ai/select_test.go`.
+19. AI agents: on a real server, make a read-only token, connect Claude Code and ask it what is running and why an app
+   crashed. Then try a full-access token with an app update that takes over a minute (see [MCP](MCP.md)).
 
 ## Known limitations and decisions
 
