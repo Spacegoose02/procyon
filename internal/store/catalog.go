@@ -139,6 +139,10 @@ func (c *Catalog) Load(ctx context.Context, sources []Source, refresh bool) ([]T
 			}
 			slug := SafeName(s.Name)
 			for _, t := range list {
+				// The list is cached and callers fill in placeholders, so
+				// hand out copies of what Fill writes to.
+				t.Volumes = append([]apps.Volume(nil), t.Volumes...)
+				t.Env = append([]apps.Env(nil), t.Env...)
 				t.Source = s.Name
 				t.ID = slug + "/" + t.Name
 				t.Project = SafeLink(t.Project)

@@ -40,6 +40,8 @@ type service struct {
 	Environment   map[string]string `yaml:"environment,omitempty"`
 	Devices       []string          `yaml:"devices,omitempty"`
 	Privileged    bool              `yaml:"privileged,omitempty"`
+	CPUs          float64           `yaml:"cpus,omitempty"`
+	MemLimit      string            `yaml:"mem_limit,omitempty"`
 	Labels        map[string]string `yaml:"labels"`
 	Deploy        *deploy           `yaml:"deploy,omitempty"`
 }
@@ -73,6 +75,9 @@ func (a *App) RenderCompose(hasKFD bool) ([]byte, error) {
 		Restart:       a.Restart,
 		Privileged:    a.Privileged,
 		Labels:        map[string]string{LabelApp: a.Name},
+	}
+	if a.Limits != nil {
+		s.CPUs, s.MemLimit = a.Limits.CPUs, a.Limits.memString()
 	}
 	cf := composeFile{Name: ProjectName(a.Name), Services: map[string]service{}}
 

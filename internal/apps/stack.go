@@ -88,6 +88,7 @@ func (a *App) stackCompose() ([]byte, error) {
 		default:
 			svc["labels"] = map[string]any{LabelApp: a.Name}
 		}
+		applyLimits(svc, a.ServiceLimits[n])
 		if _, ok := svc["restart"]; !ok {
 			svc["restart"] = a.Restart
 		}
