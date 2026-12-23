@@ -1,0 +1,19 @@
+#!/bin/sh
+# A stand-in for the docker CLI. An app is "running" while its file exists in
+# $FAKE_DOCKER_STATE. An app named slow takes a while to install.
+app() { echo "$*" | sed -n 's/.*-p procyon-\([a-z0-9_-]*\) .*/\1/p'; }
+case "$*" in
+  version*) echo 29.0.0 ;;
+  "network inspect"* | "image inspect"*) echo '[]' ;;
+  events*) exec sleep 1000 ;;
+  "ps -a --filter label=io.procyon.app"*)
+    for f in "$FAKE_DOCKER_STATE"/*; do
+      [ -e "$f" ] && n=$(basename "$f") && printf '%s\t%s\trunning\tUp 1 hour\texample/%s:1\n' "$n" "$n" "$n"
+    done ;;
+  compose*" up "*)
+    a=$(app "$*")
+    [ "$a" = slow ] && sleep 4
+    : >"$FAKE_DOCKER_STATE/$a" ;;
+  compose*" stop" | compose*" down") rm -f "$FAKE_DOCKER_STATE/$(app "$*")" ;;
+esac
+exit 0
