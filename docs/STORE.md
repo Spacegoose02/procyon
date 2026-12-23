@@ -52,11 +52,15 @@ To add one to Procyon Community, put it in `store/themes/<id>.json` and run `go 
 
 ## Adding an app to Procyon Community
 
+The app needs a public image. If the repo only builds from source, add a workflow that pushes
+`ghcr.io/spacegoose02/<app>` (see Spacegoose02/trailmark `.github/workflows/image.yml`), then make the package public once
+(GitHub → Packages → the package → Package settings → Change visibility).
+
 1. Start from an existing template:
    `go run ./cmd/storegen -convert https://github.com/<you>/<app>/blob/main/unraid/<app>.xml > store/apps/<app>.json`
 2. Edit the file. `name` must match the file name. Use `{{APPDATA}}` and `{{TZ}}` placeholders, and point `icon` at a PNG.
 3. Run `go run ./cmd/storegen` to rebuild `store/index.json`. CI checks it's up to date and that every template is valid.
-4. Open a pull request.
+4. Open a pull request. Servers see the app within 6 hours of the merge, or right away with **Refresh** in the App Store.
 
 The template format is described in [TEMPLATES.md](TEMPLATES.md). Multi-container apps set `compose` instead of `image`, `ports` and so on.
 
