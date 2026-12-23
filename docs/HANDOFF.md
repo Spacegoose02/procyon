@@ -1,6 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-23 (Assistant: relevant tools only, installs and edits apps, Files and Terminal tools, one approval per action, action log; before that, Assistant fixes: whole store, hidden passwords, no stuck chats; before that, App Updates status badges stay on one line; before that, v0.5.3 released: App data (Tidy up into one folder, folder owners, access for server users), Network shares for SMB and NFS, a folder picker and copy buttons on Shares, Stop and Restart on partly running and crash-looping apps, and Check for updates on the dashboard and app cards with the version change)_
+_Last updated: 2026-12-23 (Assistant: relevant tools only, installs and edits apps, Files and Terminal tools, one approval per action, action log; before that, Assistant fixes: whole store, hidden passwords, no stuck chats; before that, CPU and memory limits per app; before that, App Updates status badges stay on one line; before that, v0.5.3 released: App data (Tidy up into one folder, folder owners, access for server users), Network shares for SMB and NFS, a folder picker and copy buttons on Shares, Stop and Restart on partly running and crash-looping apps, and Check for updates on the dashboard and app cards with the version change)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next.
 
