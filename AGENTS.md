@@ -64,9 +64,10 @@ The dev server needs a running Docker daemon. Without one, the UI loads and show
    ([docs/TESTING.md](docs/TESTING.md)). A new page is covered by `e2e/pages.spec.mjs` as soon as it's in the menu.
 9. **Every feature PR updates the docs and screenshots in the same PR.** That means the feature's `docs/<MODULE>.md`
    (create it for a new module, and link it from README's feature list and Docs section), README when what users see
-   changes, `docs/HANDOFF.md` (status table and next actions), and `docs/ROADMAP.md` when an item is done. Retake the
+   changes, `docs/HANDOFF.md` (one line under "On main, not yet released", and next actions), the
+   feature's row in `docs/TESTING.md` (how it was tested), and `docs/ROADMAP.md` when an item is done. Retake the
    screenshots in `docs/screenshots/` that the change affects, and add one for a new page (see "Retaking screenshots"
-   in docs/HANDOFF.md). A PR that changes behavior without updating the docs is not finished.
+   in docs/SCREENSHOTS.md, and add new ones to its table). A PR that changes behavior without updating the docs is not finished.
 10. **Every feature exposes AI tools.** The assistant (`internal/ai`, see [docs/AI.md](docs/AI.md)) can only use what is
     registered with it. When you add a module, implement `AITools() []ai.Tool` on it (main.go collects them
     automatically). Expose read-only lookups freely; set `Confirm: true` on anything that changes state so the user
@@ -83,6 +84,7 @@ New features are modules, so they don't collide with each other:
 
 ## Conventions
 
+- `docs/HANDOFF.md` stays short: status and next steps only. When a release goes out, its lines move to `docs/HISTORY.md`.
 - Go: standard library first, `gofmt`, small packages, errors returned not logged.
 - Containers are labeled `io.procyon.app=<name>`. The compose project is `procyon-<name>`, and the container name is `<name>`.
 - Template placeholders: `{{APPDATA}}` and `{{TZ}}` are filled in by `store.Fill` (in `GET /api/templates` and imports).
