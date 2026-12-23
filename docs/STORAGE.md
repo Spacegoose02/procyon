@@ -102,6 +102,10 @@ disk0 at the same time). While there is a cache:
 - The mover refuses to run when `/mnt/user0` isn't mounted, so it never copies into an empty folder on the system disk.
 - Files on the cache aren't in SnapRAID parity until they are moved. A failed cache disk loses what's on it.
 
+- The mover, parity sync, scrub and other parity jobs never run at the same time. If the mover's or the sync's hour comes
+  while another one runs, it waits and starts when that one ends, even hours later. Long jobs run in the background, so
+  disk health checks go on during a sync that takes days. A schedule missed while Procyon was stopped isn't caught up.
+
 **Remove** the cache only when it is empty: take the kept folders out of the list, run Move now, then remove it. The
 mergerfs pools are updated live, the cache is unmounted and its fstab line removed. The last data disk can't be removed
 while there is a cache.

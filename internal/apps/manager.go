@@ -30,7 +30,16 @@ type Manager struct {
 	// (internal/appdata sets it). It returns true when the app should be
 	// restarted to pick up the change.
 	NewFolders func(ctx context.Context, a *App, created []string) bool
-	mu         sync.Mutex
+	locks      sync.Map // app name -> *sync.Mutex
+}
+
+// lock serializes changes to one app. Other apps aren't held up, so a slow
+// image download doesn't block installing or editing something else.
+func (m *Manager) lock(name string) (unlock func()) {
+	v, _ := m.locks.LoadOrStore(name, &sync.Mutex{})
+	mu := v.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
 }
 
 // Status combines an app definition with its live container state.
@@ -147,8 +156,7 @@ func (m *Manager) Save(ctx context.Context, a *App, create bool) (string, error)
 	if err := a.Validate(); err != nil {
 		return "", err
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	defer m.lock(a.Name)()
 
 	if _, err := os.Stat(m.appFile(a.Name)); err == nil && create {
 		return "", fmt.Errorf("an app named %q already exists", a.Name)
@@ -220,8 +228,7 @@ func (m *Manager) SaveDefinition(a *App) error {
 	if err != nil {
 		return err
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	defer m.lock(a.Name)()
 	if _, err := os.Stat(m.appFile(a.Name)); err != nil {
 		return ErrNotFound
 	}
@@ -290,8 +297,7 @@ func (m *Manager) Remove(ctx context.Context, name string) (string, error) {
 	if _, err := m.Get(name); err != nil {
 		return "", err
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	defer m.lock(name)()
 	out, err := docker.Compose(ctx, ProjectName(name), m.composeFile(name), "down")
 	if err != nil {
 		return out, err

@@ -238,6 +238,7 @@ func TestMoverSchedule(t *testing.T) {
 	if !m.moverTick(ctx) {
 		t.Fatal("mover not run at 02:00")
 	}
+	waitJob(t, m)
 	if m.moverTick(ctx) {
 		t.Error("mover ran twice in a day")
 	}
@@ -257,6 +258,7 @@ func TestMoverSchedule(t *testing.T) {
 	}
 	now = now.Add(23 * time.Hour)
 	m.moverTick(ctx)
+	waitJob(t, m)
 	if st, _ = m.loadPool(); !st.LastMove.Skipped {
 		t.Errorf("threshold not applied: %+v", st.LastMove)
 	}
@@ -279,4 +281,81 @@ func TestCacheSettingsValidate(t *testing.T) {
 	if err := defaultSettings().Validate(); err != nil {
 		t.Error(err)
 	}
+}
+
+// A mover whose hour comes during a long sync runs once the sync is done,
+// and doesn't get in between the sync and its weekly scrub.
+func TestMoverWaitsForSync(t *testing.T) {
+	m, _ := cachePool(t, part{"sdc1", "xfs", "uuid-ssd", 1e12, ""})
+	ctx := context.Background()
+	if _, err := m.SetCache(ctx, "sdc1"); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 8, 2, 0, 0, 0, time.Local)
+	m.Now = func() time.Time { return now }
+	if !m.claimJob("sync", true) {
+		t.Fatal("slot taken")
+	}
+	if m.moverTick(ctx) {
+		t.Fatal("mover ran during a sync")
+	}
+	now = now.Add(9 * time.Hour) // the sync ends at 11:00, long past the mover's hour
+	m.recordRunThen(ParityRun{Kind: "sync", OK: true, Started: now}, &ParityRun{Kind: "scrub"})
+	if m.moverTick(ctx) {
+		t.Fatal("mover ran between the sync and the scrub")
+	}
+	m.recordRun(ParityRun{Kind: "scrub", OK: true, Started: now})
+	if !m.moverTick(ctx) {
+		t.Fatal("the waiting mover didn't run")
+	}
+	waitJob(t, m)
+	if m.moverTick(ctx) {
+		t.Error("the mover ran twice")
+	}
+
+	// Turning the schedule off drops a waiting run.
+	now = now.Add(15 * time.Hour) // 02:00 the next day
+	m.claimJob("sync", true)
+	m.moverTick(ctx)
+	st, _ := m.loadPool()
+	s := st.Settings
+	s.MoverHour = -1
+	if _, err := m.SetPoolSettings(ctx, s); err != nil {
+		t.Fatal(err)
+	}
+	m.recordRun(ParityRun{Kind: "sync", OK: true, Started: now})
+	m.moverTick(ctx)
+	s.MoverHour = 2
+	if _, err := m.SetPoolSettings(ctx, s); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(5 * time.Hour)
+	if m.moverTick(ctx) {
+		t.Error("a dropped run still started")
+	}
+}
+
+// Scheduled jobs run in the background, so the schedule and the disk health
+// checks go on during a sync that takes days.
+func TestScheduledSyncDoesNotBlock(t *testing.T) {
+	m, _ := parityPool(t)
+	m.Now = func() time.Time { return time.Date(2026, 12, 7, 3, 0, 0, 0, time.Local) }
+	run, gate := m.Run, make(chan struct{})
+	m.Run = func(ctx context.Context, stdin, name string, args ...string) ([]byte, error) {
+		if name == "snapraid" {
+			<-gate
+		}
+		return run(ctx, stdin, name, args...)
+	}
+	if !m.scheduleTick(context.Background()) {
+		t.Fatal("sync not started")
+	}
+	if j := m.currentJob(); j == nil || j.Kind != "sync" || !j.Auto {
+		t.Errorf("job = %+v", j)
+	}
+	if m.scheduleTick(context.Background()) {
+		t.Error("a second sync started")
+	}
+	close(gate)
+	waitJob(t, m)
 }
