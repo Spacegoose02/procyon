@@ -127,6 +127,9 @@ func ParseCompose(data []byte, name string) (*Template, error) {
 	t.Image = casaosVars(str(svc["image"]), name)
 	t.Privileged, _ = svc["privileged"].(bool)
 	t.Restart = str(svc["restart"])
+	if l, _ := apps.LimitsFromService(svc); !l.IsZero() {
+		t.Limits = &l
+	}
 	if nm := str(svc["network_mode"]); nm == "host" || nm == "none" {
 		t.Network = nm
 	} else if nm == "bridge" {
@@ -182,7 +185,7 @@ func simpleService(svc map[string]any) bool {
 	}
 	allowed := map[string]bool{"image": true, "container_name": true, "restart": true, "ports": true,
 		"volumes": true, "environment": true, "devices": true, "privileged": true, "network_mode": true,
-		"deploy": true, "x-casaos": true}
+		"deploy": true, "cpus": true, "mem_limit": true, "x-casaos": true}
 	// Anything else (command, entrypoint, user, cap_add, healthcheck, labels,
 	// hostname, ...) can't be expressed by the form, so keep it as a stack
 	// rather than silently dropping it.
@@ -190,6 +193,9 @@ func simpleService(svc map[string]any) bool {
 		if !allowed[k] {
 			return false
 		}
+	}
+	if _, ok := apps.LimitsFromService(svc); !ok {
+		return false // a limit the form can't show
 	}
 	if nm := str(svc["network_mode"]); nm != "" && nm != "host" && nm != "bridge" && nm != "none" {
 		return false

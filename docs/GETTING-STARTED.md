@@ -57,6 +57,9 @@ You can skip this and keep everything on the system disk to start.
 - **Any Docker image:** **Add Container** opens an Unraid-style form for ports, folders, variables and a GPU.
   See [App template format](TEMPLATES.md).
 
+To keep one app from taking over the server, give it a CPU or memory limit in the form's **Resource limits** section.
+See [CPU and memory limits](LIMITS.md).
+
 Each app gets a card on the dashboard with buttons to open, stop, update, edit and see its logs. Removing an app never
 deletes its data folders.
 
