@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 )
 
 // The pool works like Unraid's array: data disks keep their own filesystem
@@ -113,6 +114,9 @@ type PoolState struct {
 	// disk, and the next sync runs with -E (force empty).
 	Retired    []int `json:"retired,omitempty"`
 	ForceEmpty bool  `json:"forceEmpty,omitempty"`
+	// ForceFull makes the next sync write all parity again (-F). SnapRAID
+	// refuses to sync a parity disk added to an already synced array without it.
+	ForceFull bool `json:"forceFull,omitempty"`
 	// UseSystem adds a folder on the system disk (DiskRoot/disk0) to the
 	// pool, for servers with one disk or spare room on the OS disk. New
 	// files only go there while it has more than SystemReserveGB free.
@@ -124,6 +128,12 @@ type PoolState struct {
 	// and the mover takes them to the array later. See cache.go.
 	Cache    *CacheDisk `json:"cache,omitempty"`
 	LastMove *ParityRun `json:"lastMove,omitempty"`
+	// SyncedAt is when parity was last brought up to date: a rebuild brings
+	// a disk back to how it was then.
+	SyncedAt *time.Time `json:"syncedAt,omitempty"`
+	// Rebuild is an unfinished disk rebuild. See rebuild.go.
+	Rebuild     *RebuildState `json:"rebuild,omitempty"`
+	LastRebuild *ParityRun    `json:"lastRebuild,omitempty"`
 }
 
 func (st PoolState) members(role string) []Member {
@@ -188,6 +198,9 @@ func (m *Module) loadPool() (PoolState, error) {
 	}
 	if st.Members == nil {
 		st.Members = []Member{}
+	}
+	if st.SyncedAt == nil && st.LastSync != nil && st.LastSync.OK { // saved by v0.5.3 or older
+		st.SyncedAt = st.LastSync.Finished
 	}
 	return st, nil
 }
@@ -279,6 +292,10 @@ type Pool struct {
 	ArrayPath  string       `json:"arrayPath"`
 	Rsync      bool         `json:"rsync"`
 	LastMove   *ParityRun   `json:"lastMove,omitempty"`
+	// SyncedAt is the point in time a rebuild would go back to.
+	SyncedAt    *time.Time    `json:"syncedAt,omitempty"`
+	Rebuild     *RebuildState `json:"rebuild,omitempty"`
+	LastRebuild *ParityRun    `json:"lastRebuild,omitempty"`
 	// System is the disk Debian runs from. It never joins the pool, but the
 	// Pool tab shows it so it's clear where the OS, Docker and app data live.
 	System *SystemDisk `json:"system,omitempty"`
@@ -335,6 +352,9 @@ func (m *Module) mountedAt(target string) (fstype string, ok bool) {
 
 // GetPool returns the pool with live status.
 func (m *Module) GetPool(ctx context.Context) (Pool, error) {
+	// Read the job first: one that ends meanwhile then still shows as running,
+	// instead of as gone without its result.
+	job := m.currentJob()
 	st, err := m.loadPool()
 	if err != nil {
 		return Pool{}, err
@@ -348,7 +368,8 @@ func (m *Module) GetPool(ctx context.Context) (Pool, error) {
 	if fs, ok := m.mountedAt(m.PoolPath); ok && fs == "fuse.mergerfs" {
 		p.Mounted, p.Usage = true, usage(m.PoolPath)
 	}
-	p.Job = m.currentJob()
+	p.Job = job
+	p.SyncedAt, p.Rebuild, p.LastRebuild = st.SyncedAt, st.Rebuild, st.LastRebuild
 	p.ArrayPath, p.Rsync, p.LastMove = m.ArrayPath, m.has("rsync"), st.LastMove
 	if c := st.Cache; c != nil {
 		cs := &CacheStatus{CacheDisk: *c, Path: m.cachePath(), Mounted: c.System}
@@ -489,6 +510,9 @@ func (m *Module) AddDisk(ctx context.Context, partition, role string) (Member, e
 	if err != nil {
 		return Member{}, err
 	}
+	if err := st.pendingErr(); err != nil {
+		return Member{}, err
+	}
 	disks, err := m.lsblk(ctx)
 	if err != nil {
 		return Member{}, err
@@ -559,6 +583,9 @@ func (m *Module) AddDisk(ctx context.Context, partition, role string) (Member, e
 	}
 	next := st
 	next.Members = append(slices.Clone(st.Members), mb)
+	if _, err := os.Stat(m.contentFile()); role == "parity" && err == nil {
+		next.ForceFull = true
+	}
 	if err := m.savePool(next); err != nil {
 		return mb, err
 	}
@@ -581,22 +608,26 @@ func (m *Module) RemoveDisk(ctx context.Context, name string) error {
 	if m.currentJob() != nil {
 		return errors.New("a parity job is running; wait for it to finish")
 	}
+	if st.Rebuild != nil && st.Rebuild.Disk != name {
+		return st.pendingErr()
+	}
 	mb := st.Members[i]
 	parity := st.members("parity")
-	if mb.Role == "data" && st.Cache != nil && len(m.arrayBranches(st)) == 1 {
+	if mb.Role == "data" && st.Cache != nil && st.dataCount() == 1 {
 		return errors.New("this is the last data disk behind the cache; remove the cache first")
 	}
 	if mb.Role == "parity" && parity[len(parity)-1].Index != mb.Index {
 		return fmt.Errorf("remove %s first; SnapRAID parity levels go in order", parity[len(parity)-1].Name())
 	}
 	next := st
+	next.Rebuild = nil // removing the disk being rebuilt gives up on it
 	next.Members = slices.Delete(slices.Clone(st.Members), i, i+1)
 	if mb.Role == "data" && len(parity) > 0 {
 		next.Retired = append(slices.Clone(st.Retired), mb.Index)
 		next.ForceEmpty = true
 	}
 	if mb.Role == "parity" && len(next.members("parity")) == 0 {
-		next.LastSync, next.LastScrub = nil, nil
+		next.LastSync, next.LastScrub, next.SyncedAt = nil, nil, nil
 	}
 	// Drop it from mergerfs first, so nothing writes to it any more.
 	if err := m.applyPool(ctx, next); err != nil {
@@ -647,16 +678,32 @@ func (m *Module) branches(st PoolState) []string {
 	return out
 }
 
-// arrayBranches are the data branches without the cache (/mnt/user0).
+// arrayBranches are the data branches without the cache (/mnt/user0). A disk
+// being rebuilt stays out until it is complete.
 func (m *Module) arrayBranches(st PoolState) []string {
 	var out []string
+	readOnly := st.Rebuild != nil && st.Rebuild.ReadOnly
+	rebuilding := ""
 	for _, mb := range st.members("data") {
-		out = append(out, m.memberPath(mb))
+		p := m.memberPath(mb)
+		if st.Rebuild != nil && st.Rebuild.Disk == mb.Name() {
+			rebuilding = p
+			continue
+		}
+		if readOnly {
+			p += "=RO"
+		}
+		out = append(out, p)
 	}
-	if st.UseSystem {
+	if st.UseSystem && readOnly {
+		out = append(out, m.systemPath()+"=RO")
+	} else if st.UseSystem {
 		// Per-branch minfreespace keeps new files off the system disk
 		// before Debian and Docker run short of room.
 		out = append(out, fmt.Sprintf("%s=RW,%dG", m.systemPath(), st.systemReserve()))
+	}
+	if len(out) == 0 && rebuilding != "" {
+		out = append(out, rebuilding+"=RO") // the only data disk: keep the pool mounted
 	}
 	return out
 }
@@ -669,7 +716,10 @@ func mergerfsOptions(policy string, minFreeGB int, fsname string) string {
 	return strings.Join([]string{
 		"defaults", "allow_other", "cache.files=off", "dropcacheonclose=true", "moveonenospc=true",
 		"category.create=" + policy, fmt.Sprintf("minfreespace=%dG", minFreeGB),
-		"fsname=" + fsname, "nofail",
+		// Like nofail, this keeps the server booting without the pool. nofail
+		// itself reaches mergerfs 2.33 (Debian 12, Ubuntu 24.04) as an
+		// unknown option, and the mount fails.
+		"fsname=" + fsname, "x-systemd.wanted-by=local-fs.target",
 	}, ",")
 }
 
@@ -764,6 +814,9 @@ func (m *Module) SetSystemInPool(ctx context.Context, on bool, reserveGB int) (P
 	}
 	st, err := m.loadPool()
 	if err != nil {
+		return st, err
+	}
+	if err := st.pendingErr(); err != nil {
 		return st, err
 	}
 	if on && st.Cache != nil && st.Cache.System {

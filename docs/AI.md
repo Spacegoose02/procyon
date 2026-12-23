@@ -41,7 +41,18 @@ browser (web/ai.js)  --POST /api/ai/chat {messages, decisions}-->  internal/ai  
 - The browser keeps the conversation (sessionStorage) and sends it each time, so the server holds no chat state.
 - **Read-only tools** (list apps, read logs, search the store, system info) run straight away.
 - **Tools with `Confirm: true`** (start/stop/restart/update/remove, CPU and memory limits) stop the loop and come back as `pending`.
-  The UI shows an Approve/Decline card; the answer is sent as `decisions` and only then does the tool run.
+  The UI shows an Approve/Decline card; the answer is sent as `decisions` and only then does the tool run. The card
+  is still there after visiting another page or reloading. Typing a message instead declines the waiting calls.
+- **Every tool call gets a result.** Models reject a conversation with an unanswered call, so `settle` in `module.go`
+  fills in a "no result" for calls the chat moved past. If the page closes while an approved tool runs, the card does
+  not come back (it would run twice); the assistant is told to check instead.
+- **Store search covers every enabled source** (`list_store_templates`, best matches first, 30 at most).
+  `open_install_form` takes a result's `id`, or a name (Procyon Community wins when several sources have it).
+- **App passwords stay on the server.** `get_app` shows `(hidden)` for variables marked secret, settings whose name
+  suggests a secret (`*_PASSWORD`, `*_TOKEN`, `*_KEY`, ...), passwords in URLs and command lines, and all of that in a
+  multi-container app's compose text. `app_logs` hides the same values. This goes by names, so a password in a
+  variable called `FOO` is not recognized unless it is marked secret. Use `App.Redacted()`, `App.RedactText()` or
+  `apps.RedactJSON()` when a new tool returns app settings.
 - **UI actions** let a tool hand something to the browser instead of acting on the server. `open_install_form`
   opens the normal install form, prefilled from a store template or from scratch; the owner reviews it and clicks
   Install. This is how the assistant installs apps and drafts templates for images that aren't in the store.

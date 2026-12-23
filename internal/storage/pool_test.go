@@ -135,7 +135,7 @@ func TestPoolAddDisks(t *testing.T) {
 	}
 	fstab, _ := os.ReadFile(m.Fstab)
 	if !strings.Contains(string(fstab), "UUID=uuid-b "+disk1) ||
-		!strings.Contains(string(fstab), disk1+" "+m.PoolPath+" fuse.mergerfs defaults,allow_other,cache.files=off,dropcacheonclose=true,moveonenospc=true,category.create=pfrd,minfreespace=20G,fsname=procyon-pool,nofail 0 0 # procyon") {
+		!strings.Contains(string(fstab), disk1+" "+m.PoolPath+" fuse.mergerfs defaults,allow_other,cache.files=off,dropcacheonclose=true,moveonenospc=true,category.create=pfrd,minfreespace=20G,fsname=procyon-pool,x-systemd.wanted-by=local-fs.target 0 0 # procyon") {
 		t.Fatalf("fstab:\n%s", fstab)
 	}
 	if _, err := os.Stat(m.SnapraidConf); err == nil {
@@ -399,6 +399,7 @@ func TestScheduledSync(t *testing.T) {
 	if !m.scheduleTick(ctx) {
 		t.Fatal("sync not started at 03:00")
 	}
+	waitJob(t, m)
 	want := []string{"snapraid diff", "snapraid sync", "snapraid scrub -p 8 -o 10"}
 	if !slices.Equal(f.calls, want) {
 		t.Fatalf("calls = %v, want %v", f.calls, want)
@@ -425,6 +426,7 @@ func TestScheduledSyncSkipsMassDelete(t *testing.T) {
 	f.outputs["snapraid diff"] = "    0 added\n 4210 removed\n"
 	f.fail["snapraid diff"] = errors.New("exit status 2")
 	m.scheduleTick(context.Background())
+	waitJob(t, m)
 	if slices.Contains(f.calls, "snapraid sync") {
 		t.Fatal("synced after 4210 deletions")
 	}

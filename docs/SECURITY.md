@@ -30,6 +30,9 @@ the server. Most of the rules below exist to keep other people's code and data f
 - **Secrets** (password hash, two-factor secret, AI key, Cloudflare token, plugin secrets) are never returned by
   the API. `config.json` and each app's `app.json` and `compose.yaml` (which hold app passwords) are readable by root
   only.
+- **The assistant** sees `(hidden)` instead of the passwords, keys and tokens in an app's settings. They are recognized
+  by the setting's name or its secret mark, so an unmarked password under an ordinary name still gets through (see
+  [AI](AI.md#how-it-works)).
 - **Updates** are checked against the release's `checksums.txt` before the binary is swapped, both by
   `procyon upgrade` and by `install.sh`.
 

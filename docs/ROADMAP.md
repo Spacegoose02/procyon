@@ -29,7 +29,7 @@ Each step ships something usable on its own.
 - Disks page: SMART health, temperatures, usage, and mount or format (ext4/xfs/btrfs) for new drives. **Done**, see [STORAGE.md](STORAGE.md).
 - **Array:** a mergerfs pool of mixed-size data drives, mounted at `/mnt/user`. **Done** (Pool tab).
 - **Parity:** SnapRAID with one or two parity drives, a scheduled sync and scrub, and status in the UI. **Done** (Pool tab).
-  Next: rebuilding a failed disk from the UI (`snapraid fix`).
+  Rebuilding a failed data or parity disk from the UI is done too ([STORAGE](STORAGE.md#rebuilding-a-failed-disk)).
 - **Cache:** an SSD or the system disk in front of the array, with a scheduled mover (cache → array) and folders that stay
   on the cache. **Done** (Pool tab). Still to do: multiple named cache pools, btrfs mirrored cache, and a cache choice per share.
 - **Shares:** folders across the pool, with optional SMB/NFS export. SMB is done ([SHARES](SHARES.md)), with a folder picker for disks and mounts. Mounting other machines' SMB and NFS shares under `/mnt/remotes` is done too ([NETMOUNTS](NETMOUNTS.md)). Next: NFS export of local folders.

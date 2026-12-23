@@ -39,7 +39,7 @@ Every event in Monitoring's event log is offered to the channels, except contain
 | `alert` | A threshold alert fires (CPU, memory, disk space, GPU, a container), and resolves | warning, info |
 | `container` | An app exits with a non-zero code or turns unhealthy; runs out of memory | warning; error |
 | `backup` | A backup or restore fails; finishes with warnings; finishes (with new files and size); is canceled | error; warning; info |
-| `storage` | A disk starts failing S.M.A.R.T. checks, gets new warnings (such as more reallocated sectors), or passes again; a parity sync, scrub or the mover fails, is skipped or finishes | error, warning, info |
+| `storage` | A disk starts failing S.M.A.R.T. checks, gets new warnings (such as more reallocated sectors), or passes again; a parity sync, scrub, disk rebuild or the mover fails, is skipped (for example because a pool disk is missing) or finishes | error, warning, info |
 | `ups` | On battery, power restored, low or worn-out battery, overload, lost contact, shutting down on battery | see [UPS](UPS.md) |
 | `update` | A new Procyon release is out (checked every 12 hours, reported once per release) | info |
 | `system` | Procyon started | info |

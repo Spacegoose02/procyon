@@ -373,6 +373,23 @@ func (m *Module) checkPool(ctx context.Context) []Result {
 	} else {
 		res = append(res, Result{ID: "pool", Group: "Storage", Title: "Storage pool", Status: OK, Summary: "The pool is mounted at " + p.Path + ".", Link: "#/storage"})
 	}
+	if len(p.Missing) > 0 {
+		names := strings.Join(p.Missing, " and ")
+		r := Result{ID: "pool-disks", Group: "Storage", Title: "Pool disks", Status: Fail, Link: "#/storage/pool",
+			Summary: names + " can't be used: not connected or not mounted.",
+			Details: []string{"Check the cables and restart the server first."}}
+		if p.Parity {
+			r.Details = append(r.Details, "If the disk is dead, connect a new one, format it and press Rebuild under Storage → Pool. Parity syncs wait until then.")
+		} else {
+			r.Details = append(r.Details, "The pool has no parity disk, so a dead disk can't be rebuilt. Restore its files from a backup.")
+		}
+		res = append(res, r)
+	}
+	if p.Rebuild != "" && !p.Running {
+		res = append(res, Result{ID: "pool-rebuild", Group: "Storage", Title: "Disk rebuild", Status: Fail, Link: "#/storage/pool",
+			Summary: "The rebuild of " + p.Rebuild + " isn't finished, so it isn't in the pool and parity syncs wait.",
+			Details: append(nonEmpty(p.RebuildNote), "Press Resume under Storage → Pool.")})
+	}
 	if !p.Parity {
 		return res
 	}
@@ -382,6 +399,8 @@ func (m *Module) checkPool(ctx context.Context) []Result {
 	switch {
 	case p.Running:
 		r.Status, r.Summary = OK, "A parity job is running."
+	case p.Rebuild != "" || len(p.Missing) > 0:
+		r.Status, r.Summary = Warn, "Parity syncs wait until every pool disk is back."
 	case p.LastSync == nil:
 		r.Status, r.Summary, r.Fix = Warn, "Parity has never been synced, so a failed disk can't be rebuilt yet.", sync
 	case !p.LastSync.OK:

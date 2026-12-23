@@ -46,6 +46,9 @@ func (m *Module) SetCache(ctx context.Context, partition string) (CacheDisk, err
 	if err != nil {
 		return CacheDisk{}, err
 	}
+	if err := st.pendingErr(); err != nil {
+		return CacheDisk{}, err
+	}
 	if st.Cache != nil {
 		return CacheDisk{}, errors.New("the pool already has a cache; remove it first")
 	}
@@ -123,6 +126,9 @@ func (m *Module) RemoveCache(ctx context.Context) error {
 	}
 	if st.Cache == nil {
 		return fmt.Errorf("the pool has no cache: %w", ErrNotFound)
+	}
+	if err := st.pendingErr(); err != nil {
+		return err
 	}
 	if m.currentJob() != nil {
 		return errors.New("a mover or parity job is running; wait for it to finish")
@@ -212,6 +218,9 @@ func (m *Module) StartMover() error {
 	if st.Cache == nil {
 		return errors.New("the pool has no cache")
 	}
+	if err := st.pendingErr(); err != nil {
+		return err
+	}
 	if !m.claimJob("move", false) {
 		return errors.New("a mover or parity job is already running")
 	}
@@ -266,22 +275,22 @@ func (m *Module) runMover(ctx context.Context, auto bool) {
 	run.Summary = fmt.Sprintf("Moved %d file%s to the array.", len(files), map[bool]string{true: "", false: "s"}[len(files) == 1])
 }
 
-// moverTick starts the daily mover when it's due.
+// moverTick starts the daily mover in the background when it's due.
 func (m *Module) moverTick(ctx context.Context) bool {
+	if j := m.currentJob(); j != nil && j.Kind == "move" { // see scheduleTick
+		return false
+	}
 	st, err := m.loadPool()
-	if err != nil || st.Cache == nil || st.Settings.MoverHour < 0 {
+	if err != nil || st.Rebuild != nil { // the mover's turn comes after the rebuild
 		return false
 	}
-	now := m.now()
-	if now.Hour() != st.Settings.MoverHour {
+	if st.Cache == nil || st.Settings.MoverHour < 0 {
+		m.forgetDue("move")
 		return false
 	}
-	if last := st.LastMove; last != nil && last.Auto && sameDay(last.Started, now) {
+	if !m.claimScheduled("move", dueToday(st.Settings.MoverHour, st.LastMove, m.now())) {
 		return false
 	}
-	if !m.claimJob("move", true) {
-		return false
-	}
-	m.runMover(ctx, true)
+	go m.runMover(ctx, true)
 	return true
 }
