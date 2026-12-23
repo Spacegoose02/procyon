@@ -21,8 +21,9 @@ There are two ways to install SGIU Procyon, and both end up the same: Debian, Do
    your user account (it gets `sudo`; there is no root password) and which disk to use.
    **The disk you pick is erased.** Everything else is answered for you.
 5. The machine reboots into first-boot setup, which needs the internet and takes about 5 to 10 minutes. The screen shows
-   progress, and the login prompt shows the address when it's done (`Open http://192.168.1.20 …`).
-6. Open that address from another computer. Choose an admin password, or click
+   progress, and the login prompt shows the address and a one-time setup code when it's done (`Open http://192.168.1.20 …`,
+   `Procyon setup code: ABCD-2345`).
+6. Open that address from another computer. Enter the setup code, then choose an admin password, or click
    **Restore a configuration backup** to take over the setup of an older Procyon server (see below).
 
 SSH is on from the start: `ssh <your user>@<server>`.
@@ -49,9 +50,11 @@ At the end of the install, `iso/late.sh` copies `/procyon` to `/opt/procyon-setu
    then runs the installer again, which adds `nvidia-container-toolkit`. With Secure Boot on it skips this and prints
    what to do instead (the DKMS module would need a MOK key enrolled at the console). To skip the driver, create
    `/etc/default/procyon-firstboot` with `PROCYON_NVIDIA=0` before first boot finishes. Intel and AMD GPUs need nothing extra.
-4. Writes the web address into `/etc/issue.d/procyon.issue` (the login banner) and disables itself.
+4. Writes the web address into `/etc/issue.d/procyon.issue` (the login banner), prints the address and the setup code, and disables
+   itself. Procyon itself keeps the code above the login prompt (`/etc/issue.d/procyon_setup.issue`) until the password is
+   set, so ISOs made before setup codes show it too.
 
-Log: `/var/log/procyon-firstboot.log`, or `journalctl -u procyon-firstboot`. If it failed, it retries; to re-run it
+Log: `sudo less /var/log/procyon-firstboot.log`, or `journalctl -u procyon-firstboot`. If it failed, it retries; to re-run it
 by hand after fixing the cause: `sudo rm -f /var/lib/procyon-setup/done && sudo systemctl start procyon-firstboot`.
 
 ## Building it
@@ -75,7 +78,7 @@ use GitHub's latest release to find Procyon.
 **CI.** `.github/workflows/iso.yml` runs only on pull requests that touch `iso/` (or the workflow), on `iso-v*` tags
 and by hand, so ordinary Procyon PRs don't wait on it. It builds the ISO plus a test ISO with `iso/test/autoinstall.cfg`
 (unattended answers that wipe the first disk: never ship it), installs it in QEMU/KVM with both BIOS and UEFI firmware,
-boots the result and checks over HTTP that first boot brought up Procyon and Docker, that setup and login work, that a
+boots the result and checks over HTTP that first boot brought up Procyon and Docker, that setup needs the code shown on the console, that setup and login work, that a
 config backup downloads, and that SSH listens. On a pull request the test ISO installs the Procyon built from that PR
 (`--prefer-bundled`); on a tag it installs the latest release the way users get it, and the release is published only
 if both installs pass. A PR's ISO is kept as a workflow artifact for 7 days, for trying it on real hardware.
@@ -101,7 +104,7 @@ The configuration backup below already gives most of the "move to new hardware" 
 ## Configuration backup and restore
 
 **Settings → Configuration backup** has **Download backup** and **Restore from file…**, and the first-run screen of a
-fresh server has **Restore a configuration backup**. It is Procyon's version of Unraid's flash backup: one small
+fresh server has **Restore a configuration backup** (enter the setup code first). It is Procyon's version of Unraid's flash backup: one small
 `procyon-config-<host>-<date>.tar.gz` with everything needed to set the server up again:
 
 - the Procyon state folder (`/var/lib/procyon`): apps (`app.json` and `compose.yaml`), settings, root's password hash and two-factor secret,
@@ -127,4 +130,5 @@ The assistant can describe backups (`configbackup_info`) and save one on the ser
 approval; kept in `/var/lib/procyon/config-backups`, newest 10). It cannot restore.
 
 API: `GET /api/configbackup/info`, `GET /api/configbackup/download`, `POST /api/configbackup/restore` (body: the .tar.gz;
-allowed without login only while the server has no password yet, the same exposure as first-run setup).
+allowed without login only while the server has no password yet, and then only with the setup code in the
+`X-Procyon-Setup-Code` header).

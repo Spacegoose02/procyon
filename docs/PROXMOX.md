@@ -7,7 +7,9 @@ one and installs Procyon inside it. Run it on the Proxmox host as root:
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/Spacegoose02/procyon/main/scripts/proxmox.sh)"
 ```
 
-It shows what it will create and asks before doing it.
+It shows what it will create and asks before doing it. For a container it ends with Procyon's address and the one-time
+[setup code](SECURITY.md#the-setup-code) for the first screen (`pct exec <id> -- /usr/local/bin/procyon setup-code` prints it
+again). For a VM, both are on the VM's console when first boot is done.
 
 ## LXC or VM?
 

@@ -10,7 +10,8 @@ The **Users** page works the way accounts work on Unraid:
 
 ## The admin account (root)
 
-- The first-run screen sets root's password. The login screen asks for a user name, filled in as `root`. `admin` works
+- The first-run screen sets root's password. It asks for the one-time setup code that the installer printed; `sudo procyon
+  setup-code` on the server prints it again. See [SECURITY](SECURITY.md#the-setup-code). The login screen asks for a user name, filled in as `root`. `admin` works
   too. Older API clients that send no user name still work.
 - **Change password** is on the Users page and under **Settings → Admin account**. Changing it signs you out
   everywhere.

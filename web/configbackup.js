@@ -7,9 +7,9 @@
 
   // Upload a backup file. api() is JSON-only, so this uses fetch directly
   // with the same X-Procyon CSRF header.
-  async function upload(file) {
+  async function upload(file, setupCode) {
     const res = await fetch("/api/configbackup/restore", {
-      method: "POST", headers: { "X-Procyon": "1", "Content-Type": "application/gzip" }, body: file });
+      method: "POST", headers: { "X-Procyon": "1", "Content-Type": "application/gzip", ...(setupCode ? { "X-Procyon-Setup-Code": setupCode } : {}) }, body: file });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || res.statusText);
     return data;
@@ -72,17 +72,25 @@
     return box;
   });
 
-  // First-run setup: offer a restore instead of a new password.
+  // First-run setup: offer a restore instead of a new password. It needs the
+  // setup code too, because the backup sets the password.
   const st = P.state.status;
   const form = document.getElementById("auth-form");
   if (st && st.needsSetup && form && !document.getElementById("auth-restore")) {
     const { h } = P;
     const msg = h("p", { class: "hint" });
+    const code = document.getElementById("auth-setup-code");
+    const fail = (text) => { msg.className = "err"; msg.textContent = text; };
     const input = picker(async (file) => {
-      try { await upload(file); waitForRestart(msg); } catch (e) { msg.className = "err"; msg.textContent = e.message; }
+      msg.className = "hint"; msg.textContent = "Restoring…";
+      // Headers only carry plain characters, and so does the code.
+      try { await upload(file, code.value.replace(/[^\x21-\x7e]/g, "")); waitForRestart(msg); } catch (e) { fail(e.message); }
     });
     const box = h("div", { id: "auth-restore" }, input,
-      h("button", { class: "link", type: "button", onclick: () => input.click() }, "Moving from another Procyon server? Restore a configuration backup"),
+      h("button", { class: "link", type: "button", onclick: () => {
+        if (!code.value.trim()) { fail("Enter the setup code first."); code.focus(); return; }
+        input.click();
+      } }, "Moving from another Procyon server? Restore a configuration backup"),
       msg);
     form.append(box);
     // Only on the setup screen: the confirm field is shown just there.

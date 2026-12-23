@@ -44,6 +44,8 @@ type Server struct {
 	// Restart is called after a successful self-upgrade. Defaults to exiting
 	// so systemd (Restart=always) starts the new binary.
 	Restart func()
+	// SetupDone is called once the first password is set. Optional.
+	SetupDone func()
 
 	loginOnce sync.Once
 	logins    *loginLimiter
@@ -54,7 +56,8 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	// Public. The writes still need the X-Procyon header: without it, any
 	// web page the owner visits could set the first password with a
-	// cross-site form post before the owner does.
+	// cross-site form post before the owner does. Setup also needs the
+	// one-time setup code (see SetupAllowed).
 	mux.HandleFunc("GET /api/status", s.status)
 	mux.HandleFunc("POST /api/setup", csrf(s.setup))
 	mux.HandleFunc("POST /api/login", csrf(s.login))
@@ -177,10 +180,12 @@ func (s *Server) loggedIn(r *http.Request) bool {
 
 func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	host, _ := os.Hostname()
+	needsSetup := s.Config.NeedsSetup()
 	resp := map[string]any{
 		"version":    s.Version,
 		"hostname":   host,
-		"needsSetup": s.Config.NeedsSetup(),
+		"needsSetup": needsSetup,
+		"setupCode":  needsSetup, // setup asks for the one-time code (older releases leave this out)
 		"loggedIn":   s.loggedIn(r),
 		"docker":     true,
 		"modules":    s.webModules(),
@@ -211,17 +216,52 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusConflict, errors.New("already set up"))
 		return
 	}
-	var body struct{ Password string }
+	var body struct{ Password, SetupCode string }
 	if err := readJSON(r, &body); err != nil {
 		writeErr(w, 400, err)
+		return
+	}
+	if !s.SetupAllowed(w, r, body.SetupCode) {
 		return
 	}
 	if err := s.Config.SetPassword("", body.Password); err != nil {
 		writeErr(w, 400, err)
 		return
 	}
+	if s.SetupDone != nil {
+		s.SetupDone()
+	}
 	s.setCookie(w, r, s.Config.NewSession(), int(config.SessionTTL.Seconds()))
 	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+// setupFailDelay is how long a wrong setup code takes to answer.
+var setupFailDelay = time.Second
+
+// SetupAllowed checks the one-time setup code, which proves that the person
+// in front of the browser can also read the server's console or installer
+// output. Anyone else on the network, and a web page using DNS rebinding,
+// can't. On a wrong code it writes the error and returns false. Wrong codes
+// are throttled per address like wrong passwords.
+func (s *Server) SetupAllowed(w http.ResponseWriter, r *http.Request, code string) bool {
+	ip := clientIP(r)
+	if wait := s.limiter().blocked(ip); wait > 0 {
+		writeErr(w, http.StatusTooManyRequests,
+			errors.New("too many wrong setup codes from this address; try again in "+wait.Round(time.Second).String()))
+		return false
+	}
+	if strings.TrimSpace(code) == "" {
+		writeErr(w, http.StatusForbidden, errors.New("enter the setup code; to see it, run on the server: sudo procyon setup-code"))
+		return false
+	}
+	if !s.Config.CheckSetupCode(code) {
+		s.limiter().fail(ip)
+		time.Sleep(setupFailDelay) // slow down guessing
+		writeErr(w, http.StatusForbidden, errors.New("wrong setup code; to see it, run on the server: sudo procyon setup-code"))
+		return false
+	}
+	s.limiter().reset(ip)
+	return true
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {

@@ -3,7 +3,7 @@
 Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a change affects.
 
 1. Start Docker, then `rm -rf .dev && make run VERSION=vX.Y.Z` (the version shows in the sidebar).
-2. Set a password with `POST /api/setup`. Then, through the API, install a single-container app, a multi-container
+2. Set a password with `POST /api/setup` (`setupCode` comes from `./bin/procyon setup-code -data .dev/data`). Then, through the API, install a single-container app, a multi-container
    app and an app with a data folder, and create one custom network, so the pages have content.
 3. To show every store source offline, copy the source zips into `.dev/data/store-cache/` under their cache names.
 4. Capture with Playwright and headless Chromium at a 1360×860 viewport. Use full-page captures for the install form,
@@ -11,7 +11,8 @@ Screenshots live in `docs/screenshots/`, numbered by page. Retake the ones a cha
 
 | File | Page |
 |---|---|
-| 01–06 | first-run setup, dashboard, App Store, install form, multi-container form, import |
+| 01, 135 | first-run setup with the setup code, on a desktop and on a phone (a fresh `.dev`, before step 2) |
+| 02–06 | dashboard, App Store, install form, multi-container form, import |
 | 07–14 | terminal, files, logs, networks, shares, assistant, migrate, settings |
 | 15–20 | widgets, add widget, app network section, file editor, logs Problems, share access |
 | 21–22 | reverse proxy, add a hostname |

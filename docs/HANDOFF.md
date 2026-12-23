@@ -25,6 +25,8 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 **On main, not yet released** (one line each, newest first):
 - Apps start again after a UPS shutdown (see [UPS](UPS.md#shutdown-rules)), and an App data tidy-up interrupted by a restart
   is undone or finished (see [APPDATA](APPDATA.md)).
+- A new server asks for a one-time setup code, shown by the installer and on the console, before the first password or a
+  restore (see [SECURITY](SECURITY.md#the-setup-code)).
 - Outside AI agents can use the Assistant's tools through an MCP server, with read-only or full access tokens from
   Settings → AI agents (see [MCP](MCP.md)).
 - The Assistant sends only the relevant tools with each question, installs and edits apps on the server, has Files and
@@ -66,7 +68,8 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 7. Try the UPS page with a real USB UPS (check the driver starts and `upsc ups@localhost` reads it) and a Synology
    NUT server. Pull the plug once with a short "time on battery" rule to watch the whole shutdown.
 8. v0.3 storage: try the Storage page on real disks (format, pool, a parity sync, a cache with Move now). Then unplug a data disk that holds only copies and rebuild it onto a spare, then per-share cache settings (see [ROADMAP](ROADMAP.md)).
-9. Security open items in [SECURITY](SECURITY.md), first the one-time setup code for the first-run window.
+9. Security open items in [SECURITY](SECURITY.md), first sign-out everywhere when two-factor is turned on, and refusing
+   root as a share's write-as user.
 10. Set up a real ntfy topic, a Gmail app password and a Discord webhook on a server, and press Test on each
    (see [NOTIFICATIONS](NOTIFICATIONS.md)). Unplug the UPS once to check the "on battery" message arrives.
 11. Publish a first plugin with a service (a small image on ghcr.io) to try the plugin service path on a real server.

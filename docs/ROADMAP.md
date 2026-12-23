@@ -125,6 +125,8 @@ Each step ships something usable on its own.
   in front of apps (forward auth).
 
 ## Done
+- One-time setup code: a new server can only be claimed by someone who can read its installer output or console
+  (see [SECURITY](SECURITY.md#the-setup-code)).
 - CPU and memory limits per app, and per service in multi-container apps (see [LIMITS](LIMITS.md)).
 - **Assistant that does the work:** it installs and edits apps itself, works with files and runs commands, each action
   approved on its own with a preview, and logged (see [AI](AI.md)). Only the relevant tools go to the model, so small

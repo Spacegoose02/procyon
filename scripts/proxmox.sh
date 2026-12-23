@@ -195,10 +195,12 @@ create_lxc() {
       || warn "Couldn't set no-cgroups for the NVIDIA runtime. See docs/PROXMOX.md."
   fi
 
-  local ip
+  local ip code
   ip="$(ct_exec hostname -I | awk '{print $1}')"
+  code="$(ct_exec /usr/local/bin/procyon setup-code 2>/dev/null || true)" # empty on releases without setup codes
   echo
   say "Done. Open http://${ip:-<container IP>}/ to set Procyon's password."
+  [ -z "$code" ] || echo "    Setup code: $code (to see it again: pct exec $ID -- /usr/local/bin/procyon setup-code)"
   echo "    Console: pct enter $ID"
   echo "    Procyon in a container runs Docker apps. Create VMs in Proxmox itself, or use --vm."
 }
@@ -253,7 +255,7 @@ create_vm() {
   echo
   say "VM $ID is booting the Procyon installer."
   echo "    Open the Proxmox UI: VM $ID > Console, and answer its few questions (language, keyboard, name, user, disk)."
-  echo "    First-boot setup then takes 5 to 10 minutes, and the console shows Procyon's address when it's done."
+  echo "    First-boot setup then takes 5 to 10 minutes, and the console shows Procyon's address and setup code when it's done."
   echo "    Nested VMs inside Procyon need nested virtualization (on by default with --cpu host on recent Proxmox)."
 }
 

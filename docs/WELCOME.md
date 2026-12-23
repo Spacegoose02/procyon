@@ -1,6 +1,7 @@
 # Welcome wizard
 
-A new server shows a short wizard right after the admin password is set. It covers the choices people otherwise
+A new server shows a short wizard right after the admin password is set (the first screen asks for the
+[setup code](SECURITY.md#the-setup-code) the installer printed, then the password). It covers the choices people otherwise
 hunt for in Settings, in six steps. Every step is optional, **Skip setup** at the top skips the whole thing, and
 **Settings → Welcome wizard → Run the wizard** brings it back later.
 

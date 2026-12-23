@@ -40,7 +40,7 @@ done
 
 if [ "$UNINSTALL" -eq 1 ]; then
   systemctl disable --now procyon 2>/dev/null || true
-  rm -f "$UNIT" "$BIN" "$BIN.old"
+  rm -f "$UNIT" "$BIN" "$BIN.old" /etc/issue.d/procyon_setup.issue
   systemctl daemon-reload
   say "Procyon removed. Your apps keep running; data is still in $DATA and /etc/procyon."
   exit 0
@@ -270,5 +270,16 @@ PORT="${PROCYON_LISTEN##*:}"
 URL="http://$IP"; [ "$PORT" = "80" ] || URL="$URL:$PORT"
 echo
 say "SGIU Procyon $("$BIN" version) is running."
-echo "    Open ${URL} to finish setup."
+# Until the admin password is set, the first screen asks for this one-time code.
+# It's empty on a server that is already set up (and on releases without codes).
+CODE="$("$BIN" setup-code -data "${PROCYON_DATA:-$DATA}" 2>/dev/null || true)"
+if [ -n "$CODE" ]; then
+  echo "    Open ${URL} and enter this setup code to finish setup:"
+  echo
+  echo "        Setup code: ${CODE}"
+  echo
+  echo "    ${c_dim}To see the code again: sudo procyon setup-code${c_off}"
+else
+  echo "    Open ${URL}"
+fi
 echo "    ${c_dim}Upgrade later from Settings > Updates, or re-run this command.${c_off}"

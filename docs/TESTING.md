@@ -23,6 +23,7 @@ and don't change anything on the machine: `e2e/server.mjs` builds Procyon and ru
 | File | Checks |
 |---|---|
 | `pages.spec.mjs` | every page in the menu loads, on a desktop and at 390×844, without sideways scrolling |
+| `setup.spec.mjs` | the first-run screen needs the setup code, for a password and for a restore |
 | `router.spec.mjs` | a slow page doesn't draw over the page opened after it |
 | `apps.spec.mjs` | installing from the form, and that a slow install doesn't hold up another |
 | `rebuild.spec.mjs` | rebuilding a missing disk on a phone screen, and accepting a partial rebuild (the pool API is stubbed) |
@@ -81,7 +82,7 @@ checked. Update the row when you test something on real hardware.
 | VMs, GPU passthrough, System Devices | [VMS](VMS.md) | VMs boot and the console works against real libvirt 10 (software emulation). Passthrough and vfio-at-boot are fixture-tested only |
 | Proxmox LXC or VM | [PROXMOX](PROXMOX.md) | Dry-run against stub `pct`/`qm`; not yet run on a real Proxmox host |
 | UPS (NUT, apcupsd) and safe shutdown | [UPS](UPS.md) | Tested against fake NUT and apcupsd servers. Starting apps again after a shutdown tested against real Docker with a daemon restart in place of the reboot. Not yet with a real USB UPS or a real power-off |
-| Security model and review | [SECURITY](SECURITY.md) | Every page loads under the new CSP in headless Chromium. Open items are listed there |
+| Security model and review | [SECURITY](SECURITY.md) | Every page loads under the new CSP in headless Chromium. Setup code: wrong and right codes and a restore clicked through in headless Chromium, and the ISO install test reads it off the VM's console. Not yet seen on a real screen or a Proxmox host. Open items are listed there |
 | Doctor (health checks, Fix, Diagnose, snooze and ignore) | [DOCTOR](DOCTOR.md) | Checked against real Docker with a crashed, a crash-looping and a running app (Fix started the crashed one). Snooze, Ignore and Restore clicked through in headless Chromium against real Docker (the banner and counts follow; no sideways scroll at 390 px). Pool, parity, certificates, UPS and failed-service checks are tested with fakes only |
 | Notifications: ntfy, email (SMTP), Discord, webhooks; `procyon notify` | [NOTIFICATIONS](NOTIFICATIONS.md) | ntfy and webhooks tested end to end against local fake servers, SMTP against a fake server in tests. Not yet sent to real ntfy.sh, Gmail or Discord (the sandbox can't reach them) |
 | App updates, automatic updates, rollback and image cleanup | [UPDATES](UPDATES.md) | Checked against Docker Hub with real Docker 29 (containerd image store): update, automatic rollback of a stack whose new image crash-loops, and Roll back by hand. The update dialog was checked with Docker 29.9 and Compose 5.7 against a local registry (1.4.2 → 1.5.0, then a crash-looping 1.6.0 rolled back); the Compose fallback without JSON progress is unit-tested only. Not yet with the classic image store, ghcr.io or lscr.io. Image cleanup checked against real Docker 29: an unused image removed, stopped, running and rollback images kept, after an update and by hand |

@@ -68,6 +68,7 @@ var excluded = map[string]bool{
 	"sessions.json":        true, // sign-ins belong to this server, not to a backup
 	"mcp.json":             true, // so a restore can't bring a revoked access token back
 	"storage-health.json":  true,
+	"setup-code":           true, // the one-time code of a server without a password
 	"ai-log.jsonl":         true, // what AI did on this server
 }
 

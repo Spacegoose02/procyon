@@ -56,6 +56,7 @@ child = spawn(at("procyon"), ["serve"], {
     PROCYON_SMB_CONF: at("etc", "smb.conf"), PROCYON_SMB_INCLUDE: at("etc", "procyon.conf"), PROCYON_FSTAB: at("etc", "fstab"),
     PROCYON_SNAPRAID_CONF: at("etc", "snapraid.conf"), PROCYON_MOUNT_ROOT: at("mnt", "disks"), PROCYON_DISK_ROOT: at("mnt"),
     PROCYON_POOL_PATH: at("mnt", "user"), PROCYON_ARRAY_PATH: at("mnt", "user0"), PROCYON_NUT_DIR: at("etc", "nut"), PROCYON_VM_ETC: at("etc"),
+    PROCYON_ISSUE_FILE: at("etc", "setup.issue"),
   },
 });
 child.on("exit", (code) => { console.error("procyon ended with", code); process.exit(1); });
@@ -64,7 +65,8 @@ for (let i = 0; ; i++) {
   try { if ((await fetch(base + "/status")).ok) break; } catch { if (i > 100) throw new Error("procyon didn't start"); }
   await new Promise((ok) => setTimeout(ok, 100));
 }
-const cookie = (await post("POST", "/setup", { password: PASSWORD })).headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+const setupCode = execFileSync(at("procyon"), ["setup-code", "-data", at("data")]).toString().trim();
+const cookie = (await post("POST", "/setup", { password: PASSWORD, setupCode })).headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
 await post("POST", "/firstrun/done", {}, cookie);
 await post("PUT", "/ai/settings", { provider: "ollama", ollamaUrl: `http://127.0.0.1:${ollama.address().port}`, ollamaModel: "fake" }, cookie);
 await post("POST", "/apps", { name: "demo", title: "Demo", image: "example/demo:1" }, cookie);

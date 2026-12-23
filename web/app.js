@@ -101,18 +101,22 @@ function showAuth(setup) {
   $("#shell").classList.add("hidden"); $("#auth").classList.remove("hidden");
   $("#auth-pass2").classList.toggle("hidden", !setup);
   $("#auth-code").classList.add("hidden"); $("#auth-code").value = "";
+  // The one-time code from the installer proves this is the owner, not just someone on the network.
+  $("#auth-setup-code").classList.toggle("hidden", !setup); $("#auth-setup-code").required = setup;
+  $("#auth-setup-hint").classList.toggle("hidden", !setup);
   // The admin account is root, like Unraid. Other users are for file sharing only.
   $("#auth-user").disabled = setup; if (setup) $("#auth-user").value = "root";
   $("#auth-pass").autocomplete = setup ? "new-password" : "current-password";
   $("#auth-btn").textContent = setup ? "Create password" : "Log in";
-  $("#auth-msg").textContent = setup ? "Welcome! Choose a password for root, the admin account." : "Log in to manage your server.";
+  $("#auth-msg").textContent = setup ? "Welcome! Enter this server's setup code, then choose a password for root, the admin account." : "Log in to manage your server.";
   $("#auth-form").onsubmit = async (e) => {
     e.preventDefault(); $("#auth-err").textContent = "";
     const pw = $("#auth-pass").value;
     try {
       if (setup) {
         if (pw !== $("#auth-pass2").value) throw new Error("Passwords don't match");
-        await api("POST", "/setup", { password: pw });
+        await api("POST", "/setup", { password: pw, setupCode: $("#auth-setup-code").value });
+        $("#auth-setup-code").value = "";
       } else await api("POST", "/login", { username: $("#auth-user").value, password: pw, code: $("#auth-code").value });
       $("#auth-pass").value = $("#auth-pass2").value = $("#auth-code").value = "";
       boot();

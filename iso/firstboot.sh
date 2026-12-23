@@ -9,7 +9,7 @@
 #     newest; if GitHub can't be reached it installs the binary on the ISO.
 #  3. NVIDIA card and no driver: install Debian's NVIDIA driver, reboot,
 #     then re-run the installer so it adds nvidia-container-toolkit.
-#  4. Print the web address, then disable itself.
+#  4. Print the web address and the setup code, then disable itself.
 #
 # Settings in /etc/default/procyon-firstboot (optional):
 #   PROCYON_NVIDIA=0   don't install the NVIDIA driver
@@ -22,6 +22,7 @@ STATE=/var/lib/procyon-setup
 LOG=/var/log/procyon-firstboot.log
 ISSUE=/etc/issue.d/procyon.issue
 mkdir -p "$STATE"
+touch "$LOG"; chmod 600 "$LOG" # it will hold the setup code
 exec > >(tee -a "$LOG") 2>&1
 
 say() { echo "==> [procyon setup] $*"; }
@@ -117,6 +118,10 @@ touch "$STATE/done"
 systemctl disable procyon-firstboot.service >/dev/null 2>&1 || true
 say "Setup finished. Open $url in a browser to create your admin password,"
 say "or restore a configuration backup from another Procyon server."
+# The first screen asks for this one-time code. Procyon also puts it above the
+# login prompt until the password is set. Older releases have no code.
+code=$(/usr/local/bin/procyon setup-code 2>/dev/null || true)
+[ -z "$code" ] || say "Setup code: $code"
 # Refresh the login banner on the first console if nobody is logged in there.
 if ! who | grep -q ' tty1 '; then systemctl restart getty@tty1.service >/dev/null 2>&1 || true; fi
 exit 0
