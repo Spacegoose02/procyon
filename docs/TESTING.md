@@ -27,6 +27,7 @@ and don't change anything on the machine: `e2e/server.mjs` builds Procyon and ru
 | `apps.spec.mjs` | installing from the form, and that a slow install doesn't hold up another |
 | `rebuild.spec.mjs` | rebuilding a missing disk on a phone screen, and accepting a partial rebuild (the pool API is stubbed) |
 | `assistant.spec.mjs` | approvals survive leaving the page and reloading, a message declines them, late replies show up |
+| `agents.spec.mjs` | an access token from Settings connects an agent read-only, and stops working when revoked |
 
 Every test also fails on an uncaught JavaScript error. A page that a module adds to the menu is checked without a new test.
 For a new flow, add `e2e/<feature>.spec.mjs` and import `test` from `helpers.mjs`, which signs in first.

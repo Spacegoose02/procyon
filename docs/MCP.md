@@ -43,7 +43,8 @@ that is only on your home network.
   outside agent's changes run right away, so its own approval prompts are the only check. Give full access only to an
   agent that asks you before it uses a tool.
 - **Read-only still reads.** Logs, app settings and User Scripts can hold private information, and the agent sends
-  what it reads to its AI model. Saved secrets are hidden the same way as for the Assistant.
+  what it reads to its AI model. Passwords in app settings and logs are hidden the same way as for the Assistant, which
+  goes by name: one in a variable called `FOO` that isn't marked secret still gets through.
 - Logs and app settings can contain text written by strangers. Agents are told to treat it as data, but a model can
   still be fooled, which is another reason to stay with read-only.
 
