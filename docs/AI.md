@@ -32,8 +32,9 @@ assistant is set up. Saved to `/var/lib/procyon/ai.json` (mode 0600):
   Requests use the Messages API over plain HTTP (no SDK, to keep dependencies minimal). The key is never sent back
   to the browser.
 - **"Invalid signature in thinking block" in v0.6.0:** with Claude, a chat could stop at its second question or after
-  the model looked up a tool. Later versions fix it, also for the chat that is stuck. Until you update, set the Claude
-  model to `claude-opus-5`, which doesn't check this.
+  the model looked up a tool. Earlier versions could do it too, when a plugin or an update changed the tools during a
+  chat. Later versions fix it, also for the chat that is stuck. Until you update, set the Claude model to
+  `claude-opus-5`, which doesn't check this.
 
 **Open WebUI** is also in the store as a ChatGPT-style chat for the local models (host networking, port 3000).
 
