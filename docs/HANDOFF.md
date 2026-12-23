@@ -23,6 +23,8 @@ docs**) and **Settings → Help**; the address is `DOCS_URL` in `web/app.js` (al
 New users start at [GETTING-STARTED](GETTING-STARTED.md).
 
 **On main, not yet released** (one line each, newest first):
+- Access tokens for outside agents and dashboards can be limited to starting, stopping and restarting apps and VMs (see
+  [MCP](MCP.md)).
 - Claude chats no longer stop with "Invalid signature in thinking block" when the Assistant's tools change (see
   [AI](AI.md#how-it-works)).
 - Apps start again after a UPS shutdown (see [UPS](UPS.md#shutdown-rules)), and an App data tidy-up interrupted by a restart

@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -435,5 +436,106 @@ func TestTokenStore(t *testing.T) {
 	}
 	if _, err := New(dir, ""); err == nil {
 		t.Error("a damaged token file was ignored")
+	}
+}
+
+// toolList is an assistant with exactly these tools.
+type toolList struct {
+	tools    []ai.Tool
+	declined []string
+}
+
+func (l *toolList) Tools() []ai.Tool { return l.tools }
+func (l *toolList) CallTool(ctx context.Context, _, name string, in json.RawMessage) (ai.Result, *ai.UIAction) {
+	i := slices.IndexFunc(l.tools, func(t ai.Tool) bool { return t.Name == name })
+	_, err := l.tools[i].Run(ctx, in)
+	return ai.Result{Output: "ok", IsError: err != nil}, nil
+}
+func (l *toolList) LogDeclined(source, name string, _ json.RawMessage, _ string) {
+	l.declined = append(l.declined, source+" "+name)
+}
+
+func TestControlTokens(t *testing.T) {
+	f := setup(t)
+	var ran []string
+	record := func(tool string) func(context.Context, json.RawMessage) (any, error) {
+		return func(_ context.Context, in json.RawMessage) (any, error) {
+			ran = append(ran, tool+string(in))
+			return "ok", nil
+		}
+	}
+	log := &toolList{tools: []ai.Tool{
+		{Name: "demo_list", Description: "list", Run: record("demo_list")},
+		{Name: "app_action", Description: "all", Confirm: true, Run: record("app_action"),
+			Schema: map[string]any{"type": "object", "properties": map[string]any{"action": map[string]any{"enum": []string{"start", "update"}}}}},
+		{Name: "vms_action", Description: "all", Confirm: true, Run: record("vms_action")},
+		{Name: "remove_app", Description: "remove", Confirm: true, Run: record("remove_app")},
+		{Name: "terminal_run", Description: "run", Confirm: true, Run: record("terminal_run")},
+	}}
+	f.Assistant = log
+	tok, _, err := f.tokens.create("controller", AccessControl, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var names []string
+	for _, x := range f.describe(AccessControl) {
+		names = append(names, x["name"].(string))
+		if x["name"] == "app_action" {
+			b, _ := json.Marshal(x)
+			if strings.Contains(string(b), "update") || !strings.Contains(string(b), `"enum":["start","stop","restart"]`) {
+				t.Errorf("app_action as a control token sees it: %s", b)
+			}
+		}
+	}
+	slices.Sort(names)
+	if got := strings.Join(names, " "); got != "app_action demo_list vms_action" {
+		t.Errorf("control tools: %s", got)
+	}
+	// Other tokens still see the tool as it is.
+	if b, _ := json.Marshal(f.describe(AccessFull)); !strings.Contains(string(b), `"update"`) {
+		t.Errorf("the full tool list was narrowed: %s", b)
+	}
+
+	call := func(tool, args string) bool {
+		t.Helper()
+		var r rpcReply
+		res := f.post(t, context.Background(), tok, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"`+tool+`","arguments":`+args+`}}`)
+		if err := json.NewDecoder(res.Body).Decode(&r); err != nil {
+			t.Fatal(err)
+		}
+		return !r.Result.IsError && len(r.Result.Content) == 1
+	}
+	for _, c := range []struct {
+		tool, args string
+		ok         bool
+	}{
+		{"demo_list", `{}`, true},
+		{"app_action", `{"name":"a","action":"start"}`, true},
+		{"app_action", `{"name":"a","action":"stop"}`, true},
+		{"app_action", `{"name":"a","action":"restart"}`, true},
+		{"app_action", `{"name":"a","action":"update"}`, false},
+		{"app_action", `{"name":"a"}`, false},
+		{"app_action", `{"name":"a","action":["start"]}`, false},
+		// Go's decoder ignores case and keeps the last one.
+		{"app_action", `{"name":"a","action":"start","ACTION":"update"}`, false},
+		{"vms_action", `{"name":"v","action":"start"}`, true},
+		{"vms_action", `{"name":"v","action":"shutdown"}`, true},
+		{"vms_action", `{"name":"v","action":"reboot"}`, true},
+		{"vms_action", `{"name":"v","action":"stop"}`, false}, // forces it off
+		{"remove_app", `{"name":"a","action":"start"}`, false},
+		{"terminal_run", `{"command":"id","action":"start"}`, false},
+	} {
+		before := len(ran)
+		if ok := call(c.tool, c.args); ok != c.ok || (len(ran) > before) != c.ok {
+			t.Errorf("%s %s: allowed %v, ran %v, want %v", c.tool, c.args, ok, ran[before:], c.ok)
+		}
+	}
+	if len(log.declined) != 7 || log.declined[0] != "controller app_action" {
+		t.Errorf("refused calls in the action log: %v", log.declined)
+	}
+	// Only the checked fields reach the tool.
+	if !call("app_action", `{"name":"a","action":"start","extra":1}`) || ran[len(ran)-1] != `app_action{"action":"start","name":"a"}` {
+		t.Errorf("the tool got %s", ran[len(ran)-1])
 	}
 }
