@@ -308,13 +308,14 @@ func (m *Module) call(w http.ResponseWriter, r *http.Request, req request, tok T
 	result := func(text string, failed bool) response {
 		return m.reply(req.ID, map[string]any{"content": []map[string]any{{"type": "text", "text": text}}, "isError": failed}, isModern)
 	}
-	if t.Confirm && tok.Access != AccessFull {
-		writeJSON(w, 200, result("This access token is read-only, so it can't use "+name+
-			". The user can do this in Procyon, or make a full-access token in Settings, AI agents.", true))
-		return
-	}
 	if !m.limit.allow(tok.ID) {
 		writeJSON(w, 200, result(fmt.Sprintf("Too many calls: the limit is %d a minute. Wait a minute.", perMinute), true))
+		return
+	}
+	if t.Confirm && tok.Access != AccessFull {
+		m.Assistant.LogDeclined(tok.Name, name, input, "The access token is read-only.")
+		writeJSON(w, 200, result("This access token is read-only, so it can't use "+name+
+			". The user can do this in Procyon, or make a full-access token in Settings, AI agents.", true))
 		return
 	}
 	// A client that hangs up cancels a lookup. A change runs to its end, like
@@ -328,10 +329,7 @@ func (m *Module) call(w http.ResponseWriter, r *http.Request, req request, tok T
 	done := make(chan response, 1)
 	go func() {
 		defer cancel()
-		text, failed := run(ctx, t, input)
-		if t.Confirm {
-			m.logCall(tok, name, input, failed)
-		}
+		text, failed := m.run(ctx, tok.Name, name, input)
 		done <- result(text, failed)
 	}()
 

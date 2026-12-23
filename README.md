@@ -77,7 +77,8 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
   home screen as an app. See [docs/MOBILE.md](docs/MOBILE.md).
 - **Your data stays put.** Removing an app never deletes its data folders.
 - **Built-in AI assistant.** Ask "install Jellyfin with my GPU" or "why is Sonarr crashing?". It reads logs,
-  fills in install forms and asks before changing anything. Use a private local model (Ollama, one click
+  installs and edits apps, works with files and runs commands. You approve each action on its own after seeing what it
+  will do, and a log keeps them all. Use a private local model (Ollama, one click
   from the store) or Claude with your own API key. See [docs/AI.md](docs/AI.md).
 - **Works with your AI agents.** Connect Claude Code, Claude Desktop or any MCP client with an access token, read-only
   unless you choose full access, and ask about or manage the server from there. See [docs/MCP.md](docs/MCP.md).

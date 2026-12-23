@@ -42,7 +42,7 @@ var Kinds = []struct{ ID, Label string }{
 	{"system", "Procyon started"},
 	{"script", "User Scripts (procyon notify)"},
 	{"assistant", "Messages from the assistant"},
-	{"agent", "AI agents: access tokens and what they changed"},
+	{"agent", "AI agents: access tokens created and revoked"},
 }
 
 var kindLabel = map[string]string{

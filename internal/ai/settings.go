@@ -13,9 +13,11 @@ import (
 // Settings choose the model. They live in <data>/ai.json (mode 0600, since
 // it may hold an API key).
 type Settings struct {
-	Provider       string `json:"provider"` // "" (off), "ollama" or "anthropic"
-	OllamaURL      string `json:"ollamaUrl,omitempty"`
-	OllamaModel    string `json:"ollamaModel,omitempty"`
+	Provider    string `json:"provider"` // "" (off), "ollama" or "anthropic"
+	OllamaURL   string `json:"ollamaUrl,omitempty"`
+	OllamaModel string `json:"ollamaModel,omitempty"`
+	// OllamaContext is the context size in tokens; 0 means the default.
+	OllamaContext  int    `json:"ollamaContext,omitempty"`
 	AnthropicModel string `json:"anthropicModel,omitempty"`
 	AnthropicKey   string `json:"anthropicKey,omitempty"`
 }
@@ -70,6 +72,9 @@ func (st *settingsStore) update(n Settings, clearKey bool) error {
 			return err
 		}
 	}
+	if err := n.validateContext(); err != nil {
+		return err
+	}
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	if n.AnthropicKey == "" && !clearKey {
@@ -90,11 +95,18 @@ func (st *settingsStore) update(n Settings, clearKey bool) error {
 	return nil
 }
 
+func (s Settings) validateContext() error {
+	if s.OllamaContext != 0 && (s.OllamaContext < minContext || s.OllamaContext > maxContext) {
+		return fmt.Errorf("the context size must be between %d and %d tokens", minContext, maxContext)
+	}
+	return nil
+}
+
 // provider builds the configured provider, or nil when the assistant is off.
 func (s Settings) provider() Provider {
 	switch s.Provider {
 	case "ollama":
-		return &Ollama{URL: s.OllamaURL, Model: s.OllamaModel}
+		return &Ollama{URL: s.OllamaURL, Model: s.OllamaModel, Context: s.OllamaContext}
 	case "anthropic":
 		return &Anthropic{Key: s.AnthropicKey, Model: s.AnthropicModel}
 	}

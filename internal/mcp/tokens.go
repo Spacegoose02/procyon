@@ -116,6 +116,8 @@ func (st *tokenStore) create(name, access string, days int) (string, Token, erro
 		return "", Token{}, errors.New("give the token a name, such as the agent or computer that will use it")
 	case !utf8.ValidString(name) || utf8.RuneCountInString(name) > maxName || strings.ContainsFunc(name, unicode.IsControl):
 		return "", Token{}, fmt.Errorf("the name must be plain text of up to %d characters", maxName)
+	case strings.EqualFold(name, "assistant"):
+		return "", Token{}, errors.New("the action log uses that name for Procyon's own Assistant; pick another")
 	case access != AccessRead && access != AccessFull:
 		return "", Token{}, errors.New("access must be read or full")
 	case days < 0 || days > maxDays:

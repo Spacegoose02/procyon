@@ -16,16 +16,40 @@ import (
 	"time"
 
 	"github.com/Spacegoose02/procyon/internal/ai"
+	"github.com/Spacegoose02/procyon/internal/apps"
+	"github.com/Spacegoose02/procyon/internal/config"
 )
 
 type events struct{ texts []string }
 
 func (e *events) Notify(_, _, _, text string) { e.texts = append(e.texts, text) }
 
+// newAssistant is a real assistant module with extra tools, so the action
+// log is tested too.
+func newAssistant(t *testing.T, tools []ai.Tool) *ai.Module {
+	t.Helper()
+	dir := t.TempDir()
+	cfg, err := config.Load(dir, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := ai.New(dir, &apps.Manager{Dir: dir + "/apps"}, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Collect(provider(tools))
+	return a
+}
+
+type provider []ai.Tool
+
+func (p provider) AITools() []ai.Tool { return p }
+
 type fixture struct {
 	*Module
 	url        string
 	ev         *events
+	assistant  *ai.Module
 	read, full string
 	changed    int
 	release    chan struct{} // slow tools wait for this
@@ -48,18 +72,16 @@ func setup(t *testing.T) *fixture {
 		f.finished <- ctx.Err()
 		return "slept", ctx.Err()
 	}
-	m.Tools = func() []ai.Tool {
-		return append([]ai.Tool{
-			{Name: "demo_list", Description: "list", Run: func(context.Context, json.RawMessage) (any, error) { return []string{"a"}, nil }},
-			{Name: "demo_change", Description: "change", Confirm: true, Schema: map[string]any{"type": "object"},
-				Run: func(context.Context, json.RawMessage) (any, error) { f.changed++; return "ok", nil }},
-			{Name: "demo_fail", Description: "fail", Run: func(context.Context, json.RawMessage) (any, error) { return nil, errors.New("no disk") }},
-			{Name: "demo_panic", Description: "panic", Run: func(context.Context, json.RawMessage) (any, error) { panic("boom") }},
-			{Name: "demo_slow", Description: "slow", Run: slow},
-			{Name: "demo_slow_change", Description: "slow", Confirm: true, Run: slow},
-			{Name: "open_install_form", Description: "browser", Run: func(context.Context, json.RawMessage) (any, error) { return ai.UIAction{}, nil }},
-		}, m.AITools()...)
-	}
+	f.assistant = newAssistant(t, append([]ai.Tool{
+		{Name: "demo_list", Description: "list", Run: func(context.Context, json.RawMessage) (any, error) { return []string{"a"}, nil }},
+		{Name: "demo_change", Description: "change", Confirm: true, Schema: map[string]any{"type": "object"},
+			Run: func(context.Context, json.RawMessage) (any, error) { f.changed++; return "ok", nil }},
+		{Name: "demo_fail", Description: "fail", Run: func(context.Context, json.RawMessage) (any, error) { return nil, errors.New("no disk") }},
+		{Name: "demo_panic", Description: "panic", Run: func(context.Context, json.RawMessage) (any, error) { panic("boom") }},
+		{Name: "demo_slow", Description: "slow", Run: slow},
+		{Name: "demo_slow_change", Description: "slow", Confirm: true, Run: slow},
+	}, m.AITools()...))
+	m.Assistant = f.assistant
 	f.read, _, err = m.tokens.create("reader", AccessRead, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -188,24 +210,29 @@ func TestAuth(t *testing.T) {
 
 func TestReadOnlyTokens(t *testing.T) {
 	f := setup(t)
-	names := func(tok string) string {
+	names := func(tok string) string { // the demo tools only
 		_, r := f.modernReq(t, tok, "tools/list", "")
 		var s []string
 		for _, tool := range r.Result.Tools {
 			if tool.InputSchema["type"] != "object" {
 				t.Errorf("%s has no object schema", tool.Name)
 			}
-			if tool.Annotations["readOnlyHint"] == strings.Contains(tool.Name, "change") {
+			if strings.HasPrefix(tool.Name, "demo_") && tool.Annotations["readOnlyHint"] == strings.Contains(tool.Name, "change") {
 				t.Errorf("%s annotations: %v", tool.Name, tool.Annotations)
 			}
-			s = append(s, tool.Name)
+			if browserOnly[tool.Name] || strings.HasPrefix(tool.Name, ownTools) {
+				t.Errorf("%s is listed", tool.Name)
+			}
+			if strings.HasPrefix(tool.Name, "demo_") {
+				s = append(s, tool.Name)
+			}
 		}
 		return strings.Join(s, " ")
 	}
-	if got := names(f.read); got != "demo_list demo_fail demo_panic demo_slow" {
+	if got := names(f.read); got != "demo_fail demo_list demo_panic demo_slow" {
 		t.Errorf("read-only tools: %s", got)
 	}
-	if got := names(f.full); got != "demo_list demo_change demo_fail demo_panic demo_slow demo_slow_change" {
+	if got := names(f.full); got != "demo_change demo_fail demo_list demo_panic demo_slow demo_slow_change" {
 		t.Errorf("full tools: %s", got)
 	}
 	_, r := f.modernReq(t, f.read, "tools/call", "demo_change")
@@ -221,8 +248,15 @@ func TestReadOnlyTokens(t *testing.T) {
 	if _, r = f.modernReq(t, f.full, "tools/call", "demo_change"); r.Result.IsError || f.changed != 1 {
 		t.Fatalf("full token: %+v ran=%d", r, f.changed)
 	}
-	if last := f.ev.texts[len(f.ev.texts)-1]; last != "admin ran demo_change" {
-		t.Errorf("events: %q", f.ev.texts)
+	// Both calls are in the action log under the token's name.
+	mux := http.NewServeMux()
+	f.assistant.Routes(mux, func(h http.HandlerFunc) http.Handler { return h })
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest("GET", "/api/ai/log?changes=1", nil))
+	for _, want := range []string{`"source":"admin"`, `"source":"reader"`, "declined"} {
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("action log has no %s: %s", want, rec.Body)
+		}
 	}
 }
 
@@ -371,7 +405,7 @@ func TestTokenStore(t *testing.T) {
 	for i, c := range []struct {
 		name, access string
 		days         int
-	}{{"", AccessRead, 0}, {"laptop", AccessRead, 0}, {"a\nb", AccessRead, 0}, {strings.Repeat("x", 61), AccessRead, 0}, {"b", "admin", 0}, {"b", AccessRead, -1}} {
+	}{{"", AccessRead, 0}, {"laptop", AccessRead, 0}, {"Assistant", AccessRead, 0}, {"a\nb", AccessRead, 0}, {strings.Repeat("x", 61), AccessRead, 0}, {"b", "admin", 0}, {"b", AccessRead, -1}} {
 		if _, _, err := st.create(c.name, c.access, c.days); err == nil {
 			t.Errorf("case %d accepted", i)
 		}
@@ -401,11 +435,5 @@ func TestTokenStore(t *testing.T) {
 	}
 	if _, err := New(dir, ""); err == nil {
 		t.Error("a damaged token file was ignored")
-	}
-}
-
-func TestLogKeepsSecretsOut(t *testing.T) {
-	if got := target(json.RawMessage(`{"name":"bob","password":"hunter2","action":"stop"}`)); got != "stop bob" {
-		t.Errorf("got %q", got)
 	}
 }

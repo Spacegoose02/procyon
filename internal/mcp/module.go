@@ -16,7 +16,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"github.com/Spacegoose02/procyon/internal/ai"
 )
@@ -26,11 +25,20 @@ type Notifier interface {
 	Notify(level, kind, subject, text string)
 }
 
+// Assistant is what this package needs of *ai.Module.
+type Assistant interface {
+	Tools() []ai.Tool
+	// CallTool runs a tool and records it in the action log under source.
+	CallTool(ctx context.Context, source, name string, input json.RawMessage) (ai.Result, *ai.UIAction)
+	// LogDeclined records a refused call.
+	LogDeclined(source, name string, input json.RawMessage, reason string)
+}
+
 // Module serves /api/mcp and the token settings.
 type Module struct {
-	// Tools returns every assistant tool. Set by main.go.
-	Tools func() []ai.Tool
-	// Notify logs new tokens and what agents change. May be nil.
+	// Assistant has the tools and the action log. Set by main.go.
+	Assistant Assistant
+	// Notify logs new and revoked tokens. May be nil.
 	Notify Notifier
 
 	version string
@@ -125,11 +133,11 @@ var browserOnly = map[string]bool{"open_install_form": true, "open_app_editor": 
 // toolsFor returns the tools a token may use. Confirm marks every tool that
 // changes something, so read-only means "no Confirm tools".
 func (m *Module) toolsFor(access string) []ai.Tool {
-	if m.Tools == nil {
+	if m.Assistant == nil {
 		return nil
 	}
 	var res []ai.Tool
-	for _, t := range m.Tools() {
+	for _, t := range m.Assistant.Tools() {
 		if browserOnly[t.Name] || strings.HasPrefix(t.Name, ownTools) || (t.Confirm && access != AccessFull) {
 			continue
 		}
@@ -138,72 +146,18 @@ func (m *Module) toolsFor(access string) []ai.Tool {
 	return res
 }
 
-// maxOutput caps one tool result. Tools already keep their output small.
-const maxOutput = 48 << 10
-
 // run calls a tool and returns its output as text.
-func run(ctx context.Context, t ai.Tool, input json.RawMessage) (text string, failed bool) {
+func (m *Module) run(ctx context.Context, source, tool string, input json.RawMessage) (text string, failed bool) {
 	defer func() {
 		// This runs outside the HTTP server's own recover: without this, a
 		// bug in one tool would stop Procyon.
 		if p := recover(); p != nil {
-			log.Printf("mcp: tool %s panicked: %v", t.Name, p)
-			text, failed = "internal error in "+t.Name, true
+			log.Printf("mcp: tool %s panicked: %v", tool, p)
+			text, failed = "internal error in "+tool, true
 		}
 	}()
-	out, err := t.Run(ctx, input)
-	if err != nil {
-		return cut(err.Error()), true
-	}
-	switch v := out.(type) {
-	case string:
-		return cut(v), false
-	case ai.UIAction:
-		return cut(v.Note), false
-	}
-	b, err := json.Marshal(out)
-	if err != nil {
-		return err.Error(), true
-	}
-	return cut(string(b)), false
-}
-
-func cut(s string) string {
-	if len(s) <= maxOutput {
-		return s
-	}
-	n := maxOutput
-	for n > 0 && !utf8.RuneStart(s[n]) {
-		n--
-	}
-	return s[:n] + "…(cut)"
-}
-
-// target names what a call was about for the event log. Only these inputs
-// are logged, since others can hold passwords.
-func target(input json.RawMessage) string {
-	var in map[string]any
-	if json.Unmarshal(input, &in) != nil {
-		return ""
-	}
-	var parts []string
-	for _, k := range []string{"action", "name", "id", "app", "script", "disk"} {
-		if s, ok := in[k].(string); ok && s != "" && len(s) <= 80 {
-			parts = append(parts, s)
-		}
-	}
-	return strings.Join(parts, " ")
-}
-
-func (m *Module) logCall(t Token, tool string, input json.RawMessage, failed bool) {
-	text := t.Name + " ran " + tool
-	if s := target(input); s != "" {
-		text += " (" + s + ")"
-	}
-	if failed {
-		text += ", which failed"
-	}
-	m.event(text)
+	r, _ := m.Assistant.CallTool(ctx, source, tool, input)
+	return r.Output, r.IsError
 }
 
 func instructions(access string) string {

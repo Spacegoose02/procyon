@@ -42,7 +42,7 @@ that is only on your home network.
 - **Full access is like giving the agent root.** The built-in Assistant shows an Approve card before each change. An
   outside agent's changes run right away, so its own approval prompts are the only check. Give full access only to an
   agent that asks you before it uses a tool.
-- **Read-only still reads.** Logs, app settings and User Scripts can hold private information, and the agent sends
+- **Read-only still reads.** Logs, app settings, file names and User Scripts can hold private information, and the agent sends
   what it reads to its AI model. Passwords in app settings and logs are hidden the same way as for the Assistant, which
   goes by name: one in a variable called `FOO` that isn't marked secret still gets through.
 - Logs and app settings can contain text written by strangers. Agents are told to treat it as data, but a model can
@@ -59,8 +59,9 @@ your browser are left out.
 - From outside your home, connect through [Tailscale or WireGuard](REMOTE.md) instead of opening a port.
 - **Revoke** a token in Settings when you stop using an agent. It stops working immediately. Changing the Procyon
   password doesn't revoke tokens.
-- Monitoring's event log (kind `agent`) shows each token created or revoked, and every change an agent made with the
-  token's name. Of a tool's input it records only names and actions, never passwords. Notifications can send these.
+- The Assistant's [action log](AI.md) shows every call an agent made, under its token's name, with passwords hidden, and
+  the changes a read-only token was refused. Monitoring's event log (kind `agent`) shows tokens created and revoked, and
+  notifications can send those.
 
 ## How it works
 
@@ -72,7 +73,7 @@ your browser are left out.
   handshake). There are no sessions. Requests with an `Origin` from another site are refused.
 - A call that takes longer than 5 seconds, such as an app update, is answered as an event stream with progress messages.
   If the agent hangs up, a lookup is canceled but a change runs to its end, so an app isn't left half updated.
-- Each token can make 120 calls a minute, and one result is cut at 48 KB.
+- Each token can make 120 calls a minute, and one result is cut at 12 KB, like the Assistant's.
 
 | Method | Path | |
 |---|---|---|

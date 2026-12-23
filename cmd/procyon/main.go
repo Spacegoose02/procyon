@@ -274,7 +274,7 @@ func serve() {
 		return srv.Catalog.Load(ctx, cfg.Get().StoreSources, false)
 	}
 	assistant.Collect(toAny(srv.Modules)...)
-	agents.Tools = assistant.Tools
+	agents.Assistant = assistant
 	assistant.Persona = func() string {
 		if s := funMod.Settings(); s.Mascot {
 			return s.Name

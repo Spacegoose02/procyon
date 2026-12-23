@@ -3,7 +3,6 @@ package ai
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"runtime"
@@ -129,55 +128,24 @@ func coreTools(m *apps.Manager, cfg *config.Store, templates func(context.Contex
 		},
 		{
 			Name: "open_install_form",
-			Description: "Open the install form in the user's browser, prefilled, for them to review and click Install. " +
-				"Pass `template` to start from an App Store template, and/or `app` with fields to set or override " +
-				"(name, title, image, ports [{host,container,protocol}], volumes [{host,container,readOnly}], env [{key,value}], " +
-				"devices, gpu: nvidia|intel|amd, network, webuiPort, limits {cpus,memoryMiB}). Host folders should live under the app data folder from system_info. " +
-				"This does not install anything by itself.",
-			Schema: obj(map[string]any{
-				"template": str("App Store template id, from list_store_templates."),
-				"app":      map[string]any{"type": "object", "description": "App fields to set or override."},
-			}),
+			Description: "Open the install form in the user's browser, prefilled, for them to review, change and click Install. " +
+				"Takes the same input as install_app. Use it when the user wants to look things over or has to fill something in.",
+			Schema: installSchema(),
 			Run: func(ctx context.Context, in json.RawMessage) (any, error) {
-				var p struct {
-					Template string
-					App      json.RawMessage
-				}
-				if err := decode(in, &p); err != nil {
+				a, err := newApp(ctx, cfg, templates, in)
+				if err != nil {
 					return nil, err
 				}
-				var a apps.App
-				if p.Template != "" {
-					ctx, cancel := context.WithTimeout(ctx, storeTimeout)
-					defer cancel()
-					list, _ := templates(ctx)
-					t := findTemplate(list, p.Template)
-					if t == nil {
-						return nil, fmt.Errorf("no store template %q; search with list_store_templates", p.Template)
-					}
-					a = t.App
-				}
-				if len(p.App) > 0 && string(p.App) != "null" {
-					if err := json.Unmarshal(p.App, &a); err != nil {
-						return nil, fmt.Errorf("bad app: %w", err)
-					}
-				}
-				if a.Image == "" && !a.IsStack() {
-					return nil, errors.New("an image or a template is required")
-				}
-				set := cfg.Get()
-				store.Fill(&a, set.AppDataRoot, set.Timezone)
-				a.Normalize()
 				note := "Opened the install form. The user will review it and click Install."
 				if err := a.Validate(); err != nil {
 					note += " The form has problems to fix first: " + err.Error()
 				}
-				return UIAction{Kind: "install_form", Data: a, Note: note}, nil
+				return UIAction{Kind: "install_form", Data: *a, Note: note}, nil
 			},
 		},
 		{
 			Name:        "open_app_editor",
-			Description: "Open an installed app's settings form in the user's browser so they can change ports, folders, variables or GPU.",
+			Description: "Open an installed app's settings form in the user's browser so they can change it themselves. To change it for them, use edit_app.",
 			Schema:      nameIn,
 			Run: func(ctx context.Context, in json.RawMessage) (any, error) {
 				var p struct{ Name string }
