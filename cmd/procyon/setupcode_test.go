@@ -8,7 +8,6 @@ import (
 )
 
 func TestShowCodeOnConsole(t *testing.T) {
-	t.Setenv("PATH", "") // don't redraw this machine's login prompts
 	p := filepath.Join(t.TempDir(), "issue.d", "procyon-setup.issue")
 	showCodeOnConsole(p, "") // nothing to remove
 	showCodeOnConsole(p, "ABCD-EFGH")

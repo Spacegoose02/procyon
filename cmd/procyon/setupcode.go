@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/Spacegoose02/procyon/internal/config"
 )
@@ -52,5 +53,7 @@ func showCodeOnConsole(p, code string) {
 			return
 		}
 	}
-	_ = exec.Command("agetty", "--reload").Run() // redraw waiting login prompts
+	if strings.HasPrefix(p, "/etc/") { // not a development copy
+		_ = exec.Command("agetty", "--reload").Run() // redraw waiting login prompts
+	}
 }
