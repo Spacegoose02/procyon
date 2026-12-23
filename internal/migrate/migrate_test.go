@@ -506,3 +506,13 @@ func TestScanKeepsTheNameOfAnAlreadyMigratedApp(t *testing.T) {
 		}
 	}
 }
+
+func TestDropHostSizedLimit(t *testing.T) {
+	for mib, keep := range map[int]bool{7800: false, 8000: false, 2048: true} {
+		a := apps.App{Limits: &apps.Limits{MemoryMiB: mib}}
+		dropHostSizedLimit(&a, 8000)
+		if (a.Limits != nil) != keep {
+			t.Errorf("%d MiB of 8000: kept %v, want %v", mib, a.Limits != nil, keep)
+		}
+	}
+}

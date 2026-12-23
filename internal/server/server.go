@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -75,6 +76,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/store/import", a(s.storeImport))
 	mux.Handle("GET /api/store/sources", a(s.getSources))
 	mux.Handle("PUT /api/store/sources", a(s.putSources))
+	mux.Handle("POST /api/compose/services", a(s.composeServices))
 	mux.Handle("GET /api/system", a(s.system))
 	mux.Handle("GET /api/settings", a(s.getSettings))
 	mux.Handle("PUT /api/settings", a(s.putSettings))
@@ -360,6 +362,24 @@ func (s *Server) saveApp(w http.ResponseWriter, r *http.Request, create bool) {
 	writeJSON(w, 200, map[string]string{"output": out})
 }
 
+// composeServices lists the services in compose YAML, so the form can offer
+// limits for each one. It saves nothing.
+func (s *Server) composeServices(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Compose string `json:"compose"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	list, err := apps.ComposeServices(in.Compose)
+	if err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	writeJSON(w, 200, list)
+}
+
 func (s *Server) createApp(w http.ResponseWriter, r *http.Request) { s.saveApp(w, r, true) }
 func (s *Server) updateApp(w http.ResponseWriter, r *http.Request) { s.saveApp(w, r, false) }
 
@@ -465,6 +485,7 @@ func (s *Server) system(w http.ResponseWriter, r *http.Request) {
 		"version":  s.Version,
 		"gpu":      gpu.Detect(),
 		"memory":   memInfo(),
+		"cpus":     runtime.NumCPU(),
 		"load":     loadAvg(),
 		"uptime":   uptime(),
 		"disks":    disks("/", set.AppDataRoot),

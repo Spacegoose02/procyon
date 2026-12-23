@@ -23,11 +23,12 @@ const state = { status: null, system: null, templates: null };
 //   Procyon.appFormSections.push((app, sys) => Node)       // extra install/edit form sections (single-container mode);
 //                                                          // mutate `app` directly. When any is registered, the
 //                                                          // built-in Network fields are hidden (network.js owns them).
+//   Procyon.stackFormSections.push((app, sys, composeBox) => Node) // the same for multi-container (compose) mode
 //   Procyon.appSaved.push(async (app, body) => {})       // after an install/edit succeeds, for settings a module keeps
 //                                                          // outside app.json (e.g. the app's proxy hostname)
 // The public docs site, built from docs/ on GitHub. Linked from the sidebar and Settings → Help.
 const DOCS_URL = "https://notes.sgiu.net/procyon";
-window.Procyon = { docsURL: DOCS_URL, pages: {}, nav: [], appActions: [], appsTools: [], appBadges: [], dashboardSections: [], appFormSections: [], appSaved: [], settingsSections: [], onLogin: [], state };
+window.Procyon = { docsURL: DOCS_URL, pages: {}, nav: [], appActions: [], appsTools: [], appBadges: [], dashboardSections: [], appFormSections: [], stackFormSections: [], appSaved: [], settingsSections: [], onLogin: [], state };
 
 // ---------- theme ----------
 // A theme (internal/themes) is a list of hex colors, a font name and effect
@@ -182,6 +183,9 @@ async function boot() {
 
 // ---------- router ----------
 window.addEventListener("hashchange", route);
+// Each visit draws into its own #view. A slow page that finishes after the
+// user has moved on then draws into a node that's no longer shown, instead of
+// over the page they're looking at.
 async function route() {
   if ($("#shell").classList.contains("hidden")) return;
   const hash = location.hash.replace(/^#\/?/, "");
@@ -190,7 +194,7 @@ async function route() {
   const cur = document.querySelector(`[data-nav="${page || "dashboard"}"]`);
   $("#topbar-title").textContent = cur ? cur.textContent : "Procyon";
   setDrawer(false);
-  const view = $("#view"); view.replaceChildren(h("p", { class: "muted" }, "Loading…"));
+  const view = h("main", { id: "view" }, h("p", { class: "muted" }, "Loading…")); $("#view").replaceWith(view);
   try {
     if (!page) await dashboard(view);
     else if (page === "store") await storePage(view);
@@ -201,7 +205,7 @@ async function route() {
     else view.replaceChildren(h("div", { class: "page-error" }, h("p", {}, "Not found. ", h("a", { href: "#/" }, "Back to the dashboard"))));
   } catch (err) { view.replaceChildren(h("div", { class: "page-error" }, h("p", { class: "err" }, err.message))); }
   // Pages without a menu entry (edit, install) name themselves in the phone top bar.
-  if (!cur) { const t = view.querySelector("h2"); $("#topbar-title").textContent = t ? t.textContent : "Procyon"; }
+  if (!cur && view.isConnected) { const t = view.querySelector("h2"); $("#topbar-title").textContent = t ? t.textContent : "Procyon"; }
 }
 
 // ---------- dashboard ----------
@@ -410,7 +414,8 @@ async function editPage(view, editName, templateName) {
     oninput: (e) => (app.compose = e.target.value) });
   const stackSection = h("div", { class: "section stack-mode" + (isStack ? "" : " hidden") }, h("h3", {}, "Compose"),
     h("p", { class: "hint" }, "Multi-container app defined by docker compose. Procyon sets the project name and labels; images must be prebuilt (no build:). Keep data under absolute host paths."),
-    composeBox);
+    composeBox,
+    ...Procyon.stackFormSections.map((fn) => { try { return fn(app, sys, composeBox); } catch (e) { console.error(e); return null; } }));
   const setMode = (stack) => {
     isStack = stack;
     form.querySelectorAll(".single-mode, .single-only").forEach((el) => el.classList.toggle("hidden", stack));
@@ -426,7 +431,7 @@ async function editPage(view, editName, templateName) {
   const save = h("button", { class: "btn primary", type: "submit" }, editName ? "Apply" : "Install");
   const form = h("form", { class: "form", onsubmit: async (e) => {
       e.preventDefault(); err.textContent = ""; save.disabled = true; save.textContent = editName ? "Applying…" : "Pulling image and starting…";
-      const body = isStack ? { name: app.name, title: app.title, icon: app.icon, description: app.description, webuiPort: app.webuiPort, webuiPath: app.webuiPath, restart: app.restart, compose: app.compose, widget: app.widget } : { ...app, compose: "", devices: app.devices.filter(Boolean), env: app.env.filter((x) => x.key), ports: app.ports.filter((p) => p.container), volumes: app.volumes.filter((v) => v.host && v.container) };
+      const body = isStack ? { name: app.name, title: app.title, icon: app.icon, description: app.description, webuiPort: app.webuiPort, webuiPath: app.webuiPath, restart: app.restart, compose: app.compose, serviceLimits: app.serviceLimits, widget: app.widget } : { ...app, compose: "", devices: app.devices.filter(Boolean), env: app.env.filter((x) => x.key), ports: app.ports.filter((p) => p.container), volumes: app.volumes.filter((v) => v.host && v.container) };
       for (const k of ["source", "id", "category", "project", "state", "status", "containers"]) delete body[k];
       try {
         await api(editName ? "PUT" : "POST", editName ? "/apps/" + encodeURIComponent(editName) : "/apps", body);

@@ -148,6 +148,36 @@ func (m *Module) claimJob(kind string, auto bool) bool {
 	return true
 }
 
+// claimScheduled claims the job slot for a scheduled job that is due now, or
+// was due while another job ran. When the slot is taken, a due job is
+// remembered and gets its turn later.
+func (m *Module) claimScheduled(kind string, dueNow bool) bool {
+	m.jmu.Lock()
+	defer m.jmu.Unlock()
+	if m.job != nil {
+		if dueNow && m.job.Kind != kind {
+			if m.due == nil {
+				m.due = map[string]bool{}
+			}
+			m.due[kind] = true
+		}
+		return false
+	}
+	if !dueNow && !m.due[kind] {
+		return false
+	}
+	delete(m.due, kind)
+	m.job = &ParityRun{Kind: kind, Auto: true, Started: m.now()}
+	return true
+}
+
+// forgetDue drops a waiting job, because its schedule was turned off.
+func (m *Module) forgetDue(kind string) {
+	m.jmu.Lock()
+	delete(m.due, kind)
+	m.jmu.Unlock()
+}
+
 var reRemoved = regexp.MustCompile(`(?m)^\s*(\d+)\s+removed`)
 
 // runParity runs a claimed job to the end and records it. With thenScrub, a
@@ -202,13 +232,20 @@ func (m *Module) runParity(ctx context.Context, kind string, auto, thenScrub boo
 	}
 	out, err := m.run(ctx, "", "snapraid", args...)
 	finish(out, err)
-	m.recordRun(run)
-	if kind == "sync" && run.OK && thenScrub && m.claimJob("scrub", auto) {
+	if kind == "sync" && run.OK && thenScrub {
+		// The scrub takes over the job slot, so a waiting mover can't get in between.
+		m.recordRunThen(run, &ParityRun{Kind: "scrub", Auto: auto, Started: m.now()})
 		m.runParity(ctx, "scrub", auto, false)
+		return
 	}
+	m.recordRun(run)
 }
 
-func (m *Module) recordRun(run ParityRun) {
+func (m *Module) recordRun(run ParityRun) { m.recordRunThen(run, nil) }
+
+// recordRunThen saves a finished run and hands the job slot to next, or
+// frees it when next is nil.
+func (m *Module) recordRunThen(run ParityRun, next *ParityRun) {
 	m.mu.Lock()
 	if st, err := m.loadPool(); err == nil {
 		if run.Kind == "move" {
@@ -225,7 +262,7 @@ func (m *Module) recordRun(run ParityRun) {
 	}
 	m.mu.Unlock()
 	m.jmu.Lock()
-	m.job = nil
+	m.job = next
 	m.jmu.Unlock()
 	m.logRun(run)
 }
@@ -243,24 +280,33 @@ func (m *Module) ParityStatus(ctx context.Context) (string, error) {
 }
 
 // scheduleTick starts the daily sync (and the weekly scrub after it) when
-// it is due. RunSchedule calls it every minute.
+// it is due, in the background. RunSchedule calls it every minute.
 func (m *Module) scheduleTick(ctx context.Context) bool {
+	// Look at the running job before the saved runs: a sync that ends in
+	// between is then in the saved runs, and doesn't start twice.
+	if j := m.currentJob(); j != nil && j.Kind == "sync" {
+		return false
+	}
 	st, err := m.loadPool()
-	if err != nil || st.Settings.SyncHour < 0 || m.parityReady() != nil {
+	if err != nil {
+		return false
+	}
+	if st.Settings.SyncHour < 0 || m.parityReady() != nil {
+		m.forgetDue("sync")
 		return false
 	}
 	now := m.now()
-	if now.Hour() != st.Settings.SyncHour {
+	if !m.claimScheduled("sync", dueToday(st.Settings.SyncHour, st.LastSync, now)) {
 		return false
 	}
-	if last := st.LastSync; last != nil && last.Auto && sameDay(last.Started, now) {
-		return false
-	}
-	if !m.claimJob("sync", true) {
-		return false
-	}
-	m.runParity(ctx, "sync", true, st.Settings.ScrubDay == int(now.Weekday()))
+	go m.runParity(ctx, "sync", true, st.Settings.ScrubDay == int(now.Weekday()))
 	return true
+}
+
+// dueToday reports whether a daily job should start: it's the job's hour and
+// the schedule hasn't run it today.
+func dueToday(hour int, last *ParityRun, now time.Time) bool {
+	return now.Hour() == hour && (last == nil || !last.Auto || !sameDay(last.Started, now))
 }
 
 func sameDay(a, b time.Time) bool {
@@ -269,8 +315,9 @@ func sameDay(a, b time.Time) bool {
 	return ay == by && am == bm && ad == bd
 }
 
-// RunSchedule runs scheduled parity jobs and the disk health check until
-// ctx ends.
+// RunSchedule starts scheduled parity and mover jobs and runs the disk
+// health check until ctx ends. Jobs run in the background, so a sync that
+// takes days holds up neither health checks nor the schedule.
 func (m *Module) RunSchedule(ctx context.Context) {
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
@@ -282,8 +329,9 @@ func (m *Module) RunSchedule(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			m.scheduleTick(ctx)
+			// The mover goes first, so a sync after it covers the moved files.
 			m.moverTick(ctx)
+			m.scheduleTick(ctx)
 		case <-health.C:
 			m.checkHealth(ctx)
 		}

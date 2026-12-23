@@ -18,6 +18,8 @@ image through an Unraid-style form with ports, paths, variables and a GPU picker
   Nothing is hidden, and you can always manage apps from the command line.
 - **Unraid-style container setup.** Name, image, ports, paths, variables, network, GPU and
   restart policy are all on one form. Edit and apply at any time.
+- **CPU and memory limits.** Cap what each app may use, or each container of a multi-container app, so one busy app
+  can't slow down the rest. See [docs/LIMITS.md](docs/LIMITS.md).
 - **GPU passthrough in one click.** Supports NVIDIA (via nvidia-container-toolkit), Intel QuickSync and AMD.
 - **One command to install, one click to upgrade.** Releases are checksummed, and the
   previous binary is kept for rollback.
@@ -281,7 +283,7 @@ the web UI links to them from the sidebar (**Help and docs**) and **Settings →
 - [Reverse proxy and HTTPS](docs/PROXY.md), [Remote access (Tailscale, WireGuard)](docs/REMOTE.md)
 - [Networking](docs/NETWORKING.md), [Shares](docs/SHARES.md), [Network shares (mount a NAS)](docs/NETMOUNTS.md), [Users and two-factor sign-in](docs/USERS.md), [Widgets](docs/WIDGETS.md), [Dashboard layouts](docs/LAYOUT.md)
 - [Migrate from CasaOS](docs/MIGRATE.md), [Registry logins](docs/REGISTRIES.md), [AI assistant](docs/AI.md)
-- [App updates and rollback](docs/UPDATES.md), [Start all, Stop all, Check for updates, Update all](docs/BULK.md), [App data (tidy up, owners, access)](docs/APPDATA.md)
+- [App updates and rollback](docs/UPDATES.md), [Start all, Stop all, Check for updates, Update all](docs/BULK.md), [App data (tidy up, owners, access)](docs/APPDATA.md), [CPU and memory limits](docs/LIMITS.md)
 - [Monitoring and alerts](docs/MONITORING.md), [Notifications](docs/NOTIFICATIONS.md), [Doctor](docs/DOCTOR.md), [UPS](docs/UPS.md), [User Scripts](docs/SCRIPTS.md)
 - [Baxter the mascot, celebrations and badges](docs/FUN.md)
 - [VMs and GPU passthrough](docs/VMS.md), [Proxmox](docs/PROXMOX.md)

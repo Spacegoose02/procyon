@@ -28,6 +28,12 @@ Browser ──HTTP──▶ procyon (Go, systemd, root)
   sign anyone out. The file holds the SHA-256 of each token and its expiry, never the token, so reading it doesn't let
   anyone sign in. Changing the password clears it. Configuration backups leave it out.
 
+- **One lock per app.** Installs, edits and removals of the same app take turns; different apps don't wait for each other,
+  so a slow image download holds up nothing else.
+- **A fresh `#view` per page visit.** The router (`route()` in `web/app.js`) gives every page its own element to draw into.
+  A slow page that finishes after you've moved on draws into an element that's no longer shown. A module that gets
+  data later must draw into the view of the latest visit (see `web/ai.js`), or check `view.isConnected`.
+
 ## API
 
 All endpoints except `/api/status`, `/api/setup`, `/api/login` and `/api/logout` require the session
@@ -46,7 +52,8 @@ cookie. Every non-GET request, including those four public ones, requires the `X
 | GET | /api/apps/{name}/logs | last 300 lines |
 | GET | /api/apps/{name}/compose | generated YAML |
 | GET | /api/templates | store templates with placeholders filled |
-| GET | /api/system | memory, disks, load, uptime, GPU |
+| POST | /api/compose/services | services and limits in a compose text, see [LIMITS.md](LIMITS.md) |
+| GET | /api/system | CPU count, memory, disks, load, uptime, GPU |
 | GET/PUT | /api/settings | app data root, timezone |
 | POST | /api/password | `{current,next}` |
 | GET | /api/logs/{sources,read,stream,download,problems} | server and container logs, see [LOGS.md](LOGS.md) |

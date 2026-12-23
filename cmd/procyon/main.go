@@ -170,6 +170,7 @@ func serve() {
 	})
 	backupsMod := backups.New(*data, mgr)
 	backupsMod.Events = mon
+	backupsMod.Recover(context.Background()) // finish what a restart interrupted
 	go backupsMod.Scheduler(context.Background())
 	srv.Modules = append(srv.Modules, backupsMod)
 	stor := storageModule(*data)
@@ -269,6 +270,9 @@ func serve() {
 	assistant, err := ai.New(*data, srv.Apps, cfg)
 	if err != nil {
 		log.Fatal(err)
+	}
+	assistant.Templates = func(ctx context.Context) ([]store.Template, []store.SourceStatus) {
+		return srv.Catalog.Load(ctx, cfg.Get().StoreSources, false)
 	}
 	assistant.Collect(toAny(srv.Modules)...)
 	assistant.Persona = func() string {

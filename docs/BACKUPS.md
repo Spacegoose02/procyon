@@ -71,6 +71,11 @@ Restoring never deletes files that aren't in the snapshot.
   and keep rules only touch that backup's snapshots. Folders containing a `CACHEDIR.TAG` are skipped.
 - One restic operation runs per repository at a time; a scheduled run waits for a running one.
   Stale locks from a crash are cleared (`restic unlock`) before each backup.
+- If Procyon stops in the middle of a backup or restore (an upgrade, a restart, a power cut), it cleans up at the next
+  start: the run goes into the history and the event log as failed, and the apps it had stopped are started again. It
+  keeps trying for 5 minutes per app while Docker comes up, then logs which apps you have to start yourself. The
+  backup itself isn't retried; the next scheduled run or **Run now** makes a new one. An interrupted restore has to be
+  run again. Running operations are kept in `/var/lib/procyon/backups/running.json`.
 - The scheduler checks every minute. Runs missed while Procyon was stopped are not caught up.
 - The last 20 runs are kept per backup, and the full log of the last run under
   `/var/lib/procyon/backups/logs/`. restic's cache is in `/var/lib/procyon/backups/cache`.
