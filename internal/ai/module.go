@@ -6,11 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/Spacegoose02/procyon/internal/apps"
 	"github.com/Spacegoose02/procyon/internal/config"
+	"github.com/Spacegoose02/procyon/internal/store"
 )
 
 // maxSteps bounds model round trips per request.
@@ -24,6 +26,9 @@ type Module struct {
 	// Persona returns the mascot's name when the mascot is on (the chat
 	// shows it beside the assistant's replies), or "". Set by main.go.
 	Persona func() string
+	// Templates loads the App Store: the built-in apps and every enabled
+	// source. Set by main.go; nil means the built-in apps only.
+	Templates func(ctx context.Context) ([]store.Template, []store.SourceStatus)
 	// newProvider is swapped in tests.
 	newProvider func(Settings) Provider
 }
@@ -35,7 +40,7 @@ func New(dataDir string, m *apps.Manager, cfg *config.Store) (*Module, error) {
 		return nil, fmt.Errorf("loading ai settings: %w", err)
 	}
 	mod := &Module{reg: NewRegistry(), settings: st, newProvider: Settings.provider}
-	mod.reg.Register(coreTools(m, cfg)...)
+	mod.reg.Register(coreTools(m, cfg, mod.templates)...)
 	return mod, nil
 }
 
@@ -255,6 +260,7 @@ func (mod *Module) Run(ctx context.Context, p Provider, msgs []Message, decision
 	if len(msgs) == 0 {
 		return res, errors.New("no message")
 	}
+	res.Messages = settle(msgs)
 	tools := mod.Tools()
 	for step := 0; step < maxSteps; step++ {
 		last := res.Messages[len(res.Messages)-1]
@@ -283,8 +289,55 @@ func (mod *Module) Run(ctx context.Context, p Provider, msgs []Message, decision
 		}
 		res.Messages = append(res.Messages, reply)
 	}
+	if last := res.Messages[len(res.Messages)-1]; len(last.Calls) > 0 {
+		res.Messages = append(res.Messages, unanswered(last.Calls, nil, "Not run: the assistant reached its step limit."))
+	}
 	res.Messages = append(res.Messages, Message{Role: "assistant", Text: "I stopped after too many steps. Ask me to continue if needed."})
 	return res, nil
+}
+
+// noResult is what the model is told about a call whose result is missing.
+const noResult = "No result. Either the user wrote a new message instead of approving this, or the page was closed before the result came back. Don't assume it ran or didn't: check the current state if it matters, and don't repeat it unless the user asks."
+
+// settle gives every tool call that the conversation has moved past a
+// result. Models reject a conversation with an unanswered call, so without
+// this a chat where the user typed instead of approving would be stuck. Calls
+// in the last message are left alone: Run handles those.
+func settle(msgs []Message) []Message {
+	out := make([]Message, 0, len(msgs)+1)
+	for i := 0; i < len(msgs); i++ {
+		m := msgs[i]
+		out = append(out, m)
+		if m.Role != "assistant" || len(m.Calls) == 0 || i == len(msgs)-1 {
+			continue
+		}
+		var have []Result
+		if msgs[i+1].Role == "tool" {
+			have = msgs[i+1].Results
+			i++
+		}
+		out = append(out, unanswered(m.Calls, have, noResult))
+	}
+	return out
+}
+
+// unanswered returns the tool message for calls: the results in have, and
+// text as the result of every other call.
+func unanswered(calls []Call, have []Result, text string) Message {
+	tm := Message{Role: "tool", Results: append([]Result(nil), have...)}
+	for _, c := range calls {
+		if !slices.ContainsFunc(have, func(r Result) bool { return r.ID == c.ID }) {
+			tm.Results = append(tm.Results, Result{ID: c.ID, Name: c.Name, Output: text, IsError: true})
+		}
+	}
+	return tm
+}
+
+func (mod *Module) templates(ctx context.Context) ([]store.Template, []store.SourceStatus) {
+	if mod.Templates != nil {
+		return mod.Templates(ctx)
+	}
+	return (&store.Catalog{}).Load(ctx, nil, false)
 }
 
 func (mod *Module) needsApproval(calls []Call, decisions map[string]bool) []PendingCall {

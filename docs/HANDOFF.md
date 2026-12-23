@@ -1,6 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-23 (CPU and memory limits per app; before that, App Updates status badges stay on one line; before that, v0.5.3 released: App data (Tidy up into one folder, folder owners, access for server users), Network shares for SMB and NFS, a folder picker and copy buttons on Shares, Stop and Restart on partly running and crash-looping apps, and Check for updates on the dashboard and app cards with the version change)_
+_Last updated: 2026-12-23 (Assistant fixes: whole store, hidden passwords, no stuck chats; before that, CPU and memory limits per app; before that, App Updates status badges stay on one line; before that, v0.5.3 released: App data (Tidy up into one folder, folder owners, access for server users), Network shares for SMB and NFS, a folder picker and copy buttons on Shares, Stop and Restart on partly running and crash-looping apps, and Check for updates on the dashboard and app cards with the version change)_
 
 Read [AGENTS.md](../AGENTS.md) first. This file says where things stand and what to do next.
 
@@ -17,6 +17,10 @@ New users start at [GETTING-STARTED](GETTING-STARTED.md).
 **On main, not yet released:** the App Updates page's Status badges (up to date, update available, updating…,
 skipped, can't check, not checked, pinned) stay on one line in a fixed-width column, and pills everywhere no longer wrap.
 Apps can have CPU and memory limits, per service in multi-container apps (see [LIMITS](LIMITS.md)).
+
+Assistant fixes, also not yet released: it searches every App Store source (it only knew the 8 built-in apps), app
+passwords in compose text no longer reach the model, and chats no longer get stuck when the approval card is left or
+a reply is cut off.
 
 **Shipped since v0.2.1** (in v0.3.0, v0.4.0, v0.4.1, v0.5.0, v0.5.1, v0.5.2 and v0.5.3):
 - AI setup moved into Settings, with a Test connection button (PR 18).
