@@ -26,6 +26,7 @@ internal/server/      HTTP routes, auth middleware, /proc readers
 web/                  static UI: app.js core plus one <module>.js per feature (auto-loaded), embedded with go:embed
 scripts/install.sh    installer and upgrader (Debian/Ubuntu, systemd)
 scripts/proxmox.sh    creates a Procyon LXC or VM on a Proxmox host (docs/PROXMOX.md)
+e2e/                  browser tests: Playwright against a real Procyon with a fake docker (docs/TESTING.md)
 iso/                  installer ISO: build.sh, preseed, first-boot setup, QEMU install test (docs/ISO.md)
 docs/                 one doc per feature (STORE, TERMINAL, FILES, ...), plus architecture, templates, roadmap, handoff, screenshots
 ```
@@ -34,6 +35,7 @@ docs/                 one doc per feature (STORE, TERMINAL, FILES, ...), plus ar
 
 ```bash
 make test                 # go vet ./... && go test ./...
+make e2e                  # browser tests (needs Node 20 or newer), see docs/TESTING.md
 make run                  # dev server on 127.0.0.1:8899, state in ./.dev
 bash -n scripts/install.sh
 node --check web/app.js
@@ -58,7 +60,8 @@ The dev server needs a running Docker daemon. Without one, the UI loads and show
    install test only runs automatically for `iso/` changes: run the ISO workflow by hand when you change `install.sh`.
    New state files in the Procyon state folder are included in configuration backups automatically; add
    transient ones to `excluded` in `internal/configbackup/archive.go`.
-8. Add or adjust tests in `internal/*/..._test.go` for logic changes.
+8. Add or adjust tests in `internal/*/..._test.go` for logic changes, and in `e2e/` for UI flows
+   ([docs/TESTING.md](docs/TESTING.md)). A new page is covered by `e2e/pages.spec.mjs` as soon as it's in the menu.
 9. **Every feature PR updates the docs and screenshots in the same PR.** That means the feature's `docs/<MODULE>.md`
    (create it for a new module, and link it from README's feature list and Docs section), README when what users see
    changes, `docs/HANDOFF.md` (status table and next actions), and `docs/ROADMAP.md` when an item is done. Retake the
