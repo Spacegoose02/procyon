@@ -399,6 +399,7 @@ func TestScheduledSync(t *testing.T) {
 	if !m.scheduleTick(ctx) {
 		t.Fatal("sync not started at 03:00")
 	}
+	waitJob(t, m)
 	want := []string{"snapraid diff", "snapraid sync", "snapraid scrub -p 8 -o 10"}
 	if !slices.Equal(f.calls, want) {
 		t.Fatalf("calls = %v, want %v", f.calls, want)
@@ -425,6 +426,7 @@ func TestScheduledSyncSkipsMassDelete(t *testing.T) {
 	f.outputs["snapraid diff"] = "    0 added\n 4210 removed\n"
 	f.fail["snapraid diff"] = errors.New("exit status 2")
 	m.scheduleTick(context.Background())
+	waitJob(t, m)
 	if slices.Contains(f.calls, "snapraid sync") {
 		t.Fatal("synced after 4210 deletions")
 	}
