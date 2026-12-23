@@ -252,10 +252,10 @@ func TestDynamicTools(t *testing.T) {
 }
 
 func TestSystemPromptPersona(t *testing.T) {
-	if p := systemPrompt(""); strings.Contains(p, "mascot") {
+	if p := systemPrompt("", nil); strings.Contains(p, "mascot") {
 		t.Fatal("persona without a name")
 	}
-	if p := systemPrompt("Baxter"); !strings.Contains(p, "you appear as Baxter") {
+	if p := systemPrompt("Baxter", nil); !strings.Contains(p, "you appear as Baxter") {
 		t.Fatalf("no persona: %s", p)
 	}
 	mod := &Module{}

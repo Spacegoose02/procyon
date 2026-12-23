@@ -67,6 +67,7 @@ var excluded = map[string]bool{
 	"network-pending.json": true,
 	"sessions.json":        true, // sign-ins belong to this server, not to a backup
 	"storage-health.json":  true,
+	"ai-log.jsonl":         true, // what AI did on this server
 }
 
 const (
